@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { C, S } from '../theme';
-import { HeroTitle, Screen, useData } from '../components/layout';
+import { C, F, S } from '../theme';
+import { PosterTitle, Screen, Tagline, useData } from '../components/layout';
 import { Btn, Chip, Glass, Row, Segmented, SectionTitle, T, TimePill, TimeSheet, Toggle, tap, IconBtn } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { ModePicker, SleepSheet, StepSheet } from '../components/sheets';
@@ -12,10 +12,10 @@ import { addMin, dateKey, fmtDuration, sleepDuration, uid, DAY_SHORT } from '../
 import { MODE_LABEL } from '../data/defaults';
 
 const SCENE: Record<Block, 'dawn' | 'plaza' | 'night'> = { morning: 'dawn', day: 'plaza', night: 'night' };
-const TITLES: Record<Block, { eyebrow: string; title: string; sub: string }> = {
-  morning: { eyebrow: 'Morning routine', title: 'Avant le lever du jour', sub: 'Sport d’abord, devoirs plus tard.' },
-  day: { eyebrow: 'Après les cours', title: 'L’après-midi', sub: 'Devoirs, puis ton projet.' },
-  night: { eyebrow: 'Night routine', title: 'Madrid s’illumine', sub: 'Finir, préparer, déconnecter.' },
+const TITLES: Record<Block, { top: string; gold: string; sub: string; tag: string; tagSub?: string }> = {
+  morning: { top: 'Morning', gold: 'Routine', sub: 'Décembre — focus & énergie', tag: 'Sommeil avant entraînement.', tagSub: 'Pas de devoirs le matin pendant les semaines chargées.' },
+  day: { top: 'Après', gold: 'les cours', sub: 'Devoirs, puis ton projet', tag: 'Le plus dur d’abord.' },
+  night: { top: 'Night', gold: 'Routine', sub: 'Décembre — ralentir', tag: 'Objectif : 8 à 10 h de sommeil', tagSub: 'Avancer le coucher quand c’est possible.' },
 };
 
 export default function RoutinesScreen() {
@@ -52,7 +52,7 @@ export default function RoutinesScreen() {
   };
 
   return (
-    <Screen scene={SCENE[block]} heroHeight={340} hero={<HeroTitle eyebrow={t.eyebrow} title={t.title} subtitle={t.sub} />}>
+    <Screen scene={SCENE[block]} heroHeight={380} hero={<PosterTitle top={t.top} gold={t.gold} sub={block === 'night' && mode === 'intense' ? '2 semaines intenses' : t.sub} />}>
       <Segmented<Block>
         value={block}
         onChange={setBlock}
@@ -145,7 +145,7 @@ export default function RoutinesScreen() {
           const hiddenToday = mode === todayMode && !eff && s.days.includes(((now.getDay() + 6) % 7) as never);
           return (
             <View key={s.id} style={[styles.step, i > 0 && styles.sep]}>
-              <TimePill value={s.time} onPress={() => setTimeFor(s)} />
+              <T style={styles.num}>{String(i + 1).padStart(2, '0')}</T>
               <Pressable style={{ flex: 1 }} onPress={() => { tap(); setEdit({ step: s }); }}>
                 <T v="h3" numberOfLines={1}>{s.title}</T>
                 <T v="small" numberOfLines={2}>
@@ -155,12 +155,14 @@ export default function RoutinesScreen() {
                   {hiddenToday ? ' · pas aujourd’hui' : ''}
                 </T>
               </Pressable>
+              <TimePill value={s.time} onPress={() => setTimeFor(s)} />
               <IconBtn name={s.notify ? 'bell' : 'belloff'} size={18} color={s.notify ? C.champagne : C.ivory30} onPress={() => updateStep(mode, s.id, { notify: !s.notify })} />
             </View>
           );
         })}
       </Glass>
       <T v="small" style={{ marginTop: S.sm, textAlign: 'center' }}>Touche l’heure pour la changer, la ligne pour tout modifier, la cloche pour le rappel.</T>
+      <Tagline text={t.tag} sub={t.tagSub} />
 
       <StepSheet visible={!!edit} step={edit?.step ?? null} isNew={edit?.isNew} mode={mode} onClose={() => setEdit(null)} />
       <TimeSheet visible={!!timeFor} value={timeFor?.time ?? '07:00'} title={timeFor?.title} onClose={() => setTimeFor(null)} onPick={(tm) => timeFor && updateStep(mode, timeFor.id, { time: tm })} />
@@ -171,6 +173,7 @@ export default function RoutinesScreen() {
 
 const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  num: { fontFamily: F.displayItalic, fontSize: 30, color: C.champagne, width: 40 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.ivory12 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md, paddingTop: S.md, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.ivory12 },
 });

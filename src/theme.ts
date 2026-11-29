@@ -19,7 +19,7 @@ export const C = {
   amberSoft: 'rgba(229,154,85,0.18)',
   glass: 'rgba(9,13,28,0.58)',
   glassStrong: 'rgba(7,10,22,0.78)',
-  glassBorder: 'rgba(244,238,225,0.10)',
+  glassBorder: 'rgba(210,188,144,0.24)',
   sage: '#9DB8A0',
   rose: '#D99A8E',
   // Noël de nuit : bordeaux et rouge des guirlandes

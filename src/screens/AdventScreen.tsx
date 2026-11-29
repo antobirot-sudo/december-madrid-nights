@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { C, F, S } from '../theme';
-import { HeroTitle, Screen, useData } from '../components/layout';
+import { PosterTitle, Screen, useData } from '../components/layout';
 import { Btn, Field, Glass, IconBtn, Row, SectionTitle, Sheet, T, success } from '../components/ui';
 import { AnimRing, Press, Pulse, Rise } from '../components/anim';
 import { Icon } from '../components/Icon';
@@ -36,7 +36,7 @@ export default function AdventScreen() {
   const st = open ? adventState(data, open.day, now) : 'locked';
 
   return (
-    <Screen scene="plaza" heroHeight={320} back tabs={false} hero={<HeroTitle eyebrow="Calendrier de l’Avent" title="24 défis, 24 nuits" subtitle="Chaque défi rapporte des points." />}>
+    <Screen scene="plaza" heroHeight={360} back tabs={false} hero={<PosterTitle top="Avent" gold="24 défis" sub="Un défi par nuit" />}>
       <Glass blur strong>
         <Row style={{ gap: S.lg }}>
           <AnimRing ratio={earned / ADVENT_MAX} size={92} stroke={8} tone="garnet">

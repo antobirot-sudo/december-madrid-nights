@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { C, F, S } from '../theme';
-import { HeroTitle, Screen, useData } from '../components/layout';
+import { PosterTitle, Screen, Tagline, useData } from '../components/layout';
 import { Btn, Chip, DaysPicker, Field, Glass, IconBtn, Row, Segmented, SectionTitle, Sheet, T, TimeSheet, Toggle, tap, success } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { CheckBubble } from '../components/anim';
@@ -40,7 +40,7 @@ export default function HabitsScreen() {
   const activeDays = monthLogs.filter(([, l]) => Object.keys(l.habits).length > 0).length;
 
   return (
-    <Screen scene="cafe" heroHeight={330} hero={<HeroTitle eyebrow="Habit tracker" title="Petits gestes, grande saison" subtitle="Chaque jour compte. Aucun ne se perd." />}>
+    <Screen scene="plaza" heroHeight={360} hero={<PosterTitle top="Habitudes" sub="Décembre — le système" />}>
       <Row style={{ gap: 10 }}>
         <SmallStat label="Accomplies ce mois" value={String(totalDone)} />
         <SmallStat label="Jours actifs" value={String(activeDays)} />
@@ -130,6 +130,7 @@ export default function HabitsScreen() {
         </Glass>
       )}
 
+      <Tagline text="La régularité bat la perfection." sub="Une journée différente ne fait rien perdre." />
       <HabitSheet edit={edit} onClose={() => setEdit(null)} />
     </Screen>
   );

@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, S } from '../theme';
 import { Scene } from '../components/Scene';
+import { PosterTitle } from '../components/layout';
 import { Btn, Field, Glass, Row, SettingRow, T, TimePill, TimeSheet } from '../components/ui';
 import { ModePicker } from '../components/sheets';
 import { useStore } from '../store';
@@ -33,9 +34,7 @@ export default function OnboardingScreen() {
       <Animated.View style={{ flex: 1, opacity: fade, paddingTop: insets.top + S.xl, paddingBottom: insets.bottom + S.lg, paddingHorizontal: S.lg, justifyContent: 'flex-end' }}>
         {step === 0 && (
           <>
-            <T v="eyebrow">Madrid · Avent</T>
-            <T v="display" style={{ fontSize: 56, lineHeight: 58, marginTop: 10 }}>December</T>
-            <T v="italic" style={{ fontSize: 26, marginTop: 2 }}>Madrid Nights</T>
+            <PosterTitle top="December" gold="Madrid Nights" sub="Ton mois de décembre" />
             <T v="body" style={{ marginTop: S.md, maxWidth: 320 }}>Tes routines, ton sport, ton sommeil et tes journées, réunis pour un mois de décembre solide et lumineux.</T>
             <Btn label="Commencer" style={{ marginTop: S.xl }} onPress={() => go(1)} />
           </>

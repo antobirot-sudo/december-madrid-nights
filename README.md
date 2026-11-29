@@ -39,6 +39,12 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 
 ---
 
+## Nouveautés v1.2
+
+- **Tes photos de Madrid intégrées** : balcon à l'aube, Plaza Mayor, Gran Vía, bureau de nuit, café. Hors ligne, remplaçables dans Profil.
+- **Style de tes affiches** : titres en capitales or et ivoire (MORNING ROUTINE, NIGHT ROUTINE, HABITUDES, ALIMENTATION), sous-titres entre filets dorés, cartes bordées d'or, étapes numérotées en italique, phrase de fin sur chaque écran.
+- **Alimentation** en grille 2 × 2 comme l'affiche.
+
 ## Nouveautés v1.1
 
 - **Design arrondi** façon Apple : capsule de navigation avec bulle qui glisse, bulles à cocher, anneaux de progression animés, courbes lissées, ressorts au toucher.

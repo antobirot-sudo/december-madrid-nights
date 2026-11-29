@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { C, F, S } from '../theme';
-import { HeroTitle, Screen, useData } from '../components/layout';
+import { PosterTitle, Screen, Tagline, useData } from '../components/layout';
 import { Btn, Chip, Glass, Row, SectionTitle, Sheet, T, tap, IconBtn } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { SmallStat } from '../components/sheets';
@@ -41,7 +41,7 @@ export default function SportScreen() {
   const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(now, i - todayW)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Screen scene="evening" heroHeight={330} hero={<HeroTitle eyebrow="Programme sportif" title="Corps solide, sans douleur" subtitle="Technique, progression, récupération." />}>
+    <Screen scene="evening" heroHeight={360} hero={<PosterTitle top="Programme" gold="Sportif" sub="Technique — progression" />}>
       <Row style={{ gap: 8, flexWrap: 'wrap' }}>
         <T v="small" style={{ marginRight: 4 }}>Programme du mode</T>
         {(['normal', 'intense', 'weekend'] as Mode[]).map((m) => (
@@ -164,6 +164,7 @@ export default function SportScreen() {
         </Glass>
       )}
 
+      <Tagline text="Aucune douleur, aucun échec." sub="Une séance remplacée par du repos reste une bonne décision." />
       <Sheet visible={pickFor !== null} onClose={() => setPickFor(null)} title={pickFor !== null ? `${DAY_NAME[pickFor]} · ${MODE_LABEL[mode]}` : ''}>
         <View style={{ gap: 8 }}>
           {[{ id: 'rest', title: 'Repos', durationMin: 0, type: 'rest' } as Session, ...data.sessions].map((s) => (

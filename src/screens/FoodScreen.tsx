@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { C, S } from '../theme';
-import { HeroTitle, Screen, useData } from '../components/layout';
+import { C, F, S } from '../theme';
+import { PosterTitle, Screen, useData } from '../components/layout';
 import { Btn, Field, Glass, IconBtn, Row, Segmented, SectionTitle, T, tap, success } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store';
@@ -66,34 +66,29 @@ export default function FoodScreen() {
   const checked = data.shopping.filter((x) => x.checked);
 
   return (
-    <Screen scene="cafe" heroHeight={330} back tabs={false} hero={<HeroTitle eyebrow="Alimentation" title="Le café du coin" subtitle="Manger assez, varié, avec plaisir." />}>
+    <Screen scene="cafe" heroHeight={360} back tabs={false} hero={<PosterTitle top="Alimentation" sub="Énergie, croissance & récupération" />}>
       <Glass>
         <T v="body">De l’énergie pour grandir, t’entraîner, apprendre et récupérer. Ici, pas de calories ni de restrictions : quatre vrais repas et des idées pour varier.</T>
       </Glass>
 
       <SectionTitle eyebrow="Quatre moments" title="Ta journée à table" />
-      <View style={{ gap: 12 }}>
+      <View style={styles.grid}>
         {MOMENTS.map((m) => (
-          <Glass key={m.key}>
-            <Row style={{ gap: 12 }}>
-              <View style={styles.badge}>
-                <Icon name={m.icon} size={20} color={C.amber} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T v="h2" style={{ fontSize: 22 }}>{m.title}</T>
-                <T v="small">{m.time}</T>
-              </View>
-            </Row>
-            <Row style={{ flexWrap: 'wrap', gap: 6, marginTop: S.md }}>
-              {m.items.map((it) => (
-                <View key={it} style={styles.item}>
-                  <T v="label" style={{ fontSize: 12.5 }}>{it}</T>
-                </View>
-              ))}
-            </Row>
-            <T v="small" style={{ marginTop: 10, fontStyle: 'italic' }}>{m.note}</T>
-          </Glass>
+          <View key={m.key} style={styles.card}>
+            <View style={styles.badge}>
+              <Icon name={m.icon} size={20} color={C.amber} />
+            </View>
+            <T style={styles.cardTitle}>{m.title}</T>
+            <View style={styles.cardRule} />
+            <T v="small" style={{ color: C.ivory, textAlign: 'center', lineHeight: 18 }}>{m.items.join(', ')}</T>
+            <T v="small" style={{ marginTop: 6, fontStyle: 'italic', textAlign: 'center', fontSize: 11 }}>{m.time}</T>
+          </View>
         ))}
+      </View>
+      <View style={styles.footer}>
+        <Row style={{ gap: 6 }}><Icon name="drop" size={14} color={C.champagne} /><T v="small" style={{ color: C.ivory }}>Eau dans la journée</T></Row>
+        <Row style={{ gap: 6 }}><Icon name="bowl" size={14} color={C.champagne} /><T v="small" style={{ color: C.ivory }}>Selon ta faim</T></Row>
+        <Row style={{ gap: 6 }}><Icon name="clock" size={14} color={C.champagne} /><T v="small" style={{ color: C.ivory }}>Collation si besoin</T></Row>
       </View>
 
       <SectionTitle eyebrow="Inspiration" title="Idées" />
@@ -153,7 +148,12 @@ export default function FoodScreen() {
 }
 
 const styles = StyleSheet.create({
-  badge: { width: 44, height: 44, borderRadius: 16, backgroundColor: C.amberSoft, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  card: { width: '48.5%', alignItems: 'center', padding: 16, borderRadius: 28, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },
+  cardTitle: { fontFamily: F.display, fontSize: 19, color: C.champagne, textTransform: 'uppercase', letterSpacing: 1, marginTop: 10, textAlign: 'center' },
+  cardRule: { width: 40, height: 1, backgroundColor: C.champagneLine, marginVertical: 8 },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, marginTop: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: C.glassBorder, backgroundColor: C.glass },
+  badge: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.amberSoft, alignItems: 'center', justifyContent: 'center' },
   item: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: C.ivory06, borderWidth: 1, borderColor: C.ivory12 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.ivory12 },
   addBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.champagneLine, alignItems: 'center', justifyContent: 'center' },

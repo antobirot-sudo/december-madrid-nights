@@ -91,11 +91,11 @@ export default function ProfileScreen() {
       </Glass>
 
       <SectionTitle eyebrow="Direction artistique" title="Tes photos de Madrid" />
-      <T v="body" style={{ marginBottom: S.md }}>Remplace chaque scène par une photo à toi : ton balcon, Gran Vía, ton café préféré. Elles restent sur ton téléphone.</T>
+      <T v="body" style={{ marginBottom: S.md }}>Tes images de Madrid sont intégrées à l’appli. Tu peux remplacer chaque scène par une autre photo ; elle reste sur ton téléphone.</T>
       <View style={styles.photos}>
         {SCENES.map((s) => (
           <Pressable key={s.key} onPress={() => choosePhoto(s.key)} onLongPress={() => setSettings({ photos: { ...st.photos, [s.key]: undefined } })} style={styles.photo}>
-            <Scene name={s.key === 'day' ? 'plaza' : s.key} height={130} fade={false} twinkle={false} />
+            <Scene name={s.key === 'day' ? 'plaza' : s.key} height={130} fade={false} />
             <View style={styles.photoLabel}>
               <T v="label" style={{ fontSize: 12 }}>{s.label}</T>
               <Icon name={st.photos[s.key] ? 'check' : 'image'} size={14} color={C.champagne} />
@@ -103,7 +103,7 @@ export default function ProfileScreen() {
           </Pressable>
         ))}
       </View>
-      <T v="small" style={{ marginTop: 6 }}>Touche pour choisir · appui long pour revenir à l’illustration.</T>
+      <T v="small" style={{ marginTop: 6 }}>Touche pour changer · appui long pour revenir à l’image d’origine.</T>
 
       <SectionTitle eyebrow="Confidentialité" title="Tes données" />
       <Glass>

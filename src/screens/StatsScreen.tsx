@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, F, S } from '../theme';
-import { HeroTitle, Screen, useData } from '../components/layout';
+import { PosterTitle, Screen, useData } from '../components/layout';
 import { Btn, Glass, Row, Segmented, SectionTitle, T } from '../components/ui';
 import { AnimRing } from '../components/anim';
 import { Bars, HBar, LineChart } from '../components/charts';
@@ -54,7 +54,7 @@ export default function StatsScreen() {
   const labels = shown.length > 1 ? [shown[0], shown[Math.floor(shown.length / 2)], shown[shown.length - 1]].map((r) => { const d = parseKey(r.date); return `${d.getDate()}/${d.getMonth() + 1}`; }) : [];
 
   return (
-    <Screen scene="night" heroHeight={290} hero={<HeroTitle eyebrow="Statistiques" title="Ta progression" subtitle={`${records.length} journées suivies`} />}>
+    <Screen scene="night" heroHeight={330} hero={<PosterTitle top="Stats" sub={`${records.length} journées suivies`} />}>
       {/* Cette semaine en anneaux */}
       <Glass blur strong>
         <T v="eyebrow" style={{ marginBottom: S.md }}>Cette semaine</T>
