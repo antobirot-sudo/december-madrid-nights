@@ -2,7 +2,7 @@
   "expo": {
     "name": "DECEMBER",
     "slug": "december-madrid-nights",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#060913",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -52,7 +52,15 @@
         }
       ],
       "expo-image",
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# WorkManager / Room (tâche de fond de synchro du Google Sheet)\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-dontwarn androidx.work.**"
+          }
+        }
+      ]
     ]
   }
 }
