@@ -84,13 +84,25 @@ export const DEFAULT_SESSIONS: Session[] = [
     ],
   },
   {
-    id: 'full', title: 'Renforcement complet', type: 'strength', durationMin: 35, slot: 'morning', optional: true, focus: 'Tout le corps, intensité modérée',
+    id: 'full', title: 'Renforcement complet', type: 'strength', durationMin: 35, slot: 'morning', focus: 'Tout le corps, intensité modérée',
     exercises: [
       ex('f1', 'Squat', 3, '12', 60, 'Amplitude confortable.'),
       ex('f2', 'Pompes', 3, '8–10', 60, 'Qualité avant quantité.'),
       ex('f3', 'Rowing élastique ou haltère', 3, '12', 60, 'Épaules basses.'),
       ex('f4', 'Fentes marchées', 2, '10 / jambe', 60, 'Pas long, contrôle.'),
       ex('f5', 'Dead bug', 2, '10', 45, 'Bas du dos plaqué au sol.'),
+    ],
+  },
+  {
+    id: 'arms', title: 'Bras · Pecs · Abdos', type: 'strength', durationMin: 40, slot: 'flex', focus: 'Séance du dimanche',
+    exercises: [
+      ex('a1', 'Pompes', 4, '10–12', 75, 'Gainé, descente en 2 secondes.'),
+      ex('a2', 'Dips entre deux chaises', 3, '6–10', 75, 'Amplitude confortable, épaules basses. Douleur = on remplace par des pompes serrées.'),
+      ex('a3', 'Curl biceps', 3, '10–12', 60, 'Coudes fixes, pas d’élan.'),
+      ex('a4', 'Extensions triceps', 3, '12', 60, 'Coudes serrés, mouvement lent.'),
+      ex('a5', 'Crunch', 3, '15', 45, 'Souffle en montant, nuque relâchée.'),
+      ex('a6', 'Relevés de jambes', 3, '10', 45, 'Bas du dos plaqué.'),
+      ex('a7', 'Planche', 2, '45 s', 45, 'Fessiers serrés.'),
     ],
   },
   {
@@ -137,14 +149,19 @@ export const DEFAULT_HABITS: Habit[] = [
   { id: 'h-stop', title: 'Finir le travail à l’heure', icon: 'clock', days: WEEK, reminder: false, reminderTime: '22:30' },
   { id: 'h-prep', title: 'Préparer les affaires du lendemain', icon: 'bag2', days: ALL, reminder: false, reminderTime: '22:00' },
   { id: 'h-sleep', title: 'Dormir suffisamment', icon: 'moon', days: ALL, reminder: false, reminderTime: '22:15' },
+  { id: 'h-noscroll', title: 'Zéro scroll inutile', icon: 'belloff', days: ALL, reminder: false, reminderTime: '18:00' },
+  { id: 'h-read', title: 'Lecture (10 pages)', icon: 'book', days: ALL, reminder: false, reminderTime: '21:30' },
+  { id: 'h-cold', title: 'Douche froide', icon: 'wave', days: ALL, reminder: false, reminderTime: '07:45' },
 ];
 
 const allHabits = DEFAULT_HABITS.map((h) => h.id);
+/** Seul jour de repos : mercredi. Dimanche : bras, pecs, abdos. */
+export const SPORT_WEEK = ['push', 'pull', 'rest', 'swim', 'full', 'climb', 'arms'];
 
 export const DEFAULT_MODES: Record<Mode, ModeConfig> = {
-  normal: { steps: normalSteps, habitIds: allHabits, sport: ['push', 'pull', 'rest', 'swim', 'full', 'climb', 'recovery'] },
-  intense: { steps: intenseSteps, habitIds: allHabits, sport: ['push', 'pull', 'rest', 'swim', 'rest', 'climb', 'recovery'] },
-  weekend: { steps: weekendSteps, habitIds: allHabits.filter((h) => h !== 'h-homework' && h !== 'h-stop'), sport: ['push', 'pull', 'rest', 'swim', 'full', 'climb', 'recovery'] },
+  normal: { steps: normalSteps, habitIds: allHabits, sport: SPORT_WEEK },
+  intense: { steps: intenseSteps, habitIds: allHabits, sport: SPORT_WEEK },
+  weekend: { steps: weekendSteps, habitIds: allHabits.filter((h) => h !== 'h-homework' && h !== 'h-stop'), sport: SPORT_WEEK },
 };
 
 export const DEFAULT_SETTINGS: Settings = {

@@ -1,10 +1,19 @@
-import { NavigationProp, useNavigation } from '@react-navigation/native';
+import { NavigationProp, NavigatorScreenParams, useNavigation } from '@react-navigation/native';
+
+export type TabParams = {
+  Today: undefined;
+  Routines: undefined;
+  Sport: undefined;
+  Habits: undefined;
+  Stats: undefined;
+};
 
 export type RootParams = {
-  Tabs: undefined;
+  Tabs: NavigatorScreenParams<TabParams> | undefined;
+  Profile: undefined;
+  Advent: undefined;
   Food: undefined;
   Notifications: undefined;
-  Week: undefined;
   Workout: { sessionId: string; day: string };
   SessionEdit: { sessionId: string };
 };

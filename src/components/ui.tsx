@@ -6,6 +6,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F, R, S } from '../theme';
 import { Icon } from './Icon';
+import { Press, GlideSegmented, Rise } from './anim';
 import { DAY_SHORT, pad } from '../lib/time';
 import { Weekday } from '../types';
 
@@ -46,9 +47,9 @@ export function Glass({ children, style, strong, blur, onPress }: { children: Re
   );
   if (!onPress) return inner;
   return (
-    <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+    <Press scaleTo={0.975} onPress={() => { tap(); onPress(); }}>
       {inner}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -57,57 +58,46 @@ export function Btn({ label, onPress, kind = 'primary', icon, small, style, disa
   const bg = kind === 'primary' ? C.champagne : kind === 'soft' ? C.champagneSoft : kind === 'danger' ? 'rgba(217,154,142,0.14)' : 'transparent';
   const fg = kind === 'primary' ? C.ink : kind === 'danger' ? C.rose : C.ivory;
   return (
-    <Pressable
+    <Press
       disabled={disabled}
       onPress={() => { tap(); onPress(); }}
-      style={({ pressed }) => [
+      style={[
         styles.btn,
-        { backgroundColor: bg, borderColor: kind === 'ghost' ? C.champagneLine : 'transparent', paddingVertical: small ? 9 : 13, paddingHorizontal: small ? 14 : 20, opacity: disabled ? 0.4 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+        { backgroundColor: bg, borderColor: kind === 'ghost' ? C.champagneLine : 'transparent', paddingVertical: small ? 10 : 14, paddingHorizontal: small ? 16 : 22, opacity: disabled ? 0.4 : 1 },
         style,
       ]}
     >
       {icon && <Icon name={icon} size={small ? 15 : 17} color={fg} stroke={1.9} />}
       <Text style={{ fontFamily: F.semi, fontSize: small ? 12.5 : 14, color: fg, letterSpacing: 0.3 }}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
 export function IconBtn({ name, onPress, color = C.ivory, size = 20, style, label }: { name: string; onPress: () => void; color?: string; size?: number; style?: StyleProp<ViewStyle>; label?: string }) {
   return (
-    <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel={label ?? name} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.6 : 1 }, style]}>
+    <Press hitSlop={10} scaleTo={0.85} accessibilityLabel={label ?? name} onPress={() => { tap(); onPress(); }} style={[styles.iconBtn, style]}>
       <Icon name={name} size={size} color={color} />
-    </Pressable>
+    </Press>
   );
 }
 
 export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress?: () => void; icon?: string }) {
   return (
-    <Pressable onPress={() => { tap(); onPress?.(); }} style={[styles.chip, active && styles.chipOn]}>
+    <Press scaleTo={0.92} onPress={() => { tap(); onPress?.(); }} style={[styles.chip, active && styles.chipOn]}>
       {icon && <Icon name={icon} size={14} color={active ? C.ink : C.ivory70} stroke={1.8} />}
       <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: active ? C.ink : C.ivory70 }}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
-export function Segmented<K extends string>({ value, options, onChange }: { value: K; options: { key: K; label: string }[]; onChange: (k: K) => void }) {
-  return (
-    <View style={styles.seg}>
-      {options.map((o) => {
-        const on = o.key === value;
-        return (
-          <Pressable key={o.key} onPress={() => { tap(); onChange(o.key); }} style={[styles.segItem, on && styles.segOn]}>
-            <Text style={{ fontFamily: F.semi, fontSize: 13, color: on ? C.ink : C.ivory70 }}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+export function Segmented<K extends string>(p: { value: K; options: { key: K; label: string }[]; onChange: (k: K) => void }) {
+  return <GlideSegmented {...p} onChange={(k) => { tap(); p.onChange(k); }} />;
 }
 
 export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   const a = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
-    Animated.timing(a, { toValue: value ? 1 : 0, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    Animated.spring(a, { toValue: value ? 1 : 0, damping: 16, stiffness: 240, mass: 0.7, useNativeDriver: false }).start();
   }, [value, a]);
   return (
     <Pressable hitSlop={8} onPress={() => { tap(); onChange(!value); }}>
@@ -280,11 +270,7 @@ export function TimePill({ value, onPress, muted }: { value: string; onPress?: (
 
 /* ───────── Apparition douce ───────── */
 export function FadeIn({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
-  const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(a, { toValue: 1, duration: 520, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [a, delay]);
-  return <Animated.View style={[style, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>{children}</Animated.View>;
+  return <Rise delay={delay} style={style}>{children}</Rise>;
 }
 
 /* Heure courante, rafraîchie toutes les 30 s */
@@ -301,24 +287,24 @@ const styles = StyleSheet.create({
   glass: { borderRadius: R.lg, borderWidth: 1, borderColor: C.glassBorder, padding: S.lg, overflow: 'hidden' },
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: 'rgba(244,238,225,0.16)' },
   btn: { borderRadius: 999, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  iconBtn: { padding: 6 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, backgroundColor: C.ivory06 },
+  iconBtn: { padding: 7, borderRadius: 999 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, backgroundColor: C.ivory06 },
   chipOn: { backgroundColor: C.champagne, borderColor: C.champagne },
   seg: { flexDirection: 'row', backgroundColor: 'rgba(7,10,22,0.7)', borderRadius: 999, padding: 4, borderWidth: 1, borderColor: C.glassBorder },
   segItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
   segOn: { backgroundColor: C.champagne },
-  toggle: { width: 44, height: 26, borderRadius: 13, justifyContent: 'center' },
-  knob: { width: 22, height: 22, borderRadius: 11 },
-  rowIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
+  toggle: { width: 46, height: 28, borderRadius: 14, justifyContent: 'center' },
+  knob: { width: 24, height: 24, borderRadius: 12 },
+  rowIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
   day: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.ivory12 },
   dayOn: { backgroundColor: C.champagne, borderColor: C.champagne },
-  field: { fontFamily: F.medium, fontSize: 15, color: C.ivory, backgroundColor: C.ivory06, borderRadius: R.sm, borderWidth: 1, borderColor: C.ivory12, paddingHorizontal: 14, paddingVertical: 12 },
+  field: { fontFamily: F.medium, fontSize: 15, color: C.ivory, backgroundColor: C.ivory06, borderRadius: 18, borderWidth: 1, borderColor: C.ivory12, paddingHorizontal: 14, paddingVertical: 12 },
   stepper: { backgroundColor: C.ivory06, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, paddingHorizontal: 4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { backgroundColor: '#0B1022', borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: S.lg, paddingTop: 10, maxHeight: '88%', borderTopWidth: 1, borderColor: C.glassBorder },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.ivory30, marginBottom: S.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { width: '14.6%', aspectRatio: 1.3, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ivory06 },
+  cell: { width: '14.6%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ivory06 },
   cellOn: { backgroundColor: C.champagne },
   timePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: C.champagneSoft },
 });

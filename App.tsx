@@ -11,7 +11,7 @@ import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700
 
 import { C } from './src/theme';
 import { dataOf, useStore } from './src/store';
-import { RootParams } from './src/nav';
+import { RootParams, TabParams } from './src/nav';
 import { TabBar } from './src/components/TabBar';
 import TodayScreen from './src/screens/TodayScreen';
 import RoutinesScreen from './src/screens/RoutinesScreen';
@@ -20,26 +20,27 @@ import HabitsScreen from './src/screens/HabitsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import FoodScreen from './src/screens/FoodScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
-import WeekScreen from './src/screens/WeekScreen';
+import StatsScreen from './src/screens/StatsScreen';
+import AdventScreen from './src/screens/AdventScreen';
 import WorkoutScreen from './src/screens/WorkoutScreen';
 import SessionEditScreen from './src/screens/SessionEditScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
 
 const Stack = createNativeStackNavigator<RootParams>();
-const Tab = createBottomTabNavigator();
+const Tab = createBottomTabNavigator<TabParams>();
 const navRef = createNavigationContainerRef<RootParams>();
 
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: C.night, card: C.night, primary: C.champagne, text: C.ivory, border: 'transparent' } };
 
 function Tabs() {
   return (
-    <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.night } }}>
+    <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, lazy: true, freezeOnBlur: true, animation: 'fade', sceneStyle: { backgroundColor: C.night } }}>
       <Tab.Screen name="Today" component={TodayScreen} />
       <Tab.Screen name="Routines" component={RoutinesScreen} />
       <Tab.Screen name="Sport" component={SportScreen} />
       <Tab.Screen name="Habits" component={HabitsScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Stats" component={StatsScreen} />
     </Tab.Navigator>
   );
 }
@@ -114,7 +115,8 @@ export default function App() {
             <Stack.Screen name="Tabs" component={Tabs} />
             <Stack.Screen name="Food" component={FoodScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
-            <Stack.Screen name="Week" component={WeekScreen} />
+            <Stack.Screen name="Profile" component={ProfileScreen} />
+            <Stack.Screen name="Advent" component={AdventScreen} />
             <Stack.Screen name="SessionEdit" component={SessionEditScreen} />
             <Stack.Screen name="Workout" component={WorkoutScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
           </Stack.Navigator>

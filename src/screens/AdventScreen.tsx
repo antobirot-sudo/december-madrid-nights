@@ -1,0 +1,199 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { C, F, S } from '../theme';
+import { HeroTitle, Screen, useData } from '../components/layout';
+import { Btn, Field, Glass, IconBtn, Row, SectionTitle, Sheet, T, success } from '../components/ui';
+import { AnimRing, Press, Pulse, Rise } from '../components/anim';
+import { Icon } from '../components/Icon';
+import { useStore } from '../store';
+import { ADVENT, ADVENT_MAX, Challenge, DIFF_LABEL, POINTS } from '../data/advent';
+import { adventDay, adventPoints, adventState, pointsBalance } from '../lib/logic';
+import { dateKey, MONTHS } from '../lib/time';
+
+const DIFF_TONE: Record<string, string> = { facile: C.sage, moyen: C.champagne, difficile: C.amber, epique: C.berry };
+
+export default function AdventScreen() {
+  const data = useData();
+  const now = new Date();
+  const today = dateKey(now);
+  const [open, setOpen] = useState<Challenge | null>(null);
+  const [rewardSheet, setRewardSheet] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newCost, setNewCost] = useState('100');
+  const complete = useStore((s) => s.completeAdvent);
+  const undo = useStore((s) => s.undoAdvent);
+  const redeem = useStore((s) => s.redeem);
+  const cancel = useStore((s) => s.cancelRedemption);
+  const addReward = useStore((s) => s.addReward);
+  const removeReward = useStore((s) => s.removeReward);
+
+  const { earned, balance } = pointsBalance(data);
+  const doneCount = Object.keys(data.advent).length;
+  const tday = adventDay(now);
+  const before = now.getMonth() < 11;
+  const daysToStart = before ? Math.ceil((new Date(now.getFullYear(), 11, 1).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000) : 0;
+
+  const st = open ? adventState(data, open.day, now) : 'locked';
+
+  return (
+    <Screen scene="plaza" heroHeight={320} back tabs={false} hero={<HeroTitle eyebrow="Calendrier de l’Avent" title="24 défis, 24 nuits" subtitle="Chaque défi rapporte des points." />}>
+      <Glass blur strong>
+        <Row style={{ gap: S.lg }}>
+          <AnimRing ratio={earned / ADVENT_MAX} size={92} stroke={8} tone="garnet">
+            <Text style={{ fontFamily: F.display, fontSize: 30, color: C.ivory, lineHeight: 32 }}>{balance}</Text>
+            <T v="eyebrow" style={{ fontSize: 8.5 }}>points</T>
+          </AnimRing>
+          <View style={{ flex: 1 }}>
+            <T v="h2">{doneCount} / 24 défis</T>
+            <T v="small" style={{ marginTop: 4 }}>{earned} points gagnés sur {ADVENT_MAX} possibles. Rattrapage d’un jour passé : moitié des points.</T>
+            {before && <T v="label" style={{ marginTop: 8, color: C.berry }}>Ouverture dans {daysToStart} jour{daysToStart > 1 ? 's' : ''}</T>}
+          </View>
+        </Row>
+      </Glass>
+
+      <View style={styles.grid}>
+        {ADVENT.map((c, i) => {
+          const s = adventState(data, c.day, now);
+          const size = 70;
+          return (
+            <Rise key={c.day} delay={i * 18} style={styles.cell}>
+              <Press onPress={() => s !== 'locked' && setOpen(c)} scaleTo={0.88} style={{ alignItems: 'center' }}>
+                <View style={{ alignItems: 'center', justifyContent: 'center', width: size, height: size }}>
+                  {s === 'today' && <Pulse size={size} />}
+                  <View
+                    style={[
+                      styles.ball,
+                      { width: size, height: size, borderRadius: size / 2 },
+                      s === 'done' && { backgroundColor: C.champagne, borderColor: C.champagne },
+                      s === 'today' && { backgroundColor: C.garnet, borderColor: C.berry },
+                      s === 'open' && { borderColor: C.berry, borderStyle: 'dashed' },
+                      s === 'locked' && { opacity: 0.45 },
+                    ]}
+                  >
+                    {s === 'done' ? (
+                      <Icon name="check" size={24} color={C.ink} stroke={2.4} />
+                    ) : (
+                      <Text style={{ fontFamily: F.display, fontSize: 28, color: s === 'today' ? C.ivory : C.ivory70 }}>{c.day}</Text>
+                    )}
+                  </View>
+                  <View style={[styles.diffDot, { backgroundColor: DIFF_TONE[c.diff] }]} />
+                </View>
+              </Press>
+            </Rise>
+          );
+        })}
+      </View>
+      <Row style={{ gap: 14, justifyContent: 'center', marginTop: S.sm, flexWrap: 'wrap' }}>
+        {(['facile', 'moyen', 'difficile', 'epique'] as const).map((d) => (
+          <Row key={d} style={{ gap: 6 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: DIFF_TONE[d] }} />
+            <T v="small">{DIFF_LABEL[d]} · {POINTS[d]}</T>
+          </Row>
+        ))}
+      </Row>
+
+      <SectionTitle eyebrow={`Solde : ${balance} pts`} title="Récompenses" action={<IconBtn name="plus" color={C.champagne} onPress={() => setRewardSheet(true)} />} />
+      <Glass style={{ paddingVertical: 6 }}>
+        {data.rewards.map((r, i) => {
+          const can = balance >= r.cost;
+          return (
+            <Row key={r.id} style={[{ paddingVertical: 12, gap: 12 }, i > 0 && styles.sep]}>
+              <View style={[styles.rIc, can && { backgroundColor: C.garnetSoft }]}>
+                <Icon name="gift" size={18} color={can ? C.berry : C.ivory50} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T v="h3">{r.title}</T>
+                <View style={styles.track}>
+                  <View style={[styles.trackFill, { width: `${Math.min(100, (balance / r.cost) * 100)}%` }]} />
+                </View>
+              </View>
+              {can ? (
+                <Btn small label={`${r.cost} pts`} onPress={() => { redeem(r.id, today); success(); }} />
+              ) : (
+                <T v="time" style={{ color: C.ivory50 }}>{r.cost} pts</T>
+              )}
+            </Row>
+          );
+        })}
+      </Glass>
+
+      {data.redemptions.length > 0 && (
+        <>
+          <SectionTitle eyebrow="Déjà obtenues" title="Tes récompenses" />
+          <Glass style={{ paddingVertical: 6 }}>
+            {data.redemptions.map((r, i) => (
+              <Row key={r.id} style={[{ paddingVertical: 11, gap: 10 }, i > 0 && styles.sep]}>
+                <Icon name="star" size={16} color={C.champagne} />
+                <T v="label" style={{ flex: 1 }}>{r.title}</T>
+                <T v="small">−{r.cost}</T>
+                <IconBtn name="close" size={14} color={C.ivory30} onPress={() => cancel(r.id)} />
+              </Row>
+            ))}
+          </Glass>
+        </>
+      )}
+
+      <Sheet visible={!!open} onClose={() => setOpen(null)} title={open ? `${open.day} ${MONTHS[11]}` : ''}>
+        {open && (
+          <>
+            <View style={{ alignItems: 'center', marginBottom: S.md }}>
+              <View style={[styles.bigBall, { backgroundColor: st === 'done' ? C.champagne : C.garnet }]}>
+                <Icon name={st === 'done' ? 'check' : open.icon} size={34} color={st === 'done' ? C.ink : C.ivory} stroke={1.8} />
+              </View>
+              <T v="title" style={{ marginTop: S.md, textAlign: 'center' }}>{open.title}</T>
+              <Row style={{ gap: 8, marginTop: 8 }}>
+                <View style={[styles.badge, { borderColor: DIFF_TONE[open.diff] }]}>
+                  <T style={{ fontFamily: F.semi, fontSize: 11.5, color: DIFF_TONE[open.diff] }}>{DIFF_LABEL[open.diff]}</T>
+                </View>
+                <T v="time">{st === 'open' ? `${adventPoints(open.day, true)} pts (rattrapage)` : `${POINTS[open.diff]} pts`}</T>
+              </Row>
+            </View>
+            <T v="body" style={{ textAlign: 'center', fontSize: 16, lineHeight: 24 }}>{open.desc}</T>
+            {st === 'done' ? (
+              <>
+                <T v="label" style={{ textAlign: 'center', marginTop: S.lg, color: C.sage }}>Défi réussi · +{data.advent[open.day].points} pts</T>
+                <Btn small kind="ghost" label="Annuler" style={{ marginTop: S.md, alignSelf: 'center' }} onPress={() => { undo(open.day); setOpen(null); }} />
+              </>
+            ) : (
+              <Btn label="Défi réussi" icon="check" style={{ marginTop: S.lg }} onPress={() => { complete(open.day, today, st === 'open' && open.day !== tday); success(); setOpen(null); }} />
+            )}
+          </>
+        )}
+      </Sheet>
+
+      <Sheet visible={rewardSheet} onClose={() => setRewardSheet(false)} title="Nouvelle récompense">
+        <T v="eyebrow" style={{ marginBottom: 6 }}>Récompense</T>
+        <Field value={newTitle} onChangeText={setNewTitle} placeholder="Ex. Place de cinéma" />
+        <T v="eyebrow" style={{ marginTop: S.md, marginBottom: 6 }}>Coût en points</T>
+        <Field value={newCost} onChangeText={(t) => setNewCost(t.replace(/[^0-9]/g, ''))} />
+        <Btn
+          label="Ajouter"
+          icon="plus"
+          disabled={!newTitle.trim() || !Number(newCost)}
+          style={{ marginTop: S.lg }}
+          onPress={() => { addReward(newTitle.trim(), Number(newCost)); setNewTitle(''); setRewardSheet(false); }}
+        />
+        {data.rewards.length > 0 && <T v="eyebrow" style={{ marginTop: S.lg, marginBottom: 6 }}>Supprimer</T>}
+        {data.rewards.map((r) => (
+          <Row key={r.id} style={{ paddingVertical: 6 }}>
+            <T v="small" style={{ flex: 1 }}>{r.title} · {r.cost}</T>
+            <IconBtn name="trash" size={15} color={C.rose} onPress={() => removeReward(r.id)} />
+          </Row>
+        ))}
+      </Sheet>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: S.lg, rowGap: 14 },
+  cell: { width: '25%', alignItems: 'center' },
+  ball: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.4, borderColor: C.ivory30, backgroundColor: 'rgba(10,12,26,0.7)' },
+  diffDot: { position: 'absolute', top: 4, right: 6, width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: C.night },
+  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.ivory12 },
+  rIc: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.ivory06, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 5, borderRadius: 3, backgroundColor: C.ivory12, marginTop: 7, overflow: 'hidden' },
+  trackFill: { height: 5, borderRadius: 3, backgroundColor: C.berry },
+  bigBall: { width: 92, height: 92, borderRadius: 46, alignItems: 'center', justifyContent: 'center' },
+  badge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+});

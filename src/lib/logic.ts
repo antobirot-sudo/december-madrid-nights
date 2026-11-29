@@ -1,4 +1,6 @@
-import { DayLog, Habit, Mode, ModeConfig, SceneName, Session, Settings, Step, WorkoutEntry, ShopItem } from '../types';
+import { AdventDone, DayLog, Habit, JournalEntry, Mode, ModeConfig, Redemption, SceneName, Session, Settings, Step, WorkoutEntry, ShopItem } from '../types';
+import { ADVENT, POINTS, Reward } from '../data/advent';
+import { SHEET_HISTORY } from '../data/history';
 import { addDays, addMin, dateKey, nowMin, sleepDuration, toMin, weekdayOf } from './time';
 
 export interface AppData {
@@ -9,6 +11,10 @@ export interface AppData {
   logs: Record<string, DayLog>;
   workouts: WorkoutEntry[];
   shopping: ShopItem[];
+  journal: Record<string, JournalEntry>;
+  advent: Record<number, AdventDone>;
+  rewards: Reward[];
+  redemptions: Redemption[];
 }
 
 export const emptyLog = (): DayLog => ({ done: {}, postponed: {}, habits: {} });
@@ -143,6 +149,11 @@ export function sleepStatus(data: AppData, d: Date): { status: SleepStatus; minu
 
 export type Moment = 'dawn' | 'day' | 'evening' | 'night';
 
+/** Scène d’ambiance : Madrid de nuit à l’approche de Noël. */
+export function sceneOfMoment(m: Moment): 'dawn' | 'plaza' | 'evening' | 'night' {
+  return m === 'day' ? 'plaza' : m;
+}
+
 export function momentOf(d: Date): Moment {
   const h = d.getHours();
   if (h >= 5 && h < 10) return 'dawn';
@@ -198,4 +209,68 @@ export function weekSummary(data: AppData, end: Date) {
       workouts: data.workouts.filter((w) => w.date === key),
     };
   });
+}
+
+/* ───────────── Note de la journée ─────────────
+   Modèle ajusté sur les 123 journées notées du Google Sheet (avril → novembre 2026) :
+   note ≈ 76,2 + 0,073·devoirs + 0,050·business − 0,130·scroll + 0,074·vidéos (minutes).
+   Écart moyen avec tes notes réelles : ±6 points. Chaque temps productif est plafonné à 5 h. */
+export const SCORE_MODEL = { base: 76.2, homework: 0.0726, business: 0.0495, scroll: -0.1295, videos: 0.0745, mae: 6 };
+
+export function computeScore(j: Pick<JournalEntry, 'homework' | 'business' | 'scroll' | 'videos'>): number {
+  const cap = (n: number) => Math.min(Math.max(n, 0), 300);
+  const v = SCORE_MODEL.base + SCORE_MODEL.homework * cap(j.homework) + SCORE_MODEL.business * cap(j.business) + SCORE_MODEL.scroll * Math.min(Math.max(j.scroll, 0), 360) + SCORE_MODEL.videos * cap(j.videos);
+  return Math.round(Math.min(100, Math.max(20, v)));
+}
+
+export const scoreOf = (j: JournalEntry) => j.manualScore ?? computeScore(j);
+
+export interface DayRecord {
+  date: string;
+  homework: number;
+  business: number;
+  scroll: number;
+  videos: number;
+  score: number;
+  source: 'sheet' | 'app';
+}
+
+/** Historique complet : Google Sheet importé + bilans du soir faits dans l’appli (l’appli est prioritaire). */
+export function allRecords(data: AppData): DayRecord[] {
+  const map = new Map<string, DayRecord>();
+  for (const [date, homework, business, scroll, videos, score] of SHEET_HISTORY) map.set(date, { date, homework, business, scroll, videos, score, source: 'sheet' });
+  for (const [date, j] of Object.entries(data.journal)) map.set(date, { date, homework: j.homework, business: j.business, scroll: j.scroll, videos: j.videos, score: scoreOf(j), source: 'app' });
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/* ───────────── Calendrier de l’Avent ───────────── */
+export type AdventState = 'locked' | 'today' | 'open' | 'done';
+
+/** Jour de l’Avent (1–24) pour une date, ou null. */
+export function adventDay(d: Date): number | null {
+  if (d.getMonth() !== 11 || d.getDate() > 24) return null;
+  return d.getDate();
+}
+
+export function adventState(data: AppData, day: number, now: Date): AdventState {
+  if (data.advent[day]) return 'done';
+  const t = adventDay(now);
+  const afterAdvent = now.getMonth() === 11 && now.getDate() > 24;
+  if (t === null && !afterAdvent) return 'locked';
+  if (t !== null && day > t) return 'locked';
+  if (t === day) return 'today';
+  return 'open';
+}
+
+/** Points gagnés : plein tarif le jour J, moitié en rattrapage. */
+export function adventPoints(day: number, late: boolean) {
+  const c = ADVENT.find((x) => x.day === day)!;
+  const p = POINTS[c.diff];
+  return late ? Math.round(p / 2) : p;
+}
+
+export function pointsBalance(data: AppData) {
+  const earned = Object.values(data.advent).reduce((a, d) => a + d.points, 0);
+  const spent = data.redemptions.reduce((a, r) => a + r.cost, 0);
+  return { earned, spent, balance: earned - spent };
 }

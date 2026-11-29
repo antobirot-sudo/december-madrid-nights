@@ -41,6 +41,9 @@ const P: Record<string, string> = {
   mountain: 'M2 20 9 7l4 7 2-3 7 9H2Z',
   skip: 'M6 5v14l9-7-9-7ZM18 5v14',
   flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z',
+  gift: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8 3.5 6.5 7 12 7ZM12 7s1.5-4 4-3.5S17.5 7 12 7Z',
+  ornament: 'M12 7a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM10 4h4v3h-4zM12 2v2M6 13.5h12',
 };
 
 export type IconName = keyof typeof P | string;

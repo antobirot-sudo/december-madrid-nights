@@ -12,7 +12,7 @@ import { AppData } from '../lib/logic';
 
 export function useData(): AppData {
   const d = useStore(
-    useShallow((s) => ({ settings: s.settings, modes: s.modes, sessions: s.sessions, habits: s.habits, logs: s.logs, workouts: s.workouts, shopping: s.shopping })),
+    useShallow((s) => ({ settings: s.settings, modes: s.modes, sessions: s.sessions, habits: s.habits, logs: s.logs, workouts: s.workouts, shopping: s.shopping, journal: s.journal, advent: s.advent, rewards: s.rewards, redemptions: s.redemptions })),
   );
   return useMemo(() => dataOf(d as never), [d]);
 }

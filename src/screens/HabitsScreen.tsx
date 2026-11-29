@@ -4,6 +4,7 @@ import { C, F, S } from '../theme';
 import { HeroTitle, Screen, useData } from '../components/layout';
 import { Btn, Chip, DaysPicker, Field, Glass, IconBtn, Row, Segmented, SectionTitle, Sheet, T, TimeSheet, Toggle, tap, success } from '../components/ui';
 import { Icon } from '../components/Icon';
+import { CheckBubble } from '../components/anim';
 import { SmallStat } from '../components/sheets';
 import { useStore } from '../store';
 import { Habit, Mode } from '../types';
@@ -39,7 +40,7 @@ export default function HabitsScreen() {
   const activeDays = monthLogs.filter(([, l]) => Object.keys(l.habits).length > 0).length;
 
   return (
-    <Screen scene="plaza" heroHeight={330} hero={<HeroTitle eyebrow="Habit tracker" title="Petits gestes, grande saison" subtitle="Chaque jour compte. Aucun ne se perd." />}>
+    <Screen scene="cafe" heroHeight={330} hero={<HeroTitle eyebrow="Habit tracker" title="Petits gestes, grande saison" subtitle="Chaque jour compte. Aucun ne se perd." />}>
       <Row style={{ gap: 10 }}>
         <SmallStat label="Accomplies ce mois" value={String(totalDone)} />
         <SmallStat label="Jours actifs" value={String(activeDays)} />
@@ -55,9 +56,7 @@ export default function HabitsScreen() {
           const on = !!log.habits[h.id];
           return (
             <View key={h.id} style={[styles.row, i > 0 && styles.sep]}>
-              <Pressable onPress={() => { tap(); toggleHabit(selKey, h.id); }} style={[styles.check, on && styles.checkOn]}>
-                {on ? <Icon name="check" size={16} color={C.ink} stroke={2.4} /> : <Icon name={h.icon} size={16} color={C.champagne} />}
-              </Pressable>
+              <CheckBubble on={on} icon={h.icon} size={42} onPress={() => { tap(); toggleHabit(selKey, h.id); }} />
               <Pressable style={{ flex: 1 }} onPress={() => { tap(); toggleHabit(selKey, h.id); }}>
                 <T v="h3" style={{ opacity: on ? 0.6 : 1 }}>{h.title}</T>
                 <T v="small">{h.days.length === 7 ? 'Tous les jours' : h.days.map((d) => DAY_SHORT[d]).join(' ')}{h.reminder ? ` · rappel ${h.reminderTime}` : ''}</T>
@@ -206,6 +205,6 @@ const styles = StyleSheet.create({
   checkOn: { backgroundColor: C.champagne, borderColor: C.champagne },
   cellDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: C.ivory30 },
   mCell: { width: `${100 / 7}%`, aspectRatio: 1, padding: 3 },
-  mInner: { flex: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  mInner: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   ic: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ivory06 },
 });

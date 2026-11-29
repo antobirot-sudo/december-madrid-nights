@@ -1,7 +1,7 @@
 /* Tests de la logique pure : modes, routines, sommeil, notifications. Lancer : npm test */
 import assert from 'node:assert/strict';
 import { DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFAULT_SHOPPING } from '../src/data/defaults';
-import { AppData, nextAction, resolveMode, sleepStatus, sportFor, stepsFor, habitsFor, plannedSleep } from '../src/lib/logic';
+import { AppData, adventState, adventPoints, allRecords, computeScore, pointsBalance, nextAction, resolveMode, sleepStatus, sportFor, stepsFor, habitsFor, plannedSleep } from '../src/lib/logic';
 import { buildPlan, inSchoolQuiet } from '../src/lib/notifPlan';
 import { daysUntilChristmas, sleepDuration, toMin } from '../src/lib/time';
 
@@ -9,7 +9,7 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const fresh = (): AppData => ({
   settings: { ...clone(DEFAULT_SETTINGS), name: 'Antony', onboarded: true },
   modes: clone(DEFAULT_MODES), sessions: clone(DEFAULT_SESSIONS), habits: clone(DEFAULT_HABITS),
-  logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING),
+  logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [],
 });
 
 let passed = 0;
@@ -160,6 +160,48 @@ test('notifications : rappels d’habitudes activables', () => {
 test('Noël : compte à rebours', () => {
   assert.equal(daysUntilChristmas(new Date(2026, 11, 1, 9)), 24);
   assert.equal(daysUntilChristmas(new Date(2026, 11, 25, 9)), 0);
+});
+
+test('sport : seul repos le mercredi, dimanche bras/pecs/abdos', () => {
+  const d = fresh();
+  assert.equal(sportFor(d, WED).planned, null);
+  assert.equal(sportFor(d, new Date(2026, 11, 13)).planned!.id, 'arms');
+  assert.equal(sportFor(d, new Date(2026, 11, 11)).planned!.id, 'full');
+  assert.ok(stepsFor(d, new Date(2026, 11, 11)).some((s) => s.kind === 'sport'), 'vendredi : séance du matin');
+});
+
+test('note du jour : cohérente avec le Sheet', () => {
+  // journée du 17 juin (5 h 52 de devoirs) notée 98 % dans le Sheet
+  assert.ok(computeScore({ homework: 352, business: 0, scroll: 35, videos: 37 }) >= 92);
+  // gros scroll : note basse
+  assert.ok(computeScore({ homework: 0, business: 10, scroll: 130, videos: 20 }) < 65);
+  assert.ok(computeScore({ homework: 0, business: 0, scroll: 0, videos: 0 }) >= 70);
+});
+
+test('historique : Sheet importé + bilans de l’appli prioritaires', () => {
+  const d = fresh();
+  const n = allRecords(d).length;
+  assert.equal(n, 123);
+  d.journal['2026-11-23'] = { homework: 60, business: 60, scroll: 20, videos: 0, manualScore: 90 };
+  d.journal['2026-12-01'] = { homework: 60, business: 60, scroll: 20, videos: 0 };
+  const all = allRecords(d);
+  assert.equal(all.length, 124);
+  assert.equal(all.find((r) => r.date === '2026-11-23')!.score, 90);
+});
+
+test('Avent : verrouillage, jour J, rattrapage à moitié prix, solde', () => {
+  const d = fresh();
+  const dec5 = new Date(2026, 11, 5, 10);
+  assert.equal(adventState(d, 6, dec5), 'locked');
+  assert.equal(adventState(d, 5, dec5), 'today');
+  assert.equal(adventState(d, 3, dec5), 'open');
+  assert.equal(adventState(d, 1, new Date(2026, 10, 29)), 'locked');
+  assert.equal(adventPoints(5, false), 35);
+  assert.equal(adventPoints(5, true), 18);
+  d.advent[5] = { date: '2026-12-05', late: false, points: 35 };
+  d.redemptions = [{ id: 'x', rewardId: 'r', title: 'r', cost: 20, date: '2026-12-05' }];
+  assert.deepEqual(pointsBalance(d), { earned: 35, spent: 20, balance: 15 });
+  assert.equal(adventState(d, 5, dec5), 'done');
 });
 
 console.log(`\n${passed} tests OK`);

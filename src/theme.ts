@@ -19,9 +19,14 @@ export const C = {
   amberSoft: 'rgba(229,154,85,0.18)',
   glass: 'rgba(9,13,28,0.58)',
   glassStrong: 'rgba(7,10,22,0.78)',
-  glassBorder: 'rgba(244,238,225,0.11)',
+  glassBorder: 'rgba(244,238,225,0.10)',
   sage: '#9DB8A0',
   rose: '#D99A8E',
+  // Noël de nuit : bordeaux et rouge des guirlandes
+  garnet: '#8E2433',
+  garnetDeep: '#4A1220',
+  garnetSoft: 'rgba(196,58,72,0.20)',
+  berry: '#D9545F',
 };
 
 export const F = {
@@ -34,7 +39,7 @@ export const F = {
   bold: 'Manrope_700Bold',
 };
 
-export const R = { sm: 12, md: 18, lg: 26, xl: 34 };
+export const R = { sm: 16, md: 22, lg: 30, xl: 38 };
 export const S = { xs: 6, sm: 10, md: 16, lg: 22, xl: 30 };
 
 export const shadow = Platform.select({

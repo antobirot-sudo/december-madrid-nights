@@ -110,3 +110,29 @@ export interface Settings {
 }
 
 export type SceneName = 'dawn' | 'day' | 'evening' | 'night' | 'cafe';
+
+export interface JournalEntry {
+  homework: number;
+  business: number;
+  scroll: number;
+  videos: number;
+  energy?: number;
+  win?: string;
+  improve?: string;
+  /** note corrigée à la main (sinon note calculée) */
+  manualScore?: number;
+}
+
+export interface AdventDone {
+  date: string;
+  late: boolean;
+  points: number;
+}
+
+export interface Redemption {
+  id: string;
+  rewardId: string;
+  title: string;
+  cost: number;
+  date: string;
+}

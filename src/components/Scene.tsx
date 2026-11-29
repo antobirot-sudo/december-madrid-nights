@@ -39,6 +39,11 @@ function CommonDefs() {
         <Stop offset="0.7" stopColor="#D2BC90" stopOpacity="0.12" />
         <Stop offset="1" stopColor="#D2BC90" stopOpacity="0" />
       </RadialGradient>
+      <RadialGradient id="bokehRed" cx="50%" cy="50%" r="50%">
+        <Stop offset="0" stopColor="#FFC2C2" stopOpacity="0.95" />
+        <Stop offset="0.3" stopColor="#D9545F" stopOpacity="0.6" />
+        <Stop offset="1" stopColor="#8E2433" stopOpacity="0" />
+      </RadialGradient>
       <LinearGradient id="streak" x1="0" y1="0" x2="0" y2="1">
         <Stop offset="0" stopColor="#F2B878" stopOpacity="0.55" />
         <Stop offset="1" stopColor="#F2B878" stopOpacity="0" />
@@ -130,8 +135,9 @@ function Evening() {
         const px = (1 - t) * (1 - t) * xl + 2 * (1 - t) * t * cx + t * t * xr;
         const py = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * y;
         const rr = 1 + (3.2 * D) / 200;
-        res.push(<Circle key={`gb${gi}${k}`} cx={px} cy={py} r={rr * 4} fill="url(#bokehGold)" opacity={0.55} />);
-        res.push(<Circle key={`gd${gi}${k}`} cx={px} cy={py} r={rr * 0.7} fill="#FFF6E2" />);
+        const red = (k + gi) % 3 === 0;
+        res.push(<Circle key={`gb${gi}${k}`} cx={px} cy={py} r={rr * 4} fill={red ? 'url(#bokehRed)' : 'url(#bokehGold)'} opacity={0.6} />);
+        res.push(<Circle key={`gd${gi}${k}`} cx={px} cy={py} r={rr * 0.75} fill={red ? '#FFD6D6' : '#FFF6E2'} />);
       }
     });
     return res;
@@ -176,8 +182,9 @@ function Evening() {
       <Path d="M200 330 L120 600 M200 330 L280 600" stroke="#D2BC90" strokeOpacity={0.08} strokeWidth={1} />
       <Rect x={190} y={332} width={20} height={200} fill="url(#streak)" opacity={0.5} />
       {garlands}
-      <Circle cx={60} cy={520} r={44} fill="url(#bokehWarm)" opacity={0.35} />
+      <Circle cx={60} cy={520} r={44} fill="url(#bokehRed)" opacity={0.35} />
       <Circle cx={350} cy={470} r={34} fill="url(#bokehGold)" opacity={0.25} />
+      <Circle cx={330} cy={560} r={52} fill="url(#bokehRed)" opacity={0.22} />
       <Circle cx={320} cy={90} r={26} fill="url(#bokehSoft)" opacity={0.6} />
       <Rect width={W} height={H} fill="url(#vignette)" />
     </>
@@ -250,6 +257,12 @@ function Balcony() {
         <G key={`o${x}`}>
           <Circle cx={x + 10} cy={486} r={5.5} stroke="#05060C" strokeWidth={2} fill="none" />
           <Circle cx={x + 10} cy={500} r={3} stroke="#05060C" strokeWidth={1.6} fill="none" />
+        </G>
+      ))}
+      {bars.filter((_, i) => i % 2 === 0).map((x, i) => (
+        <G key={`bl${x}`}>
+          <Circle cx={x + 1} cy={446} r={9} fill={i % 2 ? 'url(#bokehGold)' : 'url(#bokehRed)'} opacity={0.75} />
+          <Circle cx={x + 1} cy={446} r={1.8} fill={i % 2 ? '#FFF4DC' : '#FFD0D0'} />
         </G>
       ))}
       {/* verre d’eau posé sur la rambarde */}
@@ -350,6 +363,7 @@ function Night() {
       <Circle cx={300} cy={96} r={14} fill="#F4EEE1" opacity={0.85} />
       <Circle cx={300} cy={96} r={44} fill="url(#bokehSoft)" />
       <Rect x={28} y={36} width={344} height={400} fill="url(#glassRef)" />
+      <NightGarland />
       {/* menuiseries */}
       <Rect x={20} y={28} width={360} height={10} fill="#07080F" />
       <Rect x={20} y={432} width={360} height={12} fill="#07080F" />
@@ -370,6 +384,26 @@ function Night() {
       <Path d="M358 438 q-4 -8 2 -14 M366 438 q-4 -8 2 -14" stroke="#F4EEE1" strokeOpacity={0.18} strokeWidth={1.5} fill="none" strokeLinecap="round" />
       <Rect width={W} height={H} fill="url(#vignette)" />
     </>
+  );
+}
+
+function NightGarland() {
+  const dots = Array.from({ length: 13 }, (_, k) => {
+    const t = (k + 0.5) / 13;
+    const x = 28 + 344 * t;
+    const y = 52 + 34 * Math.sin(Math.PI * ((t * 2) % 1));
+    return { x, y, red: k % 2 === 0 };
+  });
+  return (
+    <G>
+      <Path d="M28 52 Q114 92 200 52 Q286 92 372 52" stroke="#D2BC90" strokeOpacity={0.4} strokeWidth={1} fill="none" />
+      {dots.map((d, i) => (
+        <G key={i}>
+          <Circle cx={d.x} cy={d.y} r={11} fill={d.red ? 'url(#bokehRed)' : 'url(#bokehGold)'} opacity={0.7} />
+          <Circle cx={d.x} cy={d.y} r={2.2} fill={d.red ? '#FFD0D0' : '#FFF4DC'} />
+        </G>
+      ))}
+    </G>
   );
 }
 
@@ -407,7 +441,7 @@ function Cafe() {
         </G>
       ))}
       {bok.map((b) => (
-        <Circle key={b.k} cx={b.x} cy={b.y} r={b.s} fill={b.k % 3 ? 'url(#bokehWarm)' : 'url(#bokehGold)'} opacity={0.45} />
+        <Circle key={b.k} cx={b.x} cy={b.y} r={b.s} fill={b.k % 4 === 0 ? 'url(#bokehRed)' : b.k % 3 ? 'url(#bokehWarm)' : 'url(#bokehGold)'} opacity={0.45} />
       ))}
       {[80, 200, 320].map((x) => (
         <G key={`l${x}`}>
@@ -444,8 +478,9 @@ function Plaza() {
       const y = 230 + t * 220;
       const half = t * 46;
       const x = 200 + (r() * 2 - 1) * half;
-      res.push(<Circle key={`t${k}`} cx={x} cy={y} r={1.3} fill="#FFF3D8" opacity={0.9} />);
-      if (k % 4 === 0) res.push(<Circle key={`tg${k}`} cx={x} cy={y} r={7} fill="url(#bokehGold)" opacity={0.5} />);
+      const red = k % 5 === 0;
+      res.push(<Circle key={`t${k}`} cx={x} cy={y} r={red ? 1.8 : 1.3} fill={red ? '#FF9A9A' : '#FFF3D8'} opacity={0.95} />);
+      if (k % 4 === 0) res.push(<Circle key={`tg${k}`} cx={x} cy={y} r={7} fill={red ? 'url(#bokehRed)' : 'url(#bokehGold)'} opacity={0.55} />);
     }
     return res;
   }, []);
@@ -558,7 +593,7 @@ export const Scene = memo(function Scene({ name, height, fade = true, twinkle = 
       )}
       {twinkle && !photo && <Twinkle seed={name.length * 13} />}
       {fade && (
-        <LG colors={['rgba(6,9,19,0.55)', 'rgba(6,9,19,0)', 'rgba(6,9,19,0.38)', C.night]} locations={[0, 0.22, 0.62, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <LG colors={['rgba(6,9,19,0.55)', 'rgba(6,9,19,0)', 'rgba(30,10,18,0.40)', C.night]} locations={[0, 0.22, 0.62, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
       )}
     </View>
   );

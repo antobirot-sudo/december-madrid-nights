@@ -185,11 +185,11 @@ export default function SportScreen() {
 
 const styles = StyleSheet.create({
   week: { flexDirection: 'row', gap: 6, marginTop: S.md },
-  dayCol: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 18, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },
+  dayCol: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 999, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },
   dayOn: { backgroundColor: C.champagne, borderColor: C.champagne },
   doneDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.sage, marginTop: 6 },
-  setsBadge: { width: 34, height: 26, borderRadius: 10, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  setsBadge: { width: 34, height: 28, borderRadius: 14, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   note: { gap: 8, marginTop: S.md, padding: 12, borderRadius: 14, backgroundColor: 'rgba(157,184,160,0.10)', alignItems: 'flex-start' },
   pill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
-  pick: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.ivory12, backgroundColor: C.ivory06 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, backgroundColor: C.ivory06 },
 });

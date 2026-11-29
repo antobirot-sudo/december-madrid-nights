@@ -1,5 +1,5 @@
-import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -12,15 +12,26 @@ const META: Record<string, { icon: string; label: string }> = {
   Routines: { icon: 'routines', label: 'Routines' },
   Sport: { icon: 'sport', label: 'Sport' },
   Habits: { icon: 'habits', label: 'Habitudes' },
-  Profile: { icon: 'profile', label: 'Profil' },
+  Stats: { icon: 'chart', label: 'Stats' },
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const [w, setW] = useState(0);
+  const x = useRef(new Animated.Value(state.index)).current;
+  useEffect(() => {
+    Animated.spring(x, { toValue: state.index, damping: 17, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
+  }, [state.index, x]);
+  const n = state.routes.length;
+  const item = w ? (w - 12) / n : 0;
+
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]} pointerEvents="box-none">
-      <View style={styles.bar}>
-        {Platform.OS !== 'android' && <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />}
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]} pointerEvents="box-none">
+      <View style={styles.bar} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {Platform.OS !== 'android' && <BlurView intensity={45} tint="dark" style={StyleSheet.absoluteFill} />}
+        {item > 0 && (
+          <Animated.View style={[styles.bubble, { width: item, transform: [{ translateX: x.interpolate({ inputRange: [0, n - 1], outputRange: [0, item * (n - 1)] }) }] }]} />
+        )}
         {state.routes.map((r, i) => {
           const on = state.index === i;
           const m = META[r.name];
@@ -36,10 +47,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               accessibilityRole="button"
               accessibilityLabel={m.label}
             >
-              <View style={[styles.iconWrap, on && styles.iconOn]}>
-                <Icon name={m.icon} size={21} color={on ? C.ink : C.ivory50} stroke={on ? 1.9 : 1.6} />
-              </View>
-              <Text style={[styles.label, { color: on ? C.champagne : C.ivory50 }]} numberOfLines={1}>{m.label}</Text>
+              <Icon name={m.icon} size={22} color={on ? C.ink : C.ivory50} stroke={on ? 2 : 1.6} />
+              <Text style={[styles.label, { color: on ? C.ink : C.ivory50 }]} numberOfLines={1}>{m.label}</Text>
             </Pressable>
           );
         })}
@@ -49,10 +58,9 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
-  bar: { flexDirection: 'row', borderRadius: 28, overflow: 'hidden', backgroundColor: Platform.OS === 'android' ? 'rgba(8,11,24,0.96)' : 'rgba(8,11,24,0.55)', borderWidth: 1, borderColor: C.glassBorder, paddingVertical: 8 },
-  item: { flex: 1, alignItems: 'center', gap: 3 },
-  iconWrap: { width: 42, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  iconOn: { backgroundColor: C.champagne },
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14 },
+  bar: { flexDirection: 'row', borderRadius: 999, overflow: 'hidden', backgroundColor: Platform.OS === 'android' ? 'rgba(10,12,26,0.97)' : 'rgba(10,12,26,0.6)', borderWidth: 1, borderColor: C.glassBorder, padding: 6 },
+  bubble: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, backgroundColor: C.champagne },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8 },
   label: { fontFamily: F.semi, fontSize: 10 },
 });

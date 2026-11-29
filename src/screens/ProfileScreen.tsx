@@ -59,11 +59,11 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen scene="night" heroHeight={300} hero={<HeroTitle eyebrow="Profil" title={st.name || 'Toi'} subtitle="Madrid · décembre" />}>
+    <Screen scene="night" heroHeight={300} back tabs={false} hero={<HeroTitle eyebrow="Profil" title={st.name || 'Toi'} subtitle="Madrid · décembre" />}>
       <Row style={{ gap: 10 }}>
         <Tile icon="bowl" label="Alimentation" onPress={() => nav.navigate('Food')} />
         <Tile icon="bell" label="Notifications" onPress={() => nav.navigate('Notifications')} />
-        <Tile icon="chart" label="Ma semaine" onPress={() => nav.navigate('Week')} />
+        <Tile icon="gift" label="Avent" onPress={() => nav.navigate('Advent')} />
       </Row>
 
       <SectionTitle eyebrow="Un clic" title="Mode actif" />

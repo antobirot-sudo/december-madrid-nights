@@ -39,14 +39,28 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 
 ---
 
+## Nouveautés v1.1
+
+- **Design arrondi** façon Apple : capsule de navigation avec bulle qui glisse, bulles à cocher, anneaux de progression animés, courbes lissées, ressorts au toucher.
+- **Noël de nuit** : guirlandes rouges et or, bordeaux, Plaza Mayor la journée, Gran Vía le soir.
+- **Calendrier de l'Avent** : 24 défis (facile 10 pts → épique 50 pts), rattrapage à moitié prix, récompenses à échanger contre tes points (modifiables).
+- **Bilan du soir** : devoirs, business, scroll, vidéos (comme ton Google Sheet), énergie, victoire du jour. La note est calculée par un modèle ajusté sur tes 123 journées notées (écart moyen ±6 pts), ajustable à la main.
+- **Stats** : anneaux de la semaine, courbe de tes notes (7 j / 30 j / tout), temps moyen par activité, leviers calculés sur tes données, moyenne par jour de la semaine.
+- **Historique importé** du Google Sheet « Tracking habitudes » (27 avril → 23 novembre 2026).
+- **Sport** : seul repos le mercredi, dimanche Bras · Pecs · Abdos.
+- **Habitudes du Sheet** ajoutées : zéro scroll inutile, lecture 10 pages, douche froide.
+- Tes données de la v1.0 sont conservées et migrées automatiquement.
+
 ## Fonctionnalités
 
 | Écran | Contenu |
 |---|---|
-| **Aujourd'hui** | Scène de Madrid selon l'heure, date, salutation, compte à rebours de Noël, prochaine action (valider / reporter), timeline de la journée, sport du jour, habitudes, sommeil, accès Alimentation / Rappels / Ma semaine |
+| **Aujourd'hui** | Anneaux Routine / Habitudes / Note du jour, action « Maintenant », défi de l'Avent, bilan du soir, timeline, sport, habitudes en bulles, sommeil. Profil via l'initiale en haut à droite |
+| **Stats** | Voir ci-dessus |
 | **Routines** | Matin · Après-midi · Soir, par mode. Horaires modifiables, ajout/suppression d'étapes, jours, rappels. Mode « Matin chargé », réveil décalé les jours sans séance, fenêtre de sommeil et bouton « Avancer le coucher de 15 min » |
 | **Sport** | Semaine par mode, détail des séances, chronomètre, séries, temps de repos, difficulté ressentie (1–10), notes, historique, remplacement par du repos (compté comme récupération, jamais comme échec) |
 | **Habitudes** | Liste du jour, vue semaine, calendrier mensuel, habitudes personnalisées (icône, jours, rappel, modes) |
+| **Habitudes** (onglet) | Liste du jour, vue semaine, calendrier mensuel |
 | **Profil** | Mode actif en un clic, période intense avec date de fin, horaires de cours, silence pendant les cours, objectif de sommeil, photos perso par scène, réinitialisation |
 | **Alimentation** | 4 moments, idées de repas, alternatives rapides, collations lycée, après le sport, liste de courses modifiable (ajout d'ingrédients en un geste). Aucun compteur de calories ni restriction |
 | **Notifications** | Autorisation, test, rappels par mode (activer, heure, message, jours), silence pendant les cours, vérification du fuseau horaire |
@@ -70,7 +84,7 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 
 ```bash
 npm install
-npm test            # 17 tests de la logique (modes, sommeil, reports, notifications)
+npm test            # 21 tests de la logique (modes, sommeil, reports, notifications)
 npm run typecheck
 npx expo start      # puis « a » pour Android ou scanne le QR avec Expo Go
 ```

@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFAULT_SHOPPING } from './data/defaults';
-import { AppData, emptyLog } from './lib/logic';
-import { DayLog, Exercise, Habit, Mode, Session, Settings, Step, WorkoutEntry } from './types';
+import { DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFAULT_SHOPPING, SPORT_WEEK } from './data/defaults';
+import { DEFAULT_REWARDS } from './data/advent';
+import { AppData, adventPoints, emptyLog } from './lib/logic';
+import { DayLog, Exercise, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
 import { uid } from './lib/time';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -16,6 +17,10 @@ export const initialData = (): AppData => ({
   logs: {},
   workouts: [],
   shopping: clone(DEFAULT_SHOPPING),
+  journal: {},
+  advent: {},
+  rewards: clone(DEFAULT_REWARDS),
+  redemptions: [],
 });
 
 interface Actions {
@@ -42,6 +47,13 @@ interface Actions {
   removeShop: (id: string) => void;
   clearCheckedShop: () => void;
   setRestInstead: (day: string, v: boolean, plannedTitle?: string) => void;
+  saveJournal: (day: string, j: JournalEntry) => void;
+  completeAdvent: (day: number, today: string, late: boolean) => void;
+  undoAdvent: (day: number) => void;
+  redeem: (rewardId: string, today: string) => void;
+  cancelRedemption: (id: string) => void;
+  addReward: (title: string, cost: number) => void;
+  removeReward: (id: string) => void;
   resetAll: () => void;
 }
 
@@ -147,12 +159,53 @@ export const useStore = create<Store>()(
           return { logs: { ...s.logs, [day]: l }, workouts };
         }),
 
+      saveJournal: (day, j) =>
+        set((s) => ({ journal: { ...s.journal, [day]: j } })),
+
+      completeAdvent: (day, today, late) => set((s) => ({ advent: { ...s.advent, [day]: { date: today, late, points: adventPoints(day, late) } } })),
+      undoAdvent: (day) =>
+        set((s) => {
+          const a = { ...s.advent };
+          delete a[day];
+          return { advent: a };
+        }),
+      redeem: (rewardId, today) =>
+        set((s) => {
+          const r = s.rewards.find((x) => x.id === rewardId);
+          if (!r) return {};
+          return { redemptions: [{ id: uid(), rewardId, title: r.title, cost: r.cost, date: today }, ...s.redemptions] };
+        }),
+      cancelRedemption: (id) => set((s) => ({ redemptions: s.redemptions.filter((r) => r.id !== id) })),
+      addReward: (title, cost) => set((s) => ({ rewards: [...s.rewards, { id: uid(), title, cost }] })),
+      removeReward: (id) => set((s) => ({ rewards: s.rewards.filter((r) => r.id !== id) })),
+
       resetAll: () => set(() => ({ ...initialData() })),
     }),
     {
       name: 'december-madrid-nights',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => AsyncStorage),
+      // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
+      migrate: (persisted: unknown, version: number) => {
+        const p = (persisted ?? {}) as Partial<AppData>;
+        if (version < 2) {
+          const init = initialData();
+          const sessions = p.sessions ?? init.sessions;
+          if (!sessions.some((x) => x.id === 'arms')) sessions.splice(sessions.findIndex((x) => x.id === 'swim'), 0, init.sessions.find((x) => x.id === 'arms')!);
+          const full = sessions.find((x) => x.id === 'full');
+          if (full) full.optional = false;
+          const habits = p.habits ?? init.habits;
+          const newHabits = init.habits.filter((h) => !habits.some((x) => x.id === h.id));
+          habits.push(...newHabits);
+          const modes = p.modes ?? init.modes;
+          (Object.keys(modes) as Mode[]).forEach((m) => {
+            modes[m].sport = [...SPORT_WEEK];
+            modes[m].habitIds = [...modes[m].habitIds, ...newHabits.map((h) => h.id)];
+          });
+          return { ...init, ...p, sessions, habits, modes, journal: p.journal ?? {}, advent: p.advent ?? {}, rewards: p.rewards ?? init.rewards, redemptions: p.redemptions ?? [] };
+        }
+        return p;
+      },
       partialize: (s) => ({
         settings: s.settings,
         modes: s.modes,
@@ -161,6 +214,10 @@ export const useStore = create<Store>()(
         logs: s.logs,
         workouts: s.workouts,
         shopping: s.shopping,
+        journal: s.journal,
+        advent: s.advent,
+        rewards: s.rewards,
+        redemptions: s.redemptions,
       }),
       onRehydrateStorage: () => () => {
         useStore.setState({ hydrated: true });
@@ -178,4 +235,8 @@ export const dataOf = (s: Store): AppData => ({
   logs: s.logs,
   workouts: s.workouts,
   shopping: s.shopping,
+  journal: s.journal,
+  advent: s.advent,
+  rewards: s.rewards,
+  redemptions: s.redemptions,
 });

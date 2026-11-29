@@ -11,7 +11,7 @@ import { logFor, plannedSleep, resolveMode, sportFor, stepsFor } from '../lib/lo
 import { addMin, dateKey, fmtDuration, sleepDuration, uid, DAY_SHORT } from '../lib/time';
 import { MODE_LABEL } from '../data/defaults';
 
-const SCENE: Record<Block, 'dawn' | 'day' | 'night'> = { morning: 'dawn', day: 'day', night: 'night' };
+const SCENE: Record<Block, 'dawn' | 'plaza' | 'night'> = { morning: 'dawn', day: 'plaza', night: 'night' };
 const TITLES: Record<Block, { eyebrow: string; title: string; sub: string }> = {
   morning: { eyebrow: 'Morning routine', title: 'Avant le lever du jour', sub: 'Sport d’abord, devoirs plus tard.' },
   day: { eyebrow: 'Après les cours', title: 'L’après-midi', sub: 'Devoirs, puis ton projet.' },
