@@ -44,6 +44,11 @@ export function buildPlan(data: AppData, now: Date, horizon = HORIZON_DAYS, cap 
         data: { stepId: s.id, day: key },
       });
     }
+    // photo visage du dimanche (même lumière, même angle)
+    if (data.face?.weeklyReminder && weekdayOf(day) === 6) {
+      const when = atTime(day, '10:30');
+      if (when.getTime() > now.getTime() + 5000) out.push({ key: `${key}_face-photo`, date: when, title: 'Photo visage de la semaine', body: 'Même endroit, même lumière, de face. 10 secondes.', data: { day: key } });
+    }
     for (const h of habitsFor(data, day)) {
       if (!h.reminder) continue;
       if (inSchoolQuiet(data, day, h.reminderTime)) continue;

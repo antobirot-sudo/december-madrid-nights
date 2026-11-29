@@ -10,7 +10,10 @@ import { useStore } from '../store';
 import { Habit, Mode } from '../types';
 import { habitRatio, habitsFor, logFor } from '../lib/logic';
 import { DAY_SHORT, MONTHS, addDays, dateKey, longDate, parseKey, uid, weekdayOf } from '../lib/time';
-import { MODE_LABEL } from '../data/defaults';
+import { HABIT_GROUPS, MODE_LABEL } from '../data/defaults';
+import { VisageSection } from '../components/Visage';
+import { RouteProp, useRoute } from '@react-navigation/native';
+import { TabParams } from '../nav';
 
 const ICONS = ['sun', 'drop', 'bowl', 'bolt', 'book', 'bag', 'clock', 'bag2', 'moon', 'leaf', 'sparkle', 'wave', 'mountain', 'edit', 'calendar'];
 
@@ -22,6 +25,11 @@ export default function HabitsScreen() {
   const [view, setView] = useState<'week' | 'month'>('week');
   const [edit, setEdit] = useState<{ h: Habit; isNew?: boolean } | null>(null);
   const toggleHabit = useStore((s) => s.toggleHabit);
+  const route = useRoute<RouteProp<TabParams, 'Habits'>>();
+  const [seg, setSeg] = useState<'habits' | 'visage'>(route.params?.segment ?? 'habits');
+  React.useEffect(() => {
+    if (route.params?.segment) setSeg(route.params.segment);
+  }, [route.params?.segment]);
 
   const sel = parseKey(selKey);
   const list = habitsFor(data, sel);
@@ -40,8 +48,13 @@ export default function HabitsScreen() {
   const activeDays = monthLogs.filter(([, l]) => Object.keys(l.habits).length > 0).length;
 
   return (
-    <Screen scene="plaza" heroHeight={360} hero={<PosterTitle top="Habitudes" sub="Décembre — le système" />}>
-      <Row style={{ gap: 10 }}>
+    <Screen scene={seg === 'visage' ? 'dawn' : 'plaza'} heroHeight={340} hero={seg === 'visage' ? <PosterTitle top="Visage" gold="Objectif Noël" sub="Santé d’abord" /> : <PosterTitle top="Habitudes" sub="Décembre — le système" />}>
+      <Segmented value={seg} onChange={setSeg} options={[{ key: 'habits', label: 'Habitudes' }, { key: 'visage', label: 'Visage · Noël' }]} />
+      {seg === 'visage' ? (
+        <VisageSection data={data} />
+      ) : (
+      <>
+      <Row style={{ gap: 10, marginTop: S.md }}>
         <SmallStat label="Accomplies ce mois" value={String(totalDone)} />
         <SmallStat label="Jours actifs" value={String(activeDays)} />
       </Row>
@@ -49,24 +62,33 @@ export default function HabitsScreen() {
       <SectionTitle
         eyebrow={selKey === todayKey ? 'Aujourd’hui' : longDate(sel)}
         title={`${list.filter((h) => log.habits[h.id]).length} sur ${list.length}`}
-        action={<IconBtn name="plus" color={C.champagne} onPress={() => setEdit({ isNew: true, h: { id: uid(), title: '', icon: 'sparkle', days: [0, 1, 2, 3, 4, 5, 6], reminder: false, reminderTime: '18:00' } })} />}
+        action={<IconBtn name="plus" color={C.champagne} onPress={() => setEdit({ isNew: true, h: { id: uid(), title: '', icon: 'sparkle', group: 'vie', days: [0, 1, 2, 3, 4, 5, 6], reminder: false, reminderTime: '18:00' } })} />}
       />
-      <Glass style={{ paddingVertical: 6 }}>
-        {list.map((h, i) => {
-          const on = !!log.habits[h.id];
-          return (
-            <View key={h.id} style={[styles.row, i > 0 && styles.sep]}>
-              <CheckBubble on={on} icon={h.icon} size={42} onPress={() => { tap(); toggleHabit(selKey, h.id); }} />
-              <Pressable style={{ flex: 1 }} onPress={() => { tap(); toggleHabit(selKey, h.id); }}>
-                <T v="h3" style={{ opacity: on ? 0.6 : 1 }}>{h.title}</T>
-                <T v="small">{h.days.length === 7 ? 'Tous les jours' : h.days.map((d) => DAY_SHORT[d]).join(' ')}{h.reminder ? ` · rappel ${h.reminderTime}` : ''}</T>
-              </Pressable>
-              <IconBtn name="edit" size={16} color={C.ivory30} onPress={() => setEdit({ h })} />
-            </View>
-          );
-        })}
-        {list.length === 0 && <T v="body" style={{ paddingVertical: S.md }}>Aucune habitude prévue ce jour-là.</T>}
-      </Glass>
+      {HABIT_GROUPS.map((g) => {
+        const items = list.filter((h) => (h.group ?? 'vie') === g.key);
+        if (!items.length) return null;
+        return (
+          <View key={g.key} style={{ marginBottom: S.md }}>
+            <T v="eyebrow" style={{ marginBottom: 8, marginLeft: 4 }}>{g.label} · {items.filter((h) => log.habits[h.id]).length}/{items.length}</T>
+            <Glass style={{ paddingVertical: 6 }}>
+              {items.map((h, i) => {
+                const on = !!log.habits[h.id];
+                return (
+                  <View key={h.id} style={[styles.row, i > 0 && styles.sep]}>
+                    <CheckBubble on={on} icon={h.icon} size={42} onPress={() => { tap(); toggleHabit(selKey, h.id); }} />
+                    <Pressable style={{ flex: 1 }} onPress={() => { tap(); toggleHabit(selKey, h.id); }}>
+                      <T v="h3" style={{ opacity: on ? 0.6 : 1 }}>{h.title}</T>
+                      <T v="small">{h.days.length === 7 ? 'Tous les jours' : h.days.map((d) => DAY_SHORT[d]).join(' ')}{h.reminder ? ` · rappel ${h.reminderTime}` : ''}</T>
+                    </Pressable>
+                    <IconBtn name="edit" size={16} color={C.ivory30} onPress={() => setEdit({ h })} />
+                  </View>
+                );
+              })}
+            </Glass>
+          </View>
+        );
+      })}
+      {list.length === 0 && <Glass><T v="body">Aucune habitude prévue ce jour-là.</T></Glass>}
       {selKey !== todayKey && <Btn small kind="ghost" label="Revenir à aujourd’hui" style={{ marginTop: S.sm, alignSelf: 'center' }} onPress={() => setSelKey(todayKey)} />}
 
       <SectionTitle eyebrow="Vue d’ensemble" title={view === 'week' ? 'Cette semaine' : `${MONTHS[month.m][0].toUpperCase()}${MONTHS[month.m].slice(1)}`} />
@@ -130,6 +152,8 @@ export default function HabitsScreen() {
         </Glass>
       )}
 
+      </>
+      )}
       <Tagline text="La régularité bat la perfection." sub="Une journée différente ne fait rien perdre." />
       <HabitSheet edit={edit} onClose={() => setEdit(null)} />
     </Screen>
@@ -155,6 +179,12 @@ function HabitSheet({ edit, onClose }: { edit: { h: Habit; isNew?: boolean } | n
           <Pressable key={ic} onPress={() => setH({ ...h, icon: ic })} style={[styles.ic, h.icon === ic && { backgroundColor: C.champagne }]}>
             <Icon name={ic} size={17} color={h.icon === ic ? C.ink : C.champagne} />
           </Pressable>
+        ))}
+      </Row>
+      <T v="eyebrow" style={{ marginTop: S.md, marginBottom: 8 }}>Catégorie</T>
+      <Row style={{ gap: 6 }}>
+        {HABIT_GROUPS.map((g) => (
+          <Chip key={g.key} label={g.label} active={(h.group ?? 'vie') === g.key} onPress={() => setH({ ...h, group: g.key })} />
         ))}
       </Row>
       <T v="eyebrow" style={{ marginTop: S.md, marginBottom: 8 }}>Jours concernés</T>
@@ -201,7 +231,7 @@ function HabitSheet({ edit, onClose }: { edit: { h: Habit; isNew?: boolean } | n
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
-  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.ivory12 },
+  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
   check: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: C.champagneLine, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: C.champagne, borderColor: C.champagne },
   cellDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: C.ivory30 },

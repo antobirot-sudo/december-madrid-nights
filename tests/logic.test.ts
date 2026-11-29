@@ -11,7 +11,7 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const fresh = (): AppData => ({
   settings: { ...clone(DEFAULT_SETTINGS), name: 'Antony', onboarded: true },
   modes: clone(DEFAULT_MODES), sessions: clone(DEFAULT_SESSIONS), habits: clone(DEFAULT_HABITS),
-  logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [], sheetRows: [], sheetSync: {},
+  logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [], sheetRows: [], sheetSync: {}, face: { goals: [], photos: [], weeklyReminder: true },
 });
 
 let passed = 0;
@@ -125,7 +125,7 @@ test('notifications : contenu, prénom, ordre et horizon', () => {
   const plan = buildPlan(d, new Date(2026, 11, 7, 6, 0));
   assert.equal(plan[0].title, 'Réveil · 07:00');
   assert.equal(plan[0].body, 'Bonjour Antony, place à une nouvelle journée.');
-  assert.ok(plan.some((n) => n.body === 'Il est temps de déconnecter.' && n.date.getHours() === 22 && n.date.getMinutes() === 45));
+  assert.ok(plan.some((n) => n.body === 'Dents, fil dentaire, et on déconnecte.' && n.date.getHours() === 22 && n.date.getMinutes() === 45));
   for (let i = 1; i < plan.length; i++) assert.ok(plan[i].date >= plan[i - 1].date);
   const keys = new Set(plan.map((n) => n.key));
   assert.equal(keys.size, plan.length, 'identifiants uniques');
@@ -137,7 +137,7 @@ test('notifications : passent en horaires normaux après la période intense', (
   const d = fresh();
   const plan = buildPlan(d, new Date(2026, 11, 14, 23, 30), 2);
   // mardi 15 : mode normal → déconnexion 22:10
-  assert.ok(plan.some((n) => n.data.day === '2026-12-15' && n.body === 'Il est temps de déconnecter.' && n.date.getHours() === 22 && n.date.getMinutes() === 10));
+  assert.ok(plan.some((n) => n.data.day === '2026-12-15' && n.body === 'Dents, fil dentaire, et on déconnecte.' && n.date.getHours() === 22 && n.date.getMinutes() === 10));
 });
 
 test('notifications : désactivation, étape validée, report, plafond iOS', () => {

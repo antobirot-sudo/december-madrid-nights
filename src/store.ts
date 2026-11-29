@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFAULT_SHOPPING, SPORT_WEEK } from './data/defaults';
+import { DEFAULT_FACE, DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFAULT_SHOPPING, SPORT_WEEK } from './data/defaults';
 import { DEFAULT_REWARDS } from './data/advent';
 import { AppData, adventPoints, emptyLog } from './lib/logic';
-import { DayLog, Exercise, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
+import { DayLog, Exercise, GoalStatus, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
 import { uid } from './lib/time';
 import { fetchSheet } from './lib/sheetSync';
 
@@ -24,6 +24,7 @@ export const initialData = (): AppData => ({
   redemptions: [],
   sheetRows: [],
   sheetSync: {},
+  face: clone(DEFAULT_FACE),
 });
 
 interface Actions {
@@ -58,6 +59,10 @@ interface Actions {
   addReward: (title: string, cost: number) => void;
   removeReward: (id: string) => void;
   syncSheet: () => Promise<boolean>;
+  setGoalStatus: (id: string, status: GoalStatus) => void;
+  addFacePhoto: (date: string, uri: string) => void;
+  removeFacePhoto: (uri: string) => void;
+  setFaceReminder: (v: boolean) => void;
   resetAll: () => void;
 }
 
@@ -195,11 +200,16 @@ export const useStore = create<Store>()(
         }
       },
 
+      setGoalStatus: (id, status) => set((s) => ({ face: { ...s.face, goals: s.face.goals.map((g) => (g.id === id ? { ...g, status } : g)) } })),
+      addFacePhoto: (date, uri) => set((s) => ({ face: { ...s.face, photos: [...s.face.photos, { date, uri }].sort((a, b) => a.date.localeCompare(b.date)) } })),
+      removeFacePhoto: (uri) => set((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })),
+      setFaceReminder: (v) => set((s) => ({ face: { ...s.face, weeklyReminder: v } })),
+
       resetAll: () => set(() => ({ ...initialData() })),
     }),
     {
       name: 'december-madrid-nights',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => AsyncStorage),
       // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
@@ -218,7 +228,26 @@ export const useStore = create<Store>()(
             modes[m].sport = [...SPORT_WEEK];
             modes[m].habitIds = [...modes[m].habitIds, ...newHabits.map((h) => h.id)];
           });
-          return { ...init, ...p, sessions, habits, modes, journal: p.journal ?? {}, advent: p.advent ?? {}, rewards: p.rewards ?? init.rewards, redemptions: p.redemptions ?? [] };
+          Object.assign(p, { ...init, ...p, sessions, habits, modes, journal: p.journal ?? {}, advent: p.advent ?? {}, rewards: p.rewards ?? init.rewards, redemptions: p.redemptions ?? [] });
+        }
+        if (version < 3) {
+          // v3 : partie Visage, habitudes groupées, journée épurée
+          const init = initialData();
+          const byId = new Map(init.habits.map((h) => [h.id, h]));
+          let habits = (p.habits ?? init.habits).filter((h) => h.id !== 'h-prep');
+          habits = habits.map((h) => (byId.has(h.id) ? { ...h, group: byId.get(h.id)!.group, title: h.id === 'h-air' ? byId.get('h-air')!.title : h.title } : { ...h, group: h.group ?? 'vie' }));
+          const added = init.habits.filter((h) => !habits.some((x) => x.id === h.id));
+          habits.push(...added);
+          const REMOVED = ['n-leave', 'n-school', 'i-leave', 'i-school', 'n-free', 'w-free', 'w-water'];
+          const REPLACED = ['n-shower', 'i-shower', 'n-winddown', 'i-winddown', 'w-prep'];
+          const modes = p.modes ?? init.modes;
+          (Object.keys(modes) as Mode[]).forEach((m) => {
+            const fresh = init.modes[m].steps;
+            let steps = modes[m].steps.filter((x) => !REMOVED.includes(x.id)).map((x) => (REPLACED.includes(x.id) ? { ...(fresh.find((f) => f.id === x.id) ?? x), time: x.time } : x));
+            steps = [...steps, ...fresh.filter((f) => !steps.some((x) => x.id === f.id) && ['n-walk', 'n-neck', 'w-neck'].includes(f.id))];
+            modes[m] = { ...modes[m], steps, habitIds: [...modes[m].habitIds.filter((id) => id !== 'h-prep'), ...added.map((h) => h.id)] };
+          });
+          return { ...p, habits, modes, face: p.face ?? init.face };
         }
         return p;
       },
@@ -236,6 +265,7 @@ export const useStore = create<Store>()(
         redemptions: s.redemptions,
         sheetRows: s.sheetRows,
         sheetSync: s.sheetSync,
+        face: s.face,
       }),
       // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
       merge: (persisted, current) => {
@@ -264,4 +294,5 @@ export const dataOf = (s: Store): AppData => ({
   redemptions: s.redemptions,
   sheetRows: s.sheetRows,
   sheetSync: s.sheetSync,
+  face: s.face,
 });

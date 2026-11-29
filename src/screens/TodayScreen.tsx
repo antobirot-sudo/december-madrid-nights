@@ -49,6 +49,9 @@ export default function TodayScreen() {
   const aDay = adventDay(now);
   const challenge = aDay ? ADVENT.find((c) => c.day === aDay)! : null;
   const pts = pointsBalance(data);
+  const faceDone = data.face.goals.filter((g) => g.status === 'done').length;
+  const GROUP_ORDER = { visage: 0, vie: 1, travail: 2 } as const;
+  const orderedHabits = [...habits].sort((a, b) => GROUP_ORDER[a.group ?? 'vie'] - GROUP_ORDER[b.group ?? 'vie']);
   const daysToAdvent = now.getMonth() < 11 ? Math.ceil((new Date(now.getFullYear(), 11, 1).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000) : 0;
 
   const [postponeStep, setPostponeStep] = useState<DayStep | null>(null);
@@ -179,28 +182,33 @@ export default function TodayScreen() {
         </Press>
       )}
 
-      {/* Calendrier de l’Avent */}
+      {/* Avent + Visage, côte à côte */}
       <Rise delay={180}>
-        <Press onPress={() => nav.navigate('Advent')} scaleTo={0.975} style={{ marginTop: S.md }}>
-          <LinearGradient colors={['#5A1726', '#2A0D18', '#120A16']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.advent}>
-            <View style={styles.adventBall}>
-              {challenge && adventState(data, challenge.day, now) === 'today' && <Pulse size={64} color={C.berry} />}
-              <View style={[styles.adventInner, challenge && data.advent[challenge.day] ? { backgroundColor: C.champagne } : null]}>
-                {challenge && data.advent[challenge.day] ? <Icon name="check" size={24} color={C.ink} stroke={2.4} /> : aDay ? <Text style={{ fontFamily: F.display, fontSize: 28, color: C.ivory }}>{aDay}</Text> : <Icon name="gift" size={24} color={C.ivory} />}
+        <Row style={{ gap: 10, marginTop: S.md, alignItems: 'stretch' }}>
+          <Press onPress={() => nav.navigate('Advent')} scaleTo={0.96} style={{ flex: 1 }}>
+            <LinearGradient colors={['#5A1726', '#2A0D18', '#120A16']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tile}>
+              <View style={styles.tileBall}>
+                {challenge && adventState(data, challenge.day, now) === 'today' && <Pulse size={46} color={C.berry} />}
+                <View style={[styles.tileInner, challenge && data.advent[challenge.day] ? { backgroundColor: C.champagne } : null]}>
+                  {challenge && data.advent[challenge.day] ? <Icon name="check" size={20} color={C.ink} stroke={2.4} /> : aDay ? <Text style={{ fontFamily: F.display, fontSize: 22, color: C.ivory }}>{aDay}</Text> : <Icon name="gift" size={20} color={C.ivory} />}
+                </View>
               </View>
-            </View>
-            <View style={{ flex: 1 }}>
-              <T v="eyebrow" style={{ color: '#F3B4B9' }}>{challenge ? `Défi du jour · ${DIFF_LABEL[challenge.diff]} · ${POINTS[challenge.diff]} pts` : 'Calendrier de l’Avent'}</T>
-              <T v="h2" style={{ marginTop: 4, fontSize: 21 }} numberOfLines={2}>
-                {challenge ? challenge.title : daysToAdvent > 0 ? `Ouvre dans ${daysToAdvent} jour${daysToAdvent > 1 ? 's' : ''}` : `${pts.balance} points à dépenser`}
+              <T v="eyebrow" style={{ color: '#F3B4B9', marginTop: 12 }}>{challenge ? `Avent · ${POINTS[challenge.diff]} pts` : 'Avent'}</T>
+              <T v="h3" style={{ marginTop: 2 }} numberOfLines={2}>{challenge ? challenge.title : daysToAdvent > 0 ? `Ouvre dans ${daysToAdvent} j` : `${pts.balance} points`}</T>
+            </LinearGradient>
+          </Press>
+          <Press onPress={() => nav.navigate('Tabs', { screen: 'Habits', params: { segment: 'visage' } })} scaleTo={0.96} style={{ flex: 1 }}>
+            <View style={[styles.tile, { backgroundColor: C.glass }]}>
+              <View style={[styles.tileInner, { backgroundColor: C.champagneSoft, borderWidth: 0 }]}>
+                <Icon name="sparkle" size={20} color={C.champagne} />
+              </View>
+              <T v="eyebrow" style={{ marginTop: 12 }}>Visage · J-{xmas}</T>
+              <T v="h3" style={{ marginTop: 2 }} numberOfLines={2}>
+                {faceDone}/{data.face.goals.length} objectifs{data.face.photos.length === 0 ? ' · photo de départ' : ''}
               </T>
-              <T v="small" style={{ marginTop: 2, color: 'rgba(244,238,225,0.65)' }} numberOfLines={2}>
-                {challenge ? challenge.desc : '24 défis, des points, des récompenses.'}
-              </T>
             </View>
-            <Icon name="chevron" size={16} color="rgba(244,238,225,0.5)" />
-          </LinearGradient>
-        </Press>
+          </Press>
+        </Row>
       </Rise>
 
       {/* Note du jour : remplie dans le Google Sheet, lue par l’appli */}
@@ -258,48 +266,39 @@ export default function TodayScreen() {
         <T v="small" style={{ textAlign: 'center', marginTop: 6, fontSize: 10.5 }}>Bulle = valider · texte = reporter</T>
       </Glass>
 
-      {/* Sport du jour */}
-      <SectionTitle eyebrow="Sport du jour" title={sport.session ? sport.session.title : log.restInstead ? 'Repos choisi' : 'Repos'} />
-      <Glass onPress={sport.session ? () => nav.navigate('Workout', { sessionId: sport.session!.id, day: key }) : undefined}>
-        {sport.session ? (
-          <Row style={{ gap: 14 }}>
-            <View style={styles.nextIc}><Icon name="sport" size={22} color={C.champagne} /></View>
-            <View style={{ flex: 1 }}>
-              <T v="h3">{sport.session.durationMin} min · {sport.session.exercises.length} exercices</T>
-              <T v="small" numberOfLines={1}>{sport.session.focus}</T>
+      {/* Sport + Sommeil, côte à côte */}
+      <Row style={{ gap: 10, marginTop: S.xl, alignItems: 'stretch' }}>
+        <Press onPress={() => (sport.session ? nav.navigate('Workout', { sessionId: sport.session.id, day: key }) : nav.navigate('Tabs', { screen: 'Sport' }))} scaleTo={0.96} style={{ flex: 1 }}>
+          <View style={[styles.tile, { backgroundColor: C.glass }]}>
+            <View style={[styles.tileInner, { backgroundColor: data.workouts.some((w) => w.date === key) ? C.sage : C.champagneSoft, borderWidth: 0 }]}>
+              <Icon name={data.workouts.some((w) => w.date === key) ? 'check' : sport.session ? 'play' : 'moon'} size={18} color={data.workouts.some((w) => w.date === key) ? C.ink : C.champagne} stroke={2} />
             </View>
-            {data.workouts.some((w) => w.date === key) ? (
-              <View style={[styles.round, { backgroundColor: C.sage }]}><Icon name="check" size={18} color={C.ink} stroke={2.4} /></View>
-            ) : (
-              <View style={[styles.round, { backgroundColor: C.champagne }]}><Icon name="play" size={16} color={C.ink} stroke={2} /></View>
-            )}
-          </Row>
-        ) : (
-          <T v="body">{log.restInstead ? 'Récupération choisie : c’est une décision d’athlète.' : 'Jour de repos. Marche, mobilité, sommeil.'}</T>
-        )}
-      </Glass>
+            <T v="eyebrow" style={{ marginTop: 12 }}>Sport{sport.session ? ` · ${sport.session.durationMin} min` : ''}</T>
+            <T v="h3" style={{ marginTop: 2 }} numberOfLines={2}>{sport.session ? sport.session.title : log.restInstead ? 'Repos choisi' : 'Repos'}</T>
+          </View>
+        </Press>
+        <Press onPress={() => setSleepOpen(true)} scaleTo={0.96} style={{ flex: 1 }}>
+          <View style={[styles.tile, { backgroundColor: C.glass }]}>
+            <View style={[styles.tileInner, { backgroundColor: C.champagneSoft, borderWidth: 0 }]}>
+              <Icon name="bed" size={18} color={C.champagne} />
+            </View>
+            <T v="eyebrow" style={{ marginTop: 12 }}>Sommeil · {fmtDuration(tonight.inBedMin)}</T>
+            <T v="h3" style={{ marginTop: 2 }}>{tonight.bed} → {tonight.wake}</T>
+            <T v="small" numberOfLines={1}>{log.sleep ? `Nuit : ${fmtDuration(sleep.minutes)}` : 'Touche pour noter ta nuit'}</T>
+          </View>
+        </Press>
+      </Row>
 
       {/* Habitudes en bulles */}
       <SectionTitle eyebrow={`${habitsDone} sur ${habits.length}`} title="Mes habitudes" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingHorizontal: 4, paddingVertical: 4 }} style={{ marginHorizontal: -4 }}>
-        {habits.map((h) => (
+        {orderedHabits.map((h) => (
           <View key={h.id} style={{ width: 74, alignItems: 'center' }}>
             <CheckBubble on={!!log.habits[h.id]} icon={h.icon} size={58} onPress={() => { tap(); toggleHabit(key, h.id); }} />
             <T v="small" style={{ marginTop: 6, textAlign: 'center', fontSize: 10.5, lineHeight: 13 }} numberOfLines={2}>{h.title}</T>
           </View>
         ))}
       </ScrollView>
-
-      {/* Sommeil */}
-      <SectionTitle eyebrow="Mon sommeil" title={`Ce soir ${tonight.bed} → ${tonight.wake}`} action={<IconBtn name="edit" color={C.champagne} onPress={() => setSleepOpen(true)} />} />
-      <Glass>
-        <T v="body">{fmtDuration(tonight.inBedMin)} au lit. À l’adolescence, on recommande 8 à 10 h de sommeil : chaque coucher plus tôt compte.</T>
-        <Pressable onPress={() => setSleepOpen(true)} style={styles.lastNight}>
-          <Icon name="bed" size={16} color={C.ivory50} />
-          <T v="small" style={{ flex: 1 }}>{log.sleep ? `Nuit dernière : ${log.sleep.bed} → ${log.sleep.wake} · ${fmtDuration(sleep.minutes)}` : 'Nuit dernière non enregistrée'}</T>
-          <Icon name="chevron" size={14} color={C.ivory30} />
-        </Pressable>
-      </Glass>
 
       <Row style={{ gap: 10, marginTop: S.xl }}>
         <Press onPress={() => nav.navigate('Food')} style={styles.link}><Icon name="bowl" size={18} color={C.champagne} /><T v="label">Alimentation</T></Press>
@@ -333,7 +332,9 @@ const styles = StyleSheet.create({
   nextIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
   smallIc: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
   busy: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.glass },
-  advent: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 30, padding: 18, borderWidth: 1, borderColor: 'rgba(217,84,95,0.35)' },
+  tile: { flex: 1, borderRadius: 26, padding: 16, minHeight: 150 },
+  tileBall: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  tileInner: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.garnet, borderWidth: 1.5, borderColor: C.berry, alignItems: 'center', justifyContent: 'center' },
   adventBall: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
   adventInner: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.garnet, borderWidth: 1.5, borderColor: C.berry, alignItems: 'center', justifyContent: 'center' },
   rail: { position: 'absolute', left: S.lg + 16, top: 30, bottom: 44, width: 2, borderRadius: 1, backgroundColor: C.ivory12 },

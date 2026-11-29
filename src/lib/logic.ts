@@ -1,4 +1,4 @@
-import { AdventDone, DayLog, Habit, JournalEntry, Mode, ModeConfig, Redemption, SceneName, Session, Settings, Step, WorkoutEntry, ShopItem } from '../types';
+import { AdventDone, DayLog, FaceState, Habit, JournalEntry, Mode, ModeConfig, Redemption, SceneName, Session, Settings, Step, WorkoutEntry, ShopItem } from '../types';
 import { ADVENT, POINTS, Reward } from '../data/advent';
 import { SHEET_HISTORY } from '../data/history';
 import type { SheetRow } from './sheetSync';
@@ -18,6 +18,7 @@ export interface AppData {
   redemptions: Redemption[];
   sheetRows: SheetRow[];
   sheetSync: { lastAt?: string; error?: string; count?: number };
+  face: FaceState;
 }
 
 export const emptyLog = (): DayLog => ({ done: {}, postponed: {}, habits: {} });

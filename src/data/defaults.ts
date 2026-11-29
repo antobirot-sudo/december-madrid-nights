@@ -1,5 +1,5 @@
 import { DEFAULT_SHEET_ID, DEFAULT_SHEET_TAB } from '../lib/sheetSync';
-import { Habit, Mode, ModeConfig, Session, Settings, ShopItem, Step, Weekday } from '../types';
+import { FaceState, Habit, Mode, ModeConfig, Session, Settings, ShopItem, Step, Weekday } from '../types';
 
 const WEEK: Weekday[] = [0, 1, 2, 3, 4];
 const WEEKEND: Weekday[] = [5, 6];
@@ -13,10 +13,8 @@ const morning = (prefix: string): Step[] => [
   s({ id: `${prefix}-water`, time: '07:05', title: 'Eau & balcon', desc: 'Un grand verre d’eau, deux minutes d’air frais sur le balcon.', block: 'morning', kind: 'water', notify: true, message: 'Un verre d’eau et un moment sur ton balcon.' }),
   s({ id: `${prefix}-warmup`, time: '07:08', title: 'Échauffement', desc: 'Mobilité épaules, hanches, chevilles. 7 minutes, sans forcer.', block: 'morning', kind: 'warmup', sportOnly: true, notify: false }),
   s({ id: `${prefix}-sport`, time: '07:15', title: 'Séance du matin', desc: 'Technique propre, aucune douleur. Ta séance du jour t’attend dans Sport.', block: 'morning', kind: 'sport', sportOnly: true, notify: true, message: 'Ta séance est prête. Écoute ton énergie du jour.' }),
-  s({ id: `${prefix}-shower`, time: '07:45', title: 'Douche & préparation', desc: 'Tenue posée la veille : zéro décision à prendre.', block: 'morning', kind: 'care', notify: false }),
+  s({ id: `${prefix}-shower`, time: '07:45', title: 'Douche, dents & cheveux', desc: 'Dents 2 min, eau froide sur le visage, après-shampoing ou crème sans rinçage, pas de sèche-cheveux chaud.', block: 'morning', kind: 'care', notify: false }),
   s({ id: `${prefix}-breakfast`, time: '08:00', title: 'Petit-déjeuner', desc: 'Œufs, pain ou avoine, yaourt, fruit. Non négociable.', block: 'morning', kind: 'meal', notify: true, message: 'Petit-déjeuner complet avant de partir.' }),
-  s({ id: `${prefix}-leave`, time: '08:25', title: 'Départ à pied', desc: 'Ajuste l’heure à ton vrai temps de trajet.', block: 'morning', kind: 'commute', notify: false }),
-  s({ id: `${prefix}-school`, time: '08:45', title: 'Arrivée au lycée', desc: 'Les notifications se taisent pendant les cours.', block: 'morning', kind: 'school', notify: false }),
 ];
 
 /* ───────────── Modes ───────────── */
@@ -26,9 +24,10 @@ const normalSteps: Step[] = [
   s({ id: 'n-homework', time: '17:15', title: 'Devoirs', desc: 'Le plus dur d’abord. Téléphone dans une autre pièce.', block: 'day', kind: 'work', notify: true, message: 'Devoirs, puis ton projet.' }),
   s({ id: 'n-business', time: '19:00', title: 'Projet e-commerce', desc: 'Un seul objectif concret pour ce bloc.', block: 'day', kind: 'work', notify: false }),
   s({ id: 'n-dinner', time: '20:30', title: 'Dîner & pause', desc: 'Repas en famille, écran fermé.', block: 'night', kind: 'meal', notify: true, message: 'Prends le temps de dîner.' }),
-  s({ id: 'n-free', time: '21:15', title: 'Temps libre', desc: 'Lecture, musique, appel, série courte.', block: 'night', kind: 'other', notify: false }),
+  s({ id: 'n-walk', time: '21:00', title: 'Marche 10 min', desc: 'Après le dîner : digestion, énergie, sommeil plus facile.', block: 'night', kind: 'other', notify: false }),
   s({ id: 'n-prep', time: '22:00', title: 'Préparer demain', desc: 'Sac, tenue, affaires de sport, gourde.', block: 'night', kind: 'prep', notify: true, message: 'Prépare tes affaires pour demain.' }),
-  s({ id: 'n-winddown', time: '22:10', title: 'Déconnexion', desc: 'Hygiène, lumière basse, plus d’écran.', block: 'night', kind: 'winddown', notify: true, message: 'Il est temps de déconnecter.' }),
+  s({ id: 'n-neck', time: '21:45', title: 'Cou & posture · 5 min', desc: 'Rentrés de menton, flexions et extensions de cou. Détails dans Habitudes → Visage.', block: 'night', kind: 'other', notify: false }),
+  s({ id: 'n-winddown', time: '22:10', title: 'Dents & déconnexion', desc: 'Brossage 2 min + fil dentaire, écrans coupés, lumière basse.', block: 'night', kind: 'winddown', notify: true, message: 'Dents, fil dentaire, et on déconnecte.' }),
   s({ id: 'n-sleep', time: '22:30', title: 'Coucher', desc: '8 h 30 au lit avant un réveil à 07:00.', block: 'night', kind: 'sleep', notify: false }),
 ];
 
@@ -41,20 +40,19 @@ const intenseSteps: Step[] = [
   s({ id: 'i-lastblock', time: '21:00', title: 'Dernier bloc de travail', desc: 'Finir, réviser, ou boucler une tâche business.', block: 'night', kind: 'work', notify: false }),
   s({ id: 'i-stop', time: '22:30', title: 'Fin du travail', desc: 'Ce qui n’est pas fini attendra demain.', block: 'night', kind: 'work', notify: true, message: 'Termine ton travail et prépare demain.' }),
   s({ id: 'i-prep', time: '22:40', title: 'Préparer demain', desc: 'Sac, tenue, affaires de sport.', block: 'night', kind: 'prep', notify: false }),
-  s({ id: 'i-winddown', time: '22:45', title: 'Déconnexion', desc: 'Hygiène, détente, écrans coupés.', block: 'night', kind: 'winddown', notify: true, message: 'Il est temps de déconnecter.' }),
+  s({ id: 'i-winddown', time: '22:45', title: 'Dents & déconnexion', desc: 'Brossage 2 min + fil dentaire, écrans coupés.', block: 'night', kind: 'winddown', notify: true, message: 'Dents, fil dentaire, et on déconnecte.' }),
   s({ id: 'i-sleep', time: '23:00', title: 'Coucher, au plus tard', desc: '8 h au lit ne veut pas dire 8 h de sommeil. Plus tôt dès que possible.', block: 'night', kind: 'sleep', notify: false }),
 ];
 
 const weekendSteps: Step[] = [
   s({ id: 'w-wake', time: '08:45', title: 'Réveil sans alarme stressante', desc: 'Rattrape le sommeil de la semaine.', block: 'morning', kind: 'wake', days: ALL, notify: true, message: 'Bonjour {name}. Journée plus libre aujourd’hui.' }),
-  s({ id: 'w-water', time: '08:50', title: 'Eau & balcon', desc: 'Madrid se réveille doucement.', block: 'morning', kind: 'water', days: ALL, notify: false }),
   s({ id: 'w-breakfast', time: '09:15', title: 'Grand petit-déjeuner', desc: 'Prends le temps. Œufs, pain, fruits.', block: 'morning', kind: 'meal', days: ALL, notify: false }),
   s({ id: 'w-sport', time: '10:30', title: 'Activité sportive', desc: 'Escalade, vélo ou récupération selon ta forme.', block: 'morning', kind: 'sport', days: ALL, notify: true, message: 'Ta séance est prête. Écoute ton énergie du jour.' }),
   s({ id: 'w-lunch', time: '14:00', title: 'Déjeuner', desc: 'Surtout après le sport : féculents + protéines.', block: 'day', kind: 'meal', days: ALL, notify: false }),
   s({ id: 'w-business', time: '16:30', title: 'Projet e-commerce', desc: 'Un bloc de 90 minutes, puis on ferme.', block: 'day', kind: 'work', days: ALL, notify: false }),
-  s({ id: 'w-free', time: '18:00', title: 'Madrid, amis, Noël', desc: 'Plaza Mayor, Gran Vía, un chocolat con churros.', block: 'day', kind: 'other', days: ALL, notify: false }),
+  s({ id: 'w-neck', time: '18:00', title: 'Cou & posture · 5 min', desc: 'La routine du Visage.', block: 'day', kind: 'other', days: ALL, notify: false }),
   s({ id: 'w-dinner', time: '20:30', title: 'Dîner', desc: 'En famille.', block: 'night', kind: 'meal', days: ALL, notify: false }),
-  s({ id: 'w-prep', time: '22:15', title: 'Préparer demain', desc: 'Surtout le dimanche soir.', block: 'night', kind: 'prep', days: ALL, notify: true, message: 'Prépare tes affaires pour demain.' }),
+  s({ id: 'w-prep', time: '22:15', title: 'Dents & préparer demain', desc: 'Brossage + fil dentaire, sac prêt le dimanche soir.', block: 'night', kind: 'prep', days: ALL, notify: true, message: 'Dents, fil dentaire, sac prêt.' }),
   s({ id: 'w-sleep', time: '23:00', title: 'Coucher', desc: 'Le dimanche, vise plus tôt pour lundi.', block: 'night', kind: 'sleep', days: ALL, notify: false }),
 ];
 
@@ -141,19 +139,43 @@ export const DEFAULT_SESSIONS: Session[] = [
 ];
 
 export const DEFAULT_HABITS: Habit[] = [
-  { id: 'h-air', title: 'Prendre l’air au réveil', icon: 'sun', days: ALL, reminder: false, reminderTime: '07:05' },
-  { id: 'h-water', title: 'Boire de l’eau', icon: 'drop', days: ALL, reminder: false, reminderTime: '11:00' },
-  { id: 'h-eat', title: 'Manger régulièrement et suffisamment', icon: 'bowl', days: ALL, reminder: false, reminderTime: '13:30' },
-  { id: 'h-train', title: 'Entraînement ou récupération respectés', icon: 'bolt', days: ALL, reminder: false, reminderTime: '18:00' },
-  { id: 'h-homework', title: 'Devoirs après le lycée', icon: 'book', days: WEEK, reminder: false, reminderTime: '17:15' },
-  { id: 'h-business', title: 'Avancer sur l’e-commerce', icon: 'bag', days: ALL, reminder: false, reminderTime: '19:00' },
-  { id: 'h-stop', title: 'Finir le travail à l’heure', icon: 'clock', days: WEEK, reminder: false, reminderTime: '22:30' },
-  { id: 'h-prep', title: 'Préparer les affaires du lendemain', icon: 'bag2', days: ALL, reminder: false, reminderTime: '22:00' },
-  { id: 'h-sleep', title: 'Dormir suffisamment', icon: 'moon', days: ALL, reminder: false, reminderTime: '22:15' },
-  { id: 'h-noscroll', title: 'Zéro scroll inutile', icon: 'belloff', days: ALL, reminder: false, reminderTime: '18:00' },
-  { id: 'h-read', title: 'Lecture (10 pages)', icon: 'book', days: ALL, reminder: false, reminderTime: '21:30' },
-  { id: 'h-cold', title: 'Douche froide', icon: 'wave', days: ALL, reminder: false, reminderTime: '07:45' },
+  { id: 'h-air', title: 'Lumière du jour au réveil', icon: 'sun', group: 'vie', days: ALL, reminder: false, reminderTime: '07:05' },
+  { id: 'h-water', title: 'Boire de l’eau', icon: 'drop', group: 'vie', days: ALL, reminder: false, reminderTime: '11:00' },
+  { id: 'h-eat', title: 'Manger régulièrement et suffisamment', icon: 'bowl', group: 'vie', days: ALL, reminder: false, reminderTime: '13:30' },
+  { id: 'h-train', title: 'Entraînement ou récupération respectés', icon: 'bolt', group: 'vie', days: ALL, reminder: false, reminderTime: '18:00' },
+  { id: 'h-sleep', title: 'Dormir suffisamment', icon: 'moon', group: 'vie', days: ALL, reminder: false, reminderTime: '22:15' },
+  { id: 'h-noscroll', title: 'Zéro scroll inutile', icon: 'belloff', group: 'vie', days: ALL, reminder: false, reminderTime: '18:00' },
+  { id: 'h-read', title: 'Lecture (10 pages)', icon: 'book', group: 'vie', days: ALL, reminder: false, reminderTime: '21:30' },
+  { id: 'h-cold', title: 'Douche froide', icon: 'wave', group: 'vie', days: ALL, reminder: false, reminderTime: '07:45' },
+  { id: 'h-teeth', title: 'Dents : 2 × 2 min + fil le soir', icon: 'sparkle', group: 'visage', days: ALL, reminder: false, reminderTime: '22:40' },
+  { id: 'h-hair', title: 'Soin des cheveux (sans chaleur)', icon: 'drop', group: 'visage', days: ALL, reminder: false, reminderTime: '07:45' },
+  { id: 'h-neck', title: 'Cou & posture · 5 min', icon: 'profile', group: 'visage', days: ALL, reminder: false, reminderTime: '17:00' },
+  { id: 'h-walk', title: 'Marche 10 min après un repas', icon: 'leaf', group: 'visage', days: ALL, reminder: false, reminderTime: '21:00' },
+  { id: 'h-screens', title: 'Écrans coupés 1 h avant de dormir', icon: 'moon', group: 'visage', days: ALL, reminder: false, reminderTime: '21:45' },
+  { id: 'h-homework', title: 'Devoirs après le lycée', icon: 'book', group: 'travail', days: WEEK, reminder: false, reminderTime: '17:15' },
+  { id: 'h-business', title: 'Avancer sur l’e-commerce', icon: 'bag', group: 'travail', days: ALL, reminder: false, reminderTime: '19:00' },
+  { id: 'h-stop', title: 'Finir le travail à l’heure', icon: 'clock', group: 'travail', days: WEEK, reminder: false, reminderTime: '22:30' },
 ];
+
+export const HABIT_GROUPS: { key: 'vie' | 'visage' | 'travail'; label: string }[] = [
+  { key: 'visage', label: 'Visage' },
+  { key: 'vie', label: 'Corps & énergie' },
+  { key: 'travail', label: 'Travail' },
+];
+
+/* Objectifs visage pour Noël (points faibles listés par Antony) */
+export const DEFAULT_FACE: FaceState = {
+  goals: [
+    { id: 'g-hair', title: 'Cheveux hydratés, fini l’effet « brûlé »', icon: 'drop', status: 'doing' },
+    { id: 'g-teeth', title: 'Dents plus blanches', icon: 'sparkle', status: 'doing' },
+    { id: 'g-eyes', title: 'Cernes plus légères', icon: 'moon', status: 'doing' },
+    { id: 'g-neck', title: 'Cou plus tonique, meilleure posture', icon: 'profile', status: 'todo' },
+    { id: 'g-face', title: 'Visage plus dessiné (joues)', icon: 'sun', status: 'todo' },
+    { id: 'g-line', title: 'Surveiller les entrées', icon: 'calendar', status: 'todo' },
+  ],
+  photos: [],
+  weeklyReminder: true,
+};
 
 const allHabits = DEFAULT_HABITS.map((h) => h.id);
 /** Seul jour de repos : mercredi. Dimanche : bras, pecs, abdos. */

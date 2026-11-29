@@ -39,6 +39,13 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 
 ---
 
+## Nouveautés v1.5
+
+- **Partie Visage · Objectif Noël** (onglet Habitudes) : photo de départ et photos hebdomadaires (rappel le dimanche 10:30), 6 objectifs avec statut et conseils (cheveux, dents, cernes, cou, joues, entrées), routine cou & posture de 5 minutes.
+- **Habitudes regroupées** : Visage, Corps & énergie, Travail. Nouvelles : dents + fil, soin des cheveux, cou & posture, marche après un repas, écrans coupés 1 h avant de dormir.
+- **Journée épurée** : départ, arrivée au lycée, temps libre et étapes de remplissage retirés ; dents et soins intégrés aux routines.
+- **Accueil plus lisible** : tuiles Avent / Visage et Sport / Sommeil côte à côte.
+
 ## Nouveautés v1.4
 
 - **Nouveau logo** : boule de Noël dorée, dôme de Metrópolis gravé, nuit madrilène.

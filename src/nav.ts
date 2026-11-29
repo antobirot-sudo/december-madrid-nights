@@ -4,7 +4,7 @@ export type TabParams = {
   Today: undefined;
   Routines: undefined;
   Sport: undefined;
-  Habits: undefined;
+  Habits: { segment?: 'habits' | 'visage' } | undefined;
   Stats: undefined;
 };
 

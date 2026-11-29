@@ -53,6 +53,7 @@ export interface Habit {
   id: string;
   title: string;
   icon: string;
+  group?: 'vie' | 'visage' | 'travail';
   days: Weekday[];
   reminder: boolean;
   reminderTime: string;
@@ -139,4 +140,24 @@ export interface Redemption {
   title: string;
   cost: number;
   date: string;
+}
+
+export type GoalStatus = 'todo' | 'doing' | 'done';
+
+export interface FaceGoal {
+  id: string;
+  title: string;
+  icon: string;
+  status: GoalStatus;
+}
+
+export interface FacePhoto {
+  date: string;
+  uri: string;
+}
+
+export interface FaceState {
+  goals: FaceGoal[];
+  photos: FacePhoto[];
+  weeklyReminder: boolean;
 }
