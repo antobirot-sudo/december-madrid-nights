@@ -48,7 +48,7 @@ export default function HabitsScreen() {
   const activeDays = monthLogs.filter(([, l]) => Object.keys(l.habits).length > 0).length;
 
   return (
-    <Screen scene={seg === 'visage' ? 'dawn' : 'plaza'} heroHeight={340} hero={seg === 'visage' ? <PosterTitle top="Visage" gold="Objectif Noël" sub="Santé d’abord" /> : <PosterTitle top="Habitudes" sub="Décembre — le système" />}>
+    <Screen title={seg === 'visage' ? 'Visage' : 'Habitudes'} scene={seg === 'visage' ? 'dawn' : 'plaza'} heroHeight={340} hero={seg === 'visage' ? <PosterTitle top="Visage" gold="Objectif Noël" sub="Santé d’abord" /> : <PosterTitle top="Habitudes" sub="Décembre — le système" />}>
       <Segmented value={seg} onChange={setSeg} options={[{ key: 'habits', label: 'Habitudes' }, { key: 'visage', label: 'Visage · Noël' }]} />
       {seg === 'visage' ? (
         <VisageSection data={data} />

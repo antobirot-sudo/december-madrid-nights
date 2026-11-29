@@ -45,7 +45,7 @@ export default function WidgetsScreen() {
   };
 
   return (
-    <Screen scene="evening" heroHeight={320} back tabs={false} hero={<PosterTitle top="Widgets" sub="7 widgets · toutes les tailles" />}>
+    <Screen title="Widgets" scene="evening" heroHeight={320} back tabs={false} hero={<PosterTitle top="Widgets" sub="7 widgets · toutes les tailles" />}>
       <T v="body" style={{ marginBottom: S.md }}>
         Chaque widget se redimensionne : fais un appui long dessus sur ton écran d’accueil, puis tire les poignées. La mise en page s’adapte à la taille.
       </T>

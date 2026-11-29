@@ -36,7 +36,7 @@ export default function AdventScreen() {
   const st = open ? adventState(data, open.day, now) : 'locked';
 
   return (
-    <Screen scene="plaza" heroHeight={360} back tabs={false} hero={<PosterTitle top="Avent" gold="24 défis" sub="Un défi par nuit" />}>
+    <Screen title="Avent" scene="plaza" heroHeight={360} back tabs={false} hero={<PosterTitle top="Avent" gold="24 défis" sub="Un défi par nuit" />}>
       <Glass blur strong>
         <Row style={{ gap: S.lg }}>
           <AnimRing ratio={earned / ADVENT_MAX} size={92} stroke={8} tone="garnet">

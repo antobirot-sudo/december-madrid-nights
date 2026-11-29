@@ -63,7 +63,7 @@ export default function StatsScreen() {
   const labels = shown.length > 1 ? [shown[0], shown[Math.floor(shown.length / 2)], shown[shown.length - 1]].map((r) => { const d = parseKey(r.date); return `${d.getDate()}/${d.getMonth() + 1}`; }) : [];
 
   return (
-    <Screen scene="night" heroHeight={330} hero={<PosterTitle top="Stats" sub={`${records.length} journées suivies`} />}>
+    <Screen title="Stats" scene="night" heroHeight={330} hero={<PosterTitle top="Stats" sub={`${records.length} journées suivies`} />}>
       {/* Synchronisation Google Sheets */}
       <Glass style={{ marginBottom: S.md, paddingVertical: 12 }}>
         <Row style={{ gap: 12 }}>

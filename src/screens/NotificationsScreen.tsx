@@ -38,7 +38,7 @@ export default function NotificationsScreen() {
   const steps = [...data.modes[mode].steps].sort((a, b) => a.time.localeCompare(b.time));
 
   return (
-    <Screen scene="evening" heroHeight={280} back tabs={false} hero={<HeroTitle eyebrow="Notifications" title="Rappels intelligents" subtitle="Au bon moment, jamais pendant les cours." />}>
+    <Screen title="Rappels" scene="evening" heroHeight={280} back tabs={false} hero={<HeroTitle eyebrow="Notifications" title="Rappels intelligents" subtitle="Au bon moment, jamais pendant les cours." />}>
       {!NOTIF_SUPPORTED ? (
         <Glass style={{ borderColor: 'rgba(229,154,85,0.4)' }}>
           <T v="h3">Aperçu web</T>

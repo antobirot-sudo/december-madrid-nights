@@ -61,3 +61,17 @@ export const NECK_ROUTINE = [
   { id: 'n3', name: 'Extensions de cou, à plat ventre', dose: '2 × 12', cue: 'Tête dans le vide, relève le regard vers l’avant sans cambrer.' },
   { id: 'n4', name: 'Posture de langue', dose: '1 min', cue: 'Langue entière collée au palais, lèvres fermées, respiration par le nez.' },
 ];
+
+const GOAL_LABEL: Record<string, string> = { 'g-hair': 'Cheveux', 'g-teeth': 'Dents', 'g-eyes': 'Cernes', 'g-neck': 'Cou', 'g-face': 'Visage', 'g-line': 'Entrées' };
+
+/** Un conseil différent chaque jour, en tournant sur tous les objectifs. */
+export function tipOfDay(d: Date): { goal: string; goalId: string; text: string } {
+  const all = Object.entries(FACE_TIPS).flatMap(([id, t]) => t.tips.map((text) => ({ goalId: id, goal: GOAL_LABEL[id] ?? '', text })));
+  const start = new Date(d.getFullYear(), 0, 0).getTime();
+  const dayOfYear = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - start) / 86400000);
+  // pas plus d’un conseil du même objectif deux jours de suite : on alterne les objectifs
+  const ids = Object.keys(FACE_TIPS);
+  const goalId = ids[dayOfYear % ids.length];
+  const list = all.filter((x) => x.goalId === goalId);
+  return list[Math.floor(dayOfYear / ids.length) % list.length];
+}

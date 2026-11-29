@@ -60,7 +60,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen scene="night" heroHeight={300} back tabs={false} hero={<HeroTitle eyebrow="Profil" title={st.name || 'Toi'} subtitle="Madrid · décembre" />}>
+    <Screen title="Profil" scene="night" heroHeight={300} back tabs={false} hero={<HeroTitle eyebrow="Profil" title={st.name || 'Toi'} subtitle="Madrid · décembre" />}>
       <Row style={{ gap: 10 }}>
         <Tile icon="bowl" label="Alimentation" onPress={() => nav.navigate('Food')} />
         <Tile icon="bell" label="Notifications" onPress={() => nav.navigate('Notifications')} />

@@ -18,7 +18,7 @@ export default function SessionEditScreen() {
   const id = session.id;
 
   return (
-    <Screen scene="evening" heroHeight={240} back tabs={false} hero={<HeroTitle eyebrow="Modifier la séance" title={session.title} />}>
+    <Screen title={session.title} scene="evening" heroHeight={240} back tabs={false} hero={<HeroTitle eyebrow="Modifier la séance" title={session.title} />}>
       <Glass>
         <T v="eyebrow" style={{ marginBottom: 6 }}>Nom</T>
         <Field value={session.title} onChangeText={(t) => updateSession(id, { title: t })} />

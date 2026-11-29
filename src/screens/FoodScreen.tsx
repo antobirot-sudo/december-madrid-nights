@@ -66,7 +66,7 @@ export default function FoodScreen() {
   const checked = data.shopping.filter((x) => x.checked);
 
   return (
-    <Screen scene="cafe" heroHeight={360} back tabs={false} hero={<PosterTitle top="Alimentation" sub="Énergie, croissance & récupération" />}>
+    <Screen title="Alimentation" scene="cafe" heroHeight={360} back tabs={false} hero={<PosterTitle top="Alimentation" sub="Énergie, croissance & récupération" />}>
       <Glass>
         <T v="body">De l’énergie pour grandir, t’entraîner, apprendre et récupérer. Ici, pas de calories ni de restrictions : quatre vrais repas et des idées pour varier.</T>
       </Glass>

@@ -52,7 +52,7 @@ export default function RoutinesScreen() {
   };
 
   return (
-    <Screen scene={SCENE[block]} heroHeight={380} hero={<PosterTitle top={t.top} gold={t.gold} sub={block === 'night' && mode === 'intense' ? '2 semaines intenses' : t.sub} />}>
+    <Screen title={block === 'morning' ? 'Matin' : block === 'day' ? 'Après-midi' : 'Soir'} scene={SCENE[block]} heroHeight={380} hero={<PosterTitle top={t.top} gold={t.gold} sub={block === 'night' && mode === 'intense' ? '2 semaines intenses' : t.sub} />}>
       <Segmented<Block>
         value={block}
         onChange={setBlock}

@@ -18,8 +18,17 @@ export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, d
   accessibilityLabel?: string;
 }) {
   const s = useRef(new Animated.Value(1)).current;
+  // Les propriétés de placement vont au conteneur pressable, sinon flex:1 ne s'applique pas.
+  const flat = (StyleSheet.flatten(style) || {}) as ViewStyle;
+  const outer: ViewStyle = {};
+  const inner: ViewStyle = { ...flat };
+  for (const k of ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'width', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom'] as const) {
+    if (flat[k] !== undefined) { (outer as any)[k] = flat[k]; delete (inner as any)[k]; }
+  }
+  if (outer.flex !== undefined || outer.width !== undefined || outer.alignSelf === 'stretch') (inner as any).flexGrow = 1;
   return (
     <Pressable
+      style={outer}
       disabled={disabled}
       hitSlop={hitSlop}
       accessibilityRole="button"
@@ -30,7 +39,7 @@ export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, d
       onLongPress={onLongPress}
       delayLongPress={350}
     >
-      <Animated.View style={[style, { transform: [{ scale: s }] }]}>{children}</Animated.View>
+      <Animated.View style={[inner, { transform: [{ scale: s }] }]}>{children}</Animated.View>
     </Pressable>
   );
 }

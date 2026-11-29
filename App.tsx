@@ -157,7 +157,7 @@ function Root() {
         <OnboardingScreen />
       ) : (
         <NavigationContainer theme={theme} ref={navRef}>
-          <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.night }, animation: 'fade_from_bottom' }}>
+          <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.night }, animation: 'slide_from_right', gestureEnabled: true, fullScreenGestureEnabled: true, animationMatchesGesture: true }}>
             <Stack.Screen name="Tabs" component={Tabs} />
             <Stack.Screen name="Food" component={FoodScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
