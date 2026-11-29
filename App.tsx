@@ -27,6 +27,7 @@ import SessionEditScreen from './src/screens/SessionEditScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
 import { setupBackgroundSync } from './src/lib/background';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 
 const Stack = createNativeStackNavigator<RootParams>();
 const Tab = createBottomTabNavigator<TabParams>();
@@ -109,7 +110,7 @@ function useSheetSync(enabled: boolean) {
   }, [enabled, auto]);
 }
 
-export default function App() {
+function Root() {
   const [fonts] = useFonts({ CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const hydrated = useStore((s) => s.hydrated);
   const onboarded = useStore((s) => s.settings.onboarded);
@@ -143,5 +144,13 @@ export default function App() {
         </NavigationContainer>
       )}
     </SafeAreaProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <Root />
+    </ErrorBoundary>
   );
 }
