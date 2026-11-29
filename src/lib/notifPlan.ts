@@ -1,0 +1,57 @@
+import { AppData, fillName, habitsFor, resolveMode, stepsFor } from './logic';
+import { addDays, atTime, dateKey, toMin, weekdayOf } from './time';
+
+export interface PlannedNotif {
+  key: string; // identifiant stable : date-étape
+  date: Date;
+  title: string;
+  body: string;
+  data: { stepId?: string; habitId?: string; day: string };
+}
+
+export const HORIZON_DAYS = 14;
+
+/** Pendant les cours (jours de semaine hors mode week-end) : silence. */
+export function inSchoolQuiet(data: AppData, d: Date, hhmm: string): boolean {
+  const st = data.settings;
+  if (!st.quietDuringSchool) return false;
+  if (weekdayOf(d) > 4) return false;
+  if (resolveMode(st, d) === 'weekend') return false;
+  const t = toMin(hhmm);
+  return t >= toMin(st.schoolStart) && t < toMin(st.schoolEnd);
+}
+
+/**
+ * Construit la liste exacte des notifications des prochains jours.
+ * Recalculée à chaque modification : mode, horaires, reports, matin chargé, séance remplacée…
+ */
+export function buildPlan(data: AppData, now: Date, horizon = HORIZON_DAYS, cap = 400): PlannedNotif[] {
+  const out: PlannedNotif[] = [];
+  const name = data.settings.name;
+  for (let i = 0; i < horizon; i++) {
+    const day = addDays(now, i);
+    const key = dateKey(day);
+    for (const s of stepsFor(data, day)) {
+      if (!s.notify || s.done) continue;
+      if (inSchoolQuiet(data, day, s.time)) continue;
+      const when = atTime(day, s.time);
+      if (when.getTime() <= now.getTime() + 5000) continue;
+      out.push({
+        key: `${key}_${s.id}`,
+        date: when,
+        title: `${s.title} · ${s.time}`,
+        body: fillName(s.message || s.desc, name),
+        data: { stepId: s.id, day: key },
+      });
+    }
+    for (const h of habitsFor(data, day)) {
+      if (!h.reminder) continue;
+      if (inSchoolQuiet(data, day, h.reminderTime)) continue;
+      const when = atTime(day, h.reminderTime);
+      if (when.getTime() <= now.getTime() + 5000) continue;
+      out.push({ key: `${key}_${h.id}`, date: when, title: 'Habitude', body: h.title, data: { habitId: h.id, day: key } });
+    }
+  }
+  out.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return out.slice(0, cap);
+}

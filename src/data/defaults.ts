@@ -1,0 +1,174 @@
+import { Habit, Mode, ModeConfig, Session, Settings, ShopItem, Step, Weekday } from '../types';
+
+const WEEK: Weekday[] = [0, 1, 2, 3, 4];
+const WEEKEND: Weekday[] = [5, 6];
+const ALL: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+
+const s = (p: Omit<Step, 'days'> & { days?: Weekday[] }): Step => ({ days: WEEK, ...p });
+
+/* ───────────── Matin (semaine, communs aux modes Normal et Intense) ───────────── */
+const morning = (prefix: string): Step[] => [
+  s({ id: `${prefix}-wake`, time: '07:00', title: 'Réveil', desc: 'Lumière, rideaux ouverts. Pas de téléphone pendant 10 minutes.', block: 'morning', kind: 'wake', notify: true, message: 'Bonjour {name}, place à une nouvelle journée.' }),
+  s({ id: `${prefix}-water`, time: '07:05', title: 'Eau & balcon', desc: 'Un grand verre d’eau, deux minutes d’air frais sur le balcon.', block: 'morning', kind: 'water', notify: true, message: 'Un verre d’eau et un moment sur ton balcon.' }),
+  s({ id: `${prefix}-warmup`, time: '07:08', title: 'Échauffement', desc: 'Mobilité épaules, hanches, chevilles. 7 minutes, sans forcer.', block: 'morning', kind: 'warmup', sportOnly: true, notify: false }),
+  s({ id: `${prefix}-sport`, time: '07:15', title: 'Séance du matin', desc: 'Technique propre, aucune douleur. Ta séance du jour t’attend dans Sport.', block: 'morning', kind: 'sport', sportOnly: true, notify: true, message: 'Ta séance est prête. Écoute ton énergie du jour.' }),
+  s({ id: `${prefix}-shower`, time: '07:45', title: 'Douche & préparation', desc: 'Tenue posée la veille : zéro décision à prendre.', block: 'morning', kind: 'care', notify: false }),
+  s({ id: `${prefix}-breakfast`, time: '08:00', title: 'Petit-déjeuner', desc: 'Œufs, pain ou avoine, yaourt, fruit. Non négociable.', block: 'morning', kind: 'meal', notify: true, message: 'Petit-déjeuner complet avant de partir.' }),
+  s({ id: `${prefix}-leave`, time: '08:25', title: 'Départ à pied', desc: 'Ajuste l’heure à ton vrai temps de trajet.', block: 'morning', kind: 'commute', notify: false }),
+  s({ id: `${prefix}-school`, time: '08:45', title: 'Arrivée au lycée', desc: 'Les notifications se taisent pendant les cours.', block: 'morning', kind: 'school', notify: false }),
+];
+
+/* ───────────── Modes ───────────── */
+const normalSteps: Step[] = [
+  ...morning('n'),
+  s({ id: 'n-snack', time: '16:45', title: 'Goûter', desc: 'Tartines, banane, yaourt ou fruits à coque.', block: 'day', kind: 'meal', notify: true, message: 'Après les cours : goûter, puis devoirs.' }),
+  s({ id: 'n-homework', time: '17:15', title: 'Devoirs', desc: 'Le plus dur d’abord. Téléphone dans une autre pièce.', block: 'day', kind: 'work', notify: true, message: 'Devoirs, puis ton projet.' }),
+  s({ id: 'n-business', time: '19:00', title: 'Projet e-commerce', desc: 'Un seul objectif concret pour ce bloc.', block: 'day', kind: 'work', notify: false }),
+  s({ id: 'n-dinner', time: '20:30', title: 'Dîner & pause', desc: 'Repas en famille, écran fermé.', block: 'night', kind: 'meal', notify: true, message: 'Prends le temps de dîner.' }),
+  s({ id: 'n-free', time: '21:15', title: 'Temps libre', desc: 'Lecture, musique, appel, série courte.', block: 'night', kind: 'other', notify: false }),
+  s({ id: 'n-prep', time: '22:00', title: 'Préparer demain', desc: 'Sac, tenue, affaires de sport, gourde.', block: 'night', kind: 'prep', notify: true, message: 'Prépare tes affaires pour demain.' }),
+  s({ id: 'n-winddown', time: '22:10', title: 'Déconnexion', desc: 'Hygiène, lumière basse, plus d’écran.', block: 'night', kind: 'winddown', notify: true, message: 'Il est temps de déconnecter.' }),
+  s({ id: 'n-sleep', time: '22:30', title: 'Coucher', desc: '8 h 30 au lit avant un réveil à 07:00.', block: 'night', kind: 'sleep', notify: false }),
+];
+
+const intenseSteps: Step[] = [
+  ...morning('i'),
+  s({ id: 'i-snack', time: '16:45', title: 'Goûter', desc: 'Recharge avant le premier bloc.', block: 'day', kind: 'meal', notify: true, message: 'Après les cours : goûter, puis devoirs.' }),
+  s({ id: 'i-homework', time: '17:00', title: 'Bloc 1 — Devoirs', desc: 'Pomodoro 45/10. Le plus urgent en premier.', block: 'day', kind: 'work', notify: true, message: 'Devoirs, puis ton projet.' }),
+  s({ id: 'i-business', time: '18:45', title: 'Bloc 2 — E-commerce', desc: 'Les tâches qui font avancer, pas la veille.', block: 'day', kind: 'work', notify: false }),
+  s({ id: 'i-dinner', time: '20:30', title: 'Dîner & pause', desc: 'Vraie coupure. Pas de travail à table.', block: 'night', kind: 'meal', notify: true, message: 'Prends le temps de dîner.' }),
+  s({ id: 'i-lastblock', time: '21:00', title: 'Dernier bloc de travail', desc: 'Finir, réviser, ou boucler une tâche business.', block: 'night', kind: 'work', notify: false }),
+  s({ id: 'i-stop', time: '22:30', title: 'Fin du travail', desc: 'Ce qui n’est pas fini attendra demain.', block: 'night', kind: 'work', notify: true, message: 'Termine ton travail et prépare demain.' }),
+  s({ id: 'i-prep', time: '22:40', title: 'Préparer demain', desc: 'Sac, tenue, affaires de sport.', block: 'night', kind: 'prep', notify: false }),
+  s({ id: 'i-winddown', time: '22:45', title: 'Déconnexion', desc: 'Hygiène, détente, écrans coupés.', block: 'night', kind: 'winddown', notify: true, message: 'Il est temps de déconnecter.' }),
+  s({ id: 'i-sleep', time: '23:00', title: 'Coucher, au plus tard', desc: '8 h au lit ne veut pas dire 8 h de sommeil. Plus tôt dès que possible.', block: 'night', kind: 'sleep', notify: false }),
+];
+
+const weekendSteps: Step[] = [
+  s({ id: 'w-wake', time: '08:45', title: 'Réveil sans alarme stressante', desc: 'Rattrape le sommeil de la semaine.', block: 'morning', kind: 'wake', days: ALL, notify: true, message: 'Bonjour {name}. Journée plus libre aujourd’hui.' }),
+  s({ id: 'w-water', time: '08:50', title: 'Eau & balcon', desc: 'Madrid se réveille doucement.', block: 'morning', kind: 'water', days: ALL, notify: false }),
+  s({ id: 'w-breakfast', time: '09:15', title: 'Grand petit-déjeuner', desc: 'Prends le temps. Œufs, pain, fruits.', block: 'morning', kind: 'meal', days: ALL, notify: false }),
+  s({ id: 'w-sport', time: '10:30', title: 'Activité sportive', desc: 'Escalade, vélo ou récupération selon ta forme.', block: 'morning', kind: 'sport', days: ALL, notify: true, message: 'Ta séance est prête. Écoute ton énergie du jour.' }),
+  s({ id: 'w-lunch', time: '14:00', title: 'Déjeuner', desc: 'Surtout après le sport : féculents + protéines.', block: 'day', kind: 'meal', days: ALL, notify: false }),
+  s({ id: 'w-business', time: '16:30', title: 'Projet e-commerce', desc: 'Un bloc de 90 minutes, puis on ferme.', block: 'day', kind: 'work', days: ALL, notify: false }),
+  s({ id: 'w-free', time: '18:00', title: 'Madrid, amis, Noël', desc: 'Plaza Mayor, Gran Vía, un chocolat con churros.', block: 'day', kind: 'other', days: ALL, notify: false }),
+  s({ id: 'w-dinner', time: '20:30', title: 'Dîner', desc: 'En famille.', block: 'night', kind: 'meal', days: ALL, notify: false }),
+  s({ id: 'w-prep', time: '22:15', title: 'Préparer demain', desc: 'Surtout le dimanche soir.', block: 'night', kind: 'prep', days: ALL, notify: true, message: 'Prépare tes affaires pour demain.' }),
+  s({ id: 'w-sleep', time: '23:00', title: 'Coucher', desc: 'Le dimanche, vise plus tôt pour lundi.', block: 'night', kind: 'sleep', days: ALL, notify: false }),
+];
+
+/* ───────────── Séances ───────────── */
+const ex = (id: string, name: string, sets: number, reps: string, restSec: number, cue: string) => ({ id, name, sets, reps, restSec, cue });
+
+export const DEFAULT_SESSIONS: Session[] = [
+  {
+    id: 'push', title: 'Pectoraux · Triceps · Gainage', type: 'strength', durationMin: 35, slot: 'morning', focus: 'Poussée et sangle abdominale',
+    exercises: [
+      ex('p1', 'Pompes', 4, '8–12', 75, 'Corps gainé en planche, coudes à 45°, descente contrôlée.'),
+      ex('p2', 'Pompes serrées', 3, '6–10', 75, 'Mains sous les épaules, coudes le long du corps.'),
+      ex('p3', 'Pike push-ups', 2, '6–8', 75, 'Hanches hautes, tête qui passe devant les mains.'),
+      ex('p4', 'Planche', 3, '30–45 s', 45, 'Fessiers serrés, bas du dos neutre.'),
+      ex('p5', 'Gainage latéral', 2, '25 s / côté', 30, 'Hanches alignées, épaule au-dessus du coude.'),
+    ],
+  },
+  {
+    id: 'pull', title: 'Dos · Biceps · Jambes', type: 'strength', durationMin: 35, slot: 'morning', focus: 'Tirage et bas du corps',
+    note: 'Uniquement des mouvements indolores. La moindre gêne : on remplace ou on retire.',
+    exercises: [
+      ex('d1', 'Tractions australiennes', 3, '8–10', 75, 'Corps droit, poitrine vers la barre, omoplates serrées.'),
+      ex('d2', 'Rowing un bras', 3, '10 / bras', 60, 'Dos plat, tirer le coude vers la hanche.'),
+      ex('d3', 'Curl biceps', 2, '10–12', 60, 'Coudes fixes, pas d’élan.'),
+      ex('d4', 'Squat', 3, '10–12', 75, 'Genoux dans l’axe des pieds, talons au sol.'),
+      ex('d5', 'Fentes arrière', 2, '8 / jambe', 60, 'Buste droit, genou arrière qui frôle le sol.'),
+      ex('d6', 'Pont fessier', 2, '12', 45, 'Pousser dans les talons, pause d’une seconde en haut.'),
+    ],
+  },
+  {
+    id: 'full', title: 'Renforcement complet', type: 'strength', durationMin: 35, slot: 'morning', optional: true, focus: 'Tout le corps, intensité modérée',
+    exercises: [
+      ex('f1', 'Squat', 3, '12', 60, 'Amplitude confortable.'),
+      ex('f2', 'Pompes', 3, '8–10', 60, 'Qualité avant quantité.'),
+      ex('f3', 'Rowing élastique ou haltère', 3, '12', 60, 'Épaules basses.'),
+      ex('f4', 'Fentes marchées', 2, '10 / jambe', 60, 'Pas long, contrôle.'),
+      ex('f5', 'Dead bug', 2, '10', 45, 'Bas du dos plaqué au sol.'),
+    ],
+  },
+  {
+    id: 'swim', title: 'Natation', type: 'swim', durationMin: 45, slot: 'flex', focus: 'Endurance, technique, récupération active',
+    exercises: [
+      ex('s1', 'Échauffement crawl / dos', 1, '200 m', 60, 'Tranquille, respiration régulière.'),
+      ex('s2', 'Éducatifs crawl', 4, '50 m', 30, 'Allonger, rattraper, respiration bilatérale.'),
+      ex('s3', 'Nage continue', 1, '15–20 min', 0, 'Allure où tu peux parler.'),
+      ex('s4', 'Retour au calme', 1, '100 m', 0, 'Dos ou brasse souple.'),
+    ],
+  },
+  {
+    id: 'climb', title: 'Escalade ou vélo', type: 'climb', durationMin: 60, slot: 'flex', focus: 'Selon tes activités du jour',
+    exercises: [
+      ex('c1', 'Échauffement articulaire', 1, '10 min', 0, 'Doigts, poignets, épaules.'),
+      ex('c2', 'Voies faciles / sortie vélo', 1, '40 min', 0, 'Technique de pieds, ou allure endurance.'),
+      ex('c3', 'Étirements doux', 1, '10 min', 0, 'Avant-bras, hanches.'),
+    ],
+  },
+  {
+    id: 'recovery', title: 'Récupération légère', type: 'mobility', durationMin: 25, slot: 'flex', focus: 'Marche, mobilité, selon ta forme',
+    exercises: [
+      ex('r1', 'Marche dans Madrid', 1, '20–40 min', 0, 'Retiro, Madrid Río, ou balade de Noël.'),
+      ex('r2', 'Mobilité', 1, '10 min', 0, 'Hanches, dos, épaules.'),
+    ],
+  },
+  {
+    id: 'express', title: 'Express 12 min', type: 'strength', durationMin: 12, slot: 'morning', optional: true, focus: 'Version courte des matins chargés',
+    exercises: [
+      ex('e1', 'Pompes', 2, '10', 45, 'Propre.'),
+      ex('e2', 'Squat', 2, '12', 45, 'Contrôle.'),
+      ex('e3', 'Planche', 2, '30 s', 30, 'Gainé.'),
+    ],
+  },
+];
+
+export const DEFAULT_HABITS: Habit[] = [
+  { id: 'h-air', title: 'Prendre l’air au réveil', icon: 'sun', days: ALL, reminder: false, reminderTime: '07:05' },
+  { id: 'h-water', title: 'Boire de l’eau', icon: 'drop', days: ALL, reminder: false, reminderTime: '11:00' },
+  { id: 'h-eat', title: 'Manger régulièrement et suffisamment', icon: 'bowl', days: ALL, reminder: false, reminderTime: '13:30' },
+  { id: 'h-train', title: 'Entraînement ou récupération respectés', icon: 'bolt', days: ALL, reminder: false, reminderTime: '18:00' },
+  { id: 'h-homework', title: 'Devoirs après le lycée', icon: 'book', days: WEEK, reminder: false, reminderTime: '17:15' },
+  { id: 'h-business', title: 'Avancer sur l’e-commerce', icon: 'bag', days: ALL, reminder: false, reminderTime: '19:00' },
+  { id: 'h-stop', title: 'Finir le travail à l’heure', icon: 'clock', days: WEEK, reminder: false, reminderTime: '22:30' },
+  { id: 'h-prep', title: 'Préparer les affaires du lendemain', icon: 'bag2', days: ALL, reminder: false, reminderTime: '22:00' },
+  { id: 'h-sleep', title: 'Dormir suffisamment', icon: 'moon', days: ALL, reminder: false, reminderTime: '22:15' },
+];
+
+const allHabits = DEFAULT_HABITS.map((h) => h.id);
+
+export const DEFAULT_MODES: Record<Mode, ModeConfig> = {
+  normal: { steps: normalSteps, habitIds: allHabits, sport: ['push', 'pull', 'rest', 'swim', 'full', 'climb', 'recovery'] },
+  intense: { steps: intenseSteps, habitIds: allHabits, sport: ['push', 'pull', 'rest', 'swim', 'rest', 'climb', 'recovery'] },
+  weekend: { steps: weekendSteps, habitIds: allHabits.filter((h) => h !== 'h-homework' && h !== 'h-stop'), sport: ['push', 'pull', 'rest', 'swim', 'full', 'climb', 'recovery'] },
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  name: '',
+  onboarded: false,
+  activeMode: 'intense',
+  intenseUntil: '2026-12-13',
+  autoWeekend: true,
+  schoolStart: '08:45',
+  schoolEnd: '16:30',
+  quietDuringSchool: true,
+  lateWakeOnRestDays: true,
+  lateWakeMinutes: 30,
+  sleepTargetH: 8.5,
+  photos: {},
+};
+
+export const DEFAULT_SHOPPING: ShopItem[] = [
+  'Œufs', 'Flocons d’avoine', 'Pain complet', 'Yaourts nature', 'Bananes', 'Mandarines', 'Riz', 'Pâtes', 'Pois chiches', 'Poulet', 'Huile d’olive', 'Amandes', 'Noix',
+].map((label, i) => ({ id: `shop-${i}`, label, checked: false }));
+
+export const MODE_LABEL: Record<Mode, string> = { normal: 'Normal', intense: 'Intense', weekend: 'Week-end' };
+export const MODE_DESC: Record<Mode, string> = {
+  normal: 'Programme habituel, coucher 22:30.',
+  intense: 'Beaucoup de devoirs et de business. Dernier bloc le soir, coucher 23:00 au plus tard.',
+  weekend: 'Horaires souples, sport plus long, loisirs et récupération.',
+};

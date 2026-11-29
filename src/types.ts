@@ -1,0 +1,112 @@
+export type Mode = 'normal' | 'intense' | 'weekend';
+/** 0 = lundi … 6 = dimanche */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type Block = 'morning' | 'day' | 'night';
+export type StepKind = 'wake' | 'water' | 'warmup' | 'sport' | 'care' | 'meal' | 'commute' | 'school' | 'work' | 'prep' | 'winddown' | 'sleep' | 'other';
+
+export interface Step {
+  id: string;
+  time: string; // HH:MM
+  title: string;
+  desc: string;
+  block: Block;
+  kind: StepKind;
+  days: Weekday[];
+  /** Affichée uniquement les jours où une séance est prévue le matin */
+  sportOnly?: boolean;
+  notify: boolean;
+  message?: string;
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  sets: number;
+  reps: string;
+  restSec: number;
+  cue: string;
+}
+
+export type SessionType = 'strength' | 'swim' | 'climb' | 'mobility' | 'rest';
+
+export interface Session {
+  id: string;
+  title: string;
+  type: SessionType;
+  durationMin: number;
+  /** morning = créneau du matin (déclenche échauffement + séance dans la routine) */
+  slot: 'morning' | 'flex';
+  optional?: boolean;
+  focus: string;
+  note?: string;
+  exercises: Exercise[];
+}
+
+export interface ModeConfig {
+  steps: Step[];
+  habitIds: string[];
+  /** index = jour de la semaine, valeur = id de séance ou 'rest' */
+  sport: string[];
+}
+
+export interface Habit {
+  id: string;
+  title: string;
+  icon: string;
+  days: Weekday[];
+  reminder: boolean;
+  reminderTime: string;
+}
+
+export interface SleepLog {
+  bed: string;
+  wake: string;
+}
+
+export interface DayLog {
+  done: Record<string, boolean>;
+  postponed: Record<string, string>;
+  habits: Record<string, boolean>;
+  sleep?: SleepLog;
+  busyMorning?: boolean;
+  /** séance du jour remplacée par du repos */
+  restInstead?: boolean;
+  energy?: number;
+}
+
+export interface WorkoutEntry {
+  id: string;
+  date: string;
+  sessionId: string;
+  title: string;
+  status: 'done' | 'rest' | 'short';
+  durationSec: number;
+  rpe?: number;
+  notes?: string;
+  setsDone: number;
+  setsPlanned: number;
+}
+
+export interface ShopItem {
+  id: string;
+  label: string;
+  checked: boolean;
+}
+
+export interface Settings {
+  name: string;
+  onboarded: boolean;
+  activeMode: Mode;
+  intenseUntil?: string; // YYYY-MM-DD inclus
+  autoWeekend: boolean;
+  schoolStart: string;
+  schoolEnd: string;
+  quietDuringSchool: boolean;
+  /** Les jours sans séance du matin, réveil décalé de N minutes */
+  lateWakeOnRestDays: boolean;
+  lateWakeMinutes: number;
+  sleepTargetH: number;
+  photos: Partial<Record<SceneName, string>>;
+}
+
+export type SceneName = 'dawn' | 'day' | 'evening' | 'night' | 'cafe';

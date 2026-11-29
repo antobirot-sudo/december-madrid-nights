@@ -1,1 +1,90 @@
-# december-madrid-nights
+# DECEMBER — Madrid Nights
+
+Application mobile personnelle (React Native + Expo, TypeScript) pour décembre à Madrid : routines du matin et du soir, programme sportif, sommeil, alimentation, habitudes et rappels programmés.
+
+Tout reste sur le téléphone : aucun compte, aucun serveur, fonctionne hors ligne.
+
+---
+
+## Installer sur ton Samsung (sans ordinateur)
+
+À chaque `push` sur `main`, GitHub compile l'APK automatiquement (≈ 15 min).
+
+1. Sur le téléphone, ouvre **github.com/antobirot-sudo/december-madrid-nights** → **Releases** (colonne de droite, ou bas de page sur mobile).
+2. Dans la dernière release, touche **DECEMBER-Madrid-Nights.apk** pour le télécharger.
+3. Ouvre le fichier téléchargé. Si Android bloque : *Paramètres → autoriser l'installation depuis cette source* (Chrome ou Mes fichiers), puis reviens et touche **Installer**.
+4. Lance **DECEMBER**, fais l'onboarding et touche **Activer les rappels** → *Autoriser*.
+
+Le build en cours est visible dans l'onglet **Actions** du dépôt. Pas de release ? Ouvre le dernier run vert et télécharge l'artefact `DECEMBER-Madrid-Nights` (fichier zip contenant l'APK).
+
+### Réglages Samsung indispensables pour des rappels à l'heure
+
+One UI met en veille les applis agressivement. Une fois l'appli installée :
+
+- **Paramètres → Applications → DECEMBER → Batterie → Non restreinte.**
+- **Paramètres → Applications → DECEMBER → Notifications** : activées, catégorie « Routines » en *Alerte*.
+- Si l'option existe : **Paramètres → Applications → DECEMBER → Alarmes et rappels → Autoriser.**
+
+### Vérifier que ça marche
+
+1. *Profil → Notifications → Notification de test* : elle arrive en 5 secondes, même écran verrouillé.
+2. Même écran : le compteur indique « N rappels programmés jusqu'au … » (14 jours d'avance).
+3. Change une heure (ex. réveil à +2 min de maintenant), verrouille le téléphone, attends : la notification arrive avec les boutons *Fait ✓ / +5 / +15 / +30 min*.
+
+### Mettre à jour
+
+Pousse une modification sur `main` → nouvelle release → installe l'APK par-dessus. La signature est fixe (`keystore/`), donc **tes données sont conservées**.
+
+> Le keystore est volontairement dans le dépôt pour que chaque build soit signé à l'identique. C'est acceptable pour une appli personnelle installée hors Play Store. Pour une diffusion publique, il faudrait le déplacer dans un *secret* GitHub.
+
+---
+
+## Fonctionnalités
+
+| Écran | Contenu |
+|---|---|
+| **Aujourd'hui** | Scène de Madrid selon l'heure, date, salutation, compte à rebours de Noël, prochaine action (valider / reporter), timeline de la journée, sport du jour, habitudes, sommeil, accès Alimentation / Rappels / Ma semaine |
+| **Routines** | Matin · Après-midi · Soir, par mode. Horaires modifiables, ajout/suppression d'étapes, jours, rappels. Mode « Matin chargé », réveil décalé les jours sans séance, fenêtre de sommeil et bouton « Avancer le coucher de 15 min » |
+| **Sport** | Semaine par mode, détail des séances, chronomètre, séries, temps de repos, difficulté ressentie (1–10), notes, historique, remplacement par du repos (compté comme récupération, jamais comme échec) |
+| **Habitudes** | Liste du jour, vue semaine, calendrier mensuel, habitudes personnalisées (icône, jours, rappel, modes) |
+| **Profil** | Mode actif en un clic, période intense avec date de fin, horaires de cours, silence pendant les cours, objectif de sommeil, photos perso par scène, réinitialisation |
+| **Alimentation** | 4 moments, idées de repas, alternatives rapides, collations lycée, après le sport, liste de courses modifiable (ajout d'ingrédients en un geste). Aucun compteur de calories ni restriction |
+| **Notifications** | Autorisation, test, rappels par mode (activer, heure, message, jours), silence pendant les cours, vérification du fuseau horaire |
+
+### Comment les modes fonctionnent
+
+- **Intense** : actif jusqu'à la date choisie (par défaut dimanche 13 décembre), puis retour automatique en **Normal**.
+- **Week-end** : automatique le samedi et le dimanche (désactivable), ou manuel (vacances).
+- Chaque mode a ses étapes, ses horaires, ses rappels, ses habitudes et son programme sportif.
+
+### Notifications : ce qui est réel
+
+- Notifications **locales** programmées par le système Android (`expo-notifications`) : elles arrivent appli fermée et téléphone verrouillé.
+- Les 14 prochains jours sont programmés et **recalculés** à chaque modification (heure, mode, report, matin chargé, séance remplacée, étape validée) et à chaque ouverture de l'appli. Ouvre l'appli au moins une fois tous les 14 jours.
+- Les boutons *+5/+15/+30 min* et *Fait ✓* ouvrent brièvement l'appli pour enregistrer l'action.
+- Elles suivent l'heure du téléphone : il doit être réglé sur Europe/Madrid (l'écran Notifications le vérifie).
+
+---
+
+## Développement
+
+```bash
+npm install
+npm test            # 17 tests de la logique (modes, sommeil, reports, notifications)
+npm run typecheck
+npx expo start      # puis « a » pour Android ou scanne le QR avec Expo Go
+```
+
+Structure :
+
+```
+App.tsx                    navigation + moteur de notifications
+src/data/defaults.ts       programme, séances, habitudes par défaut
+src/lib/logic.ts           logique pure : mode du jour, étapes, sommeil, bilan
+src/lib/notifPlan.ts       calcul du planning de notifications (testé)
+src/lib/notifications.ts   permissions, canal Android, programmation, report
+src/store.ts               état + sauvegarde automatique (AsyncStorage)
+src/components/Scene.tsx   scènes de Madrid vectorielles (Gran Vía, balcon, bureau, café, Plaza Mayor)
+src/screens/               écrans
+.github/workflows/         compilation de l'APK
+```

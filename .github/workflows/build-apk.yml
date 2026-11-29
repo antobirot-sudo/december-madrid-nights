@@ -1,0 +1,66 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Tests de la logique
+        run: npm test
+
+      - name: Vérification TypeScript
+        run: npx tsc --noEmit
+
+      - name: Génération du projet Android
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Signature stable (mises à jour sans perte de données)
+        run: cp keystore/december.keystore android/app/debug.keystore
+
+      - name: Compilation de l'APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Renommer
+        run: cp android/app/build/outputs/apk/release/app-release.apk DECEMBER-Madrid-Nights.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DECEMBER-Madrid-Nights
+          path: DECEMBER-Madrid-Nights.apk
+
+      - name: Publier dans « Releases »
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: DECEMBER · build ${{ github.run_number }}
+          body: |
+            APK à installer sur ton Samsung. Ouvre cette page depuis le téléphone et touche **DECEMBER-Madrid-Nights.apk**.
+            Les mises à jour s'installent par-dessus la version précédente : tes données sont conservées.
+          files: DECEMBER-Madrid-Nights.apk
+          make_latest: true

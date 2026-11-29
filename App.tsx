@@ -1,0 +1,125 @@
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, AppState, Platform, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { NavigationContainer, DarkTheme, createNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as Notifications from 'expo-notifications';
+import { useFonts, CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold } from '@expo-google-fonts/cormorant-garamond';
+import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+
+import { C } from './src/theme';
+import { dataOf, useStore } from './src/store';
+import { RootParams } from './src/nav';
+import { TabBar } from './src/components/TabBar';
+import TodayScreen from './src/screens/TodayScreen';
+import RoutinesScreen from './src/screens/RoutinesScreen';
+import SportScreen from './src/screens/SportScreen';
+import HabitsScreen from './src/screens/HabitsScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import FoodScreen from './src/screens/FoodScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
+import WeekScreen from './src/screens/WeekScreen';
+import WorkoutScreen from './src/screens/WorkoutScreen';
+import SessionEditScreen from './src/screens/SessionEditScreen';
+import OnboardingScreen from './src/screens/OnboardingScreen';
+import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
+
+const Stack = createNativeStackNavigator<RootParams>();
+const Tab = createBottomTabNavigator();
+const navRef = createNavigationContainerRef<RootParams>();
+
+const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: C.night, card: C.night, primary: C.champagne, text: C.ivory, border: 'transparent' } };
+
+function Tabs() {
+  return (
+    <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.night } }}>
+      <Tab.Screen name="Today" component={TodayScreen} />
+      <Tab.Screen name="Routines" component={RoutinesScreen} />
+      <Tab.Screen name="Sport" component={SportScreen} />
+      <Tab.Screen name="Habits" component={HabitsScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
+    </Tab.Navigator>
+  );
+}
+
+/** Reprogramme les notifications à chaque changement de données (anti-rebond) et au retour dans l’appli. */
+function useNotificationEngine(enabled: boolean) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!enabled || !NOTIF_SUPPORTED) return;
+    configureNotifications();
+    const run = () => reschedule(dataOf(useStore.getState())).catch(() => {});
+    run();
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.settings === prev.settings && s.modes === prev.modes && s.logs === prev.logs && s.habits === prev.habits && s.sessions === prev.sessions) return;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(run, 900);
+    });
+    const appSub = AppState.addEventListener('change', (st) => st === 'active' && run());
+
+    const handle = async (resp: Notifications.NotificationResponse) => {
+      const content = resp.notification.request.content;
+      const d = content.data as { stepId?: string; habitId?: string; day?: string } | undefined;
+      const a = resp.actionIdentifier;
+      if (a === 'snooze5' || a === 'snooze15' || a === 'snooze30') {
+        await snooze(content, a === 'snooze5' ? 5 : a === 'snooze15' ? 15 : 30);
+      } else if (a === 'done' && d?.day) {
+        const st = useStore.getState();
+        if (d.stepId && !st.logs[d.day]?.done[d.stepId]) st.toggleStep(d.day, d.stepId);
+        if (d.habitId && !st.logs[d.day]?.habits[d.habitId]) st.toggleHabit(d.day, d.habitId);
+      }
+      if (Platform.OS === 'android') Notifications.dismissNotificationAsync(resp.notification.request.identifier).catch(() => {});
+    };
+    const respSub = Notifications.addNotificationResponseReceivedListener(handle);
+    // réponse qui a ouvert l’appli à froid
+    Notifications.getLastNotificationResponseAsync().then((r) => {
+      if (r) {
+        handle(r);
+        Notifications.clearLastNotificationResponseAsync?.().catch(() => {});
+      }
+    }).catch(() => {});
+
+    return () => {
+      unsub();
+      appSub.remove();
+      respSub.remove();
+    };
+  }, [enabled]);
+}
+
+export default function App() {
+  const [fonts] = useFonts({ CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold });
+  const hydrated = useStore((s) => s.hydrated);
+  const onboarded = useStore((s) => s.settings.onboarded);
+  useNotificationEngine(hydrated && onboarded);
+
+  if (!fonts || !hydrated) {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={C.champagne} />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="light" />
+      {!onboarded ? (
+        <OnboardingScreen />
+      ) : (
+        <NavigationContainer theme={theme} ref={navRef}>
+          <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.night }, animation: 'fade_from_bottom' }}>
+            <Stack.Screen name="Tabs" component={Tabs} />
+            <Stack.Screen name="Food" component={FoodScreen} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="Week" component={WeekScreen} />
+            <Stack.Screen name="SessionEdit" component={SessionEditScreen} />
+            <Stack.Screen name="Workout" component={WorkoutScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+          </Stack.Navigator>
+        </NavigationContainer>
+      )}
+    </SafeAreaProvider>
+  );
+}
