@@ -146,7 +146,6 @@ export const DEFAULT_HABITS: Habit[] = [
   { id: 'h-sleep', title: 'Dormir suffisamment', icon: 'moon', group: 'vie', days: ALL, reminder: false, reminderTime: '22:15' },
   { id: 'h-noscroll', title: 'Zéro scroll inutile', icon: 'belloff', group: 'vie', days: ALL, reminder: false, reminderTime: '18:00' },
   { id: 'h-read', title: 'Lecture (10 pages)', icon: 'book', group: 'vie', days: ALL, reminder: false, reminderTime: '21:30' },
-  { id: 'h-cold', title: 'Douche froide', icon: 'wave', group: 'vie', days: ALL, reminder: false, reminderTime: '07:45' },
   { id: 'h-teeth', title: 'Dents : 2 × 2 min + fil le soir', icon: 'sparkle', group: 'visage', days: ALL, reminder: false, reminderTime: '22:40' },
   { id: 'h-hair', title: 'Soin des cheveux (sans chaleur)', icon: 'drop', group: 'visage', days: ALL, reminder: false, reminderTime: '07:45' },
   { id: 'h-neck', title: 'Cou & posture · 5 min', icon: 'profile', group: 'visage', days: ALL, reminder: false, reminderTime: '17:00' },

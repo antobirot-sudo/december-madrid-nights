@@ -209,7 +209,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'december-madrid-nights',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => AsyncStorage),
       // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
@@ -247,7 +247,12 @@ export const useStore = create<Store>()(
             steps = [...steps, ...fresh.filter((f) => !steps.some((x) => x.id === f.id) && ['n-walk', 'n-neck', 'w-neck'].includes(f.id))];
             modes[m] = { ...modes[m], steps, habitIds: [...modes[m].habitIds.filter((id) => id !== 'h-prep'), ...added.map((h) => h.id)] };
           });
-          return { ...p, habits, modes, face: p.face ?? init.face };
+          Object.assign(p, { habits, modes, face: p.face ?? init.face });
+        }
+        if (version < 4) {
+          // v4 : douche froide retirée
+          if (p.habits) p.habits = p.habits.filter((h) => h.id !== 'h-cold');
+          if (p.modes) (Object.keys(p.modes) as Mode[]).forEach((m) => { p.modes![m] = { ...p.modes![m], habitIds: p.modes![m].habitIds.filter((id) => id !== 'h-cold') }; });
         }
         return p;
       },

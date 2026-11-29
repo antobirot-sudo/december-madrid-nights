@@ -6,54 +6,93 @@ import { Icon } from './Icon';
 import { useStore } from '../store';
 import { MODE_DESC, MODE_LABEL } from '../data/defaults';
 import { Mode, Step, Weekday } from '../types';
-import { addMin, fmtDuration, sleepDuration, dateKey, addDays, longDate, parseKey } from '../lib/time';
+import { addMin, fmtDuration, sleepDuration, dateKey, addDays, longDate, parseKey, fromMin } from '../lib/time';
+import { plannedSleep, resolveMode } from '../lib/logic';
+import { useData } from './layout';
 
-/* Enregistrer sa vraie nuit */
-export function SleepSheet({ visible, onClose, day, plannedBed, plannedWake }: { visible: boolean; onClose: () => void; day: string; plannedBed: string; plannedWake: string }) {
+/* Ma nuit : s'ouvre seul à la première ouverture de la journée (après 4 h).
+   Coucher + réveil → durée calculée, habitude « Dormir suffisamment » cochée si l'objectif est atteint.
+   En dessous : les horaires prévus de ce soir et de demain, modifiables. */
+export function SleepSheet({ visible, onClose, day, plannedBed, plannedWake, morning }: { visible: boolean; onClose: () => void; day: string; plannedBed: string; plannedWake: string; morning?: boolean }) {
   const log = useStore((s) => s.logs[day]);
   const updateLog = useStore((s) => s.updateLog);
+  const updateStep = useStore((s) => s.updateStep);
+  const data = useData();
+  const target = data.settings.sleepTargetH * 60;
   const [bed, setBed] = useState(plannedBed);
   const [wake, setWake] = useState(plannedWake);
-  const [pick, setPick] = useState<'bed' | 'wake' | null>(null);
+  const [pick, setPick] = useState<'bed' | 'wake' | 'tonight' | 'tomorrow' | null>(null);
   useEffect(() => {
     if (visible) {
       setBed(log?.sleep?.bed ?? plannedBed);
-      setWake(log?.sleep?.wake ?? plannedWake);
+      // Le matin, le réveil proposé est l'heure actuelle (arrondie à 5 min) si elle est plausible.
+      const n = new Date();
+      const nm = n.getHours() * 60 + n.getMinutes();
+      const guess = dateKey(n) === day && nm >= 4 * 60 && nm <= 13 * 60 ? fromMin(Math.floor(nm / 5) * 5) : plannedWake;
+      setWake(log?.sleep?.wake ?? guess);
     }
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Horaires prévus : coucher de ce soir (mode du jour), réveil de demain (mode de demain).
+  const d = parseKey(day);
+  const modeToday = resolveMode(data.settings, d);
+  const modeTomorrow = resolveMode(data.settings, addDays(d, 1));
+  const bedStep = data.modes[modeToday].steps.find((x) => x.kind === 'sleep');
+  const wakeStep = data.modes[modeTomorrow].steps.find((x) => x.kind === 'wake');
+  const tonight = plannedSleep(data, addDays(d, 1));
+
   const dur = sleepDuration(bed, wake);
+  const verdict = dur >= target ? { c: C.sage, t: 'Objectif atteint. « Dormir suffisamment » sera coché.' }
+    : dur >= 420 ? { c: C.champagne, t: `${fmtDuration(target - dur)} sous ton objectif. Vise un coucher plus tôt ce soir.` }
+    : { c: C.berry, t: 'Nuit courte : l’appli te proposera du repos au lieu du sport.' };
+  const save = () => {
+    updateLog(day, (l) => ({ ...l, sleep: { bed, wake }, habits: { ...l.habits, 'h-sleep': dur >= target } }));
+    success();
+    onClose();
+  };
+  const tile = (label: string, value: string, onPress: () => void, small?: boolean) => (
+    <Pressable style={{ flex: 1 }} onPress={() => { tap(); onPress(); }}>
+      <View style={{ backgroundColor: C.fill, borderRadius: 18, padding: small ? 12 : S.md }}>
+        <T v="eyebrow">{label}</T>
+        <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
+          <T v={small ? 'h3' : 'title'}>{value}</T>
+          <Icon name="edit" size={14} color={C.ivory50} />
+        </Row>
+      </View>
+    </Pressable>
+  );
   return (
-    <Sheet visible={visible} onClose={onClose} title="Ma nuit">
-      <T v="body" style={{ marginBottom: S.md }}>Ton heure réelle d’endormissement approximative et de réveil. L’appli adapte la journée si la nuit a été courte.</T>
-      <Row style={{ gap: S.md }}>
-        <Pressable style={{ flex: 1 }} onPress={() => { tap(); setPick('bed'); }}>
-          <View style={{ backgroundColor: C.ivory06, borderRadius: 18, padding: S.md, borderWidth: 1, borderColor: C.ivory12 }}>
-            <T v="eyebrow">Coucher</T>
-            <T v="title" style={{ marginTop: 6 }}>{bed}</T>
-          </View>
-        </Pressable>
-        <Pressable style={{ flex: 1 }} onPress={() => { tap(); setPick('wake'); }}>
-          <View style={{ backgroundColor: C.ivory06, borderRadius: 18, padding: S.md, borderWidth: 1, borderColor: C.ivory12 }}>
-            <T v="eyebrow">Réveil</T>
-            <T v="title" style={{ marginTop: 6 }}>{wake}</T>
-          </View>
-        </Pressable>
+    <Sheet visible={visible} onClose={onClose} title={morning ? 'Bonjour. Ta nuit ?' : 'Ma nuit'}>
+      <Row style={{ gap: S.sm }}>
+        {tile('Couché à', bed, () => setPick('bed'))}
+        {tile('Réveillé à', wake, () => setPick('wake'))}
       </Row>
-      <T v="h3" style={{ marginTop: S.md, textAlign: 'center' }}>{fmtDuration(dur)} de nuit</T>
-      <Btn
-        label="Enregistrer"
-        icon="check"
-        style={{ marginTop: S.lg }}
-        onPress={() => {
-          updateLog(day, (l) => ({ ...l, sleep: { bed, wake } }));
-          success();
-          onClose();
+      <T v="display" style={{ marginTop: S.md, textAlign: 'center', fontSize: 34, lineHeight: 38 }}>{fmtDuration(dur)}</T>
+      <T v="small" style={{ textAlign: 'center', color: verdict.c, marginTop: 4 }}>{verdict.t}</T>
+      <Btn label="Enregistrer ma nuit" icon="check" style={{ marginTop: S.md }} onPress={save} />
+      {morning && <Btn label="Plus tard" kind="ghost" small style={{ marginTop: S.sm }} onPress={onClose} />}
+      {!morning && log?.sleep && <Btn label="Effacer" kind="ghost" small style={{ marginTop: S.sm }} onPress={() => { updateLog(day, (l) => ({ ...l, sleep: undefined })); onClose(); }} />}
+
+      <Divider />
+      <T v="eyebrow">Prévu ce soir · {fmtDuration(tonight.inBedMin)} au lit</T>
+      <Row style={{ gap: S.sm, marginTop: 8 }}>
+        {tile(`Coucher · ${MODE_LABEL[modeToday]}`, bedStep?.time ?? tonight.bed, () => setPick('tonight'), true)}
+        {tile(`Réveil demain · ${MODE_LABEL[modeTomorrow]}`, wakeStep?.time ?? tonight.wake, () => setPick('tomorrow'), true)}
+      </Row>
+      <T v="small" style={{ marginTop: 10 }}>Ces heures viennent de tes routines : les changer ici les change pour tous les jours du même mode. Ton objectif de sommeil ({String(data.settings.sleepTargetH).replace('.', ',')} h) se règle dans Profil.</T>
+
+      <TimeSheet
+        visible={pick !== null}
+        value={pick === 'bed' ? bed : pick === 'wake' ? wake : pick === 'tonight' ? bedStep?.time ?? '23:00' : wakeStep?.time ?? '07:00'}
+        title={pick === 'bed' ? 'Heure de coucher' : pick === 'wake' ? 'Heure de réveil' : pick === 'tonight' ? `Coucher prévu · ${MODE_LABEL[modeToday]}` : `Réveil prévu · ${MODE_LABEL[modeTomorrow]}`}
+        onClose={() => setPick(null)}
+        onPick={(t) => {
+          if (pick === 'bed') setBed(t);
+          else if (pick === 'wake') setWake(t);
+          else if (pick === 'tonight' && bedStep) updateStep(modeToday, bedStep.id, { time: t });
+          else if (pick === 'tomorrow' && wakeStep) updateStep(modeTomorrow, wakeStep.id, { time: t });
         }}
       />
-      {log?.sleep && (
-        <Btn label="Effacer" kind="ghost" small style={{ marginTop: S.sm }} onPress={() => { updateLog(day, (l) => ({ ...l, sleep: undefined })); onClose(); }} />
-      )}
-      <TimeSheet visible={pick !== null} value={pick === 'bed' ? bed : wake} title={pick === 'bed' ? 'Heure de coucher' : 'Heure de réveil'} onClose={() => setPick(null)} onPick={(t) => (pick === 'bed' ? setBed(t) : setWake(t))} />
     </Sheet>
   );
 }

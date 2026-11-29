@@ -107,6 +107,7 @@ export interface Settings {
   lateWakeOnRestDays: boolean;
   lateWakeMinutes: number;
   sleepTargetH: number;
+  lastMorning?: string;
   photos: Partial<Record<SceneName, string>>;
   /** Google Sheet « Tracking habitudes » : source des notes et des créneaux */
   sheetId: string;

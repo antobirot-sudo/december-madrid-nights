@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { LayoutAnimation, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, F, S } from '../theme';
@@ -8,6 +8,7 @@ import { AnimRing, CheckBubble, Press, Pulse, Rise } from '../components/anim';
 import { Icon } from '../components/Icon';
 import { ModeSheet, PostponeSheet, SleepSheet } from '../components/sheets';
 import { JournalSheet } from '../components/JournalSheet';
+import { HabitGuideSheet, StepGuideSheet } from '../components/GuideSheet';
 import { useStore } from '../store';
 import { DayStep, adventDay, adventState, greeting, habitsFor, logFor, momentOf, nextAction, plannedSleep, pointsBalance, recordOf, sceneOfMoment, sleepStatus, sportFor, stepsFor } from '../lib/logic';
 import { addDays, dateKey, daysUntilChristmas, fmtDuration, longDate, nowMin, toMin, weekdayOf } from '../lib/time';
@@ -41,6 +42,7 @@ export default function TodayScreen() {
   const toggleHabit = useStore((s) => s.toggleHabit);
   const updateLog = useStore((s) => s.updateLog);
   const setRestInstead = useStore((s) => s.setRestInstead);
+  const setSettings = useStore((s) => s.setSettings);
 
   const key = dateKey(now);
   const steps = useMemo(() => stepsFor(data, now), [data, now]);
@@ -69,6 +71,17 @@ export default function TodayScreen() {
   const [modeOpen, setModeOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [guideHabit, setGuideHabit] = useState<Habit | null>(null);
+  const [guideStep, setGuideStep] = useState<DayStep | null>(null);
+  const [morningOpen, setMorningOpen] = useState(false);
+
+  // Première ouverture de la journée après 4 h : la fenêtre « Ta nuit » s'ouvre seule.
+  const afterFour = now.getHours() >= 4;
+  useEffect(() => {
+    if (!afterFour || data.settings.lastMorning === key) return;
+    setSettings({ lastMorning: key });
+    if (!log.sleep) { setMorningOpen(true); setSleepOpen(true); }
+  }, [afterFour, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stepsDone = steps.filter((s) => s.done).length;
   const habitsDone = habits.filter((h) => log.habits[h.id]).length;
@@ -178,7 +191,13 @@ export default function TodayScreen() {
                   <T v="h3" numberOfLines={2}>{next.title}</T>
                 </View>
               </Row>
-              <T v="body" style={{ marginTop: 10 }} numberOfLines={3}>{next.desc}</T>
+              <Pressable onPress={() => setGuideStep(next)} hitSlop={6}>
+                <T v="body" style={{ marginTop: 10 }} numberOfLines={3}>{next.desc}</T>
+                <Row style={{ gap: 4, marginTop: 6 }}>
+                  <T v="small" style={{ color: C.champagne }}>Comment faire</T>
+                  <Icon name="chevron" size={12} color={C.champagne} />
+                </Row>
+              </Pressable>
               <Row style={{ gap: 10, marginTop: S.md }}>
                 <Btn label="Fait" icon="check" style={{ flex: 1 }} onPress={() => { LayoutAnimation.easeInEaseOut(); toggleStep(key, next.id); success(); }} />
                 <Btn label="Reporter" icon="snooze" kind="ghost" style={{ flex: 1 }} onPress={() => setPostponeStep(next)} />
@@ -209,7 +228,7 @@ export default function TodayScreen() {
           </Row>
         )}
         {othersTodo.map((h, i) => (
-          <HabitRow key={h.id} h={h} on={false} first={i === 0} onPress={() => toggle(h)} />
+          <HabitRow key={h.id} h={h} on={false} first={i === 0} onToggle={() => toggle(h)} onOpen={() => setGuideHabit(h)} />
         ))}
         {othersDone.length > 0 && (
           <Pressable onPress={() => { LayoutAnimation.easeInEaseOut(); setShowDone(!showDone); }} style={[styles.doneToggle, othersTodo.length > 0 && styles.sep]}>
@@ -218,7 +237,7 @@ export default function TodayScreen() {
             <T v="small" style={{ color: C.ivory50 }}>{showDone ? 'Masquer' : 'Voir'}</T>
           </Pressable>
         )}
-        {showDone && othersDone.map((h) => <HabitRow key={h.id} h={h} on onPress={() => toggle(h)} />)}
+        {showDone && othersDone.map((h) => <HabitRow key={h.id} h={h} on onToggle={() => toggle(h)} onOpen={() => setGuideHabit(h)} />)}
       </Glass>
 
       {/* 3 — Visage du jour */}
@@ -235,7 +254,7 @@ export default function TodayScreen() {
         </Pressable>
         <View style={[styles.sep, { marginTop: 14 }]} />
         {visage.map((h, i) => (
-          <HabitRow key={h.id} h={h} on={!!log.habits[h.id]} first={i === 0} onPress={() => toggle(h)} />
+          <HabitRow key={h.id} h={h} on={!!log.habits[h.id]} first={i === 0} onToggle={() => toggle(h)} onOpen={() => setGuideHabit(h)} />
         ))}
         {needPhoto && (
           <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Habits', params: { segment: 'visage' } })} style={[styles.doneToggle, styles.sep]}>
@@ -251,7 +270,7 @@ export default function TodayScreen() {
       <Glass style={{ paddingVertical: 6 }}>
         {upcoming.length === 0 && <T v="body" style={{ paddingVertical: 12 }}>Plus rien après. Belle journée.</T>}
         {upcoming.map((s, i) => (
-          <Pressable key={s.id} onPress={() => setPostponeStep(s)} style={[styles.row, i > 0 && styles.sep]}>
+          <Pressable key={s.id} onPress={() => setGuideStep(s)} style={[styles.row, i > 0 && styles.sep]}>
             <Text style={styles.rowTime}>{s.time}</Text>
             <T v="label" style={{ flex: 1, opacity: s.done ? 0.45 : 1 }} numberOfLines={1}>{s.title}</T>
             <CheckBubble on={s.done} icon={KIND_ICON[s.kind]} size={30} onPress={() => { LayoutAnimation.easeInEaseOut(); toggleStep(key, s.id); }} />
@@ -300,7 +319,9 @@ export default function TodayScreen() {
       </Row>
 
       <PostponeSheet visible={!!postponeStep} step={postponeStep} day={key} onClose={() => setPostponeStep(null)} />
-      <SleepSheet visible={sleepOpen} onClose={() => setSleepOpen(false)} day={key} plannedBed={planned.bed} plannedWake={planned.wake} />
+      <SleepSheet visible={sleepOpen} morning={morningOpen} onClose={() => { setSleepOpen(false); setMorningOpen(false); }} day={key} plannedBed={planned.bed} plannedWake={planned.wake} />
+      <HabitGuideSheet habit={guideHabit} day={key} onClose={() => setGuideHabit(null)} />
+      <StepGuideSheet step={guideStep} day={key} onClose={() => setGuideStep(null)} onPostpone={(st) => setTimeout(() => setPostponeStep(st), 350)} />
       <ModeSheet visible={modeOpen} onClose={() => setModeOpen(false)} />
       <JournalSheet visible={journalOpen} onClose={() => setJournalOpen(false)} day={key} dayLabel={longDate(now)} />
     </Screen>
@@ -319,11 +340,13 @@ function Stat({ ratio, tone, value, label, sub, onPress, delay }: { ratio: numbe
   );
 }
 
-function HabitRow({ h, on, first, onPress }: { h: Habit; on: boolean; first?: boolean; onPress: () => void }) {
+/* Rond = cocher · ligne = fiche « comment faire » */
+function HabitRow({ h, on, first, onToggle, onOpen }: { h: Habit; on: boolean; first?: boolean; onToggle: () => void; onOpen: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[styles.row, !first && styles.sep]}>
-      <CheckBubble on={on} icon={h.icon} size={34} onPress={onPress} />
+    <Pressable onPress={onOpen} style={[styles.row, !first && styles.sep]}>
+      <CheckBubble on={on} icon={h.icon} size={34} onPress={onToggle} />
       <T v="label" style={{ flex: 1, opacity: on ? 0.5 : 1, textDecorationLine: on ? 'line-through' : 'none' }} numberOfLines={2}>{h.title}</T>
+      <Icon name="chevron" size={14} color={C.ivory30} />
     </Pressable>
   );
 }

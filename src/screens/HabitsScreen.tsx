@@ -12,6 +12,7 @@ import { habitRatio, habitsFor, logFor } from '../lib/logic';
 import { DAY_SHORT, MONTHS, addDays, dateKey, longDate, parseKey, uid, weekdayOf } from '../lib/time';
 import { HABIT_GROUPS, MODE_LABEL } from '../data/defaults';
 import { VisageSection } from '../components/Visage';
+import { HabitGuideSheet } from '../components/GuideSheet';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { TabParams } from '../nav';
 
@@ -24,6 +25,7 @@ export default function HabitsScreen() {
   const [selKey, setSelKey] = useState(todayKey);
   const [view, setView] = useState<'week' | 'month'>('week');
   const [edit, setEdit] = useState<{ h: Habit; isNew?: boolean } | null>(null);
+  const [guide, setGuide] = useState<Habit | null>(null);
   const toggleHabit = useStore((s) => s.toggleHabit);
   const route = useRoute<RouteProp<TabParams, 'Habits'>>();
   const [seg, setSeg] = useState<'habits' | 'visage'>(route.params?.segment ?? 'habits');
@@ -76,7 +78,7 @@ export default function HabitsScreen() {
                 return (
                   <View key={h.id} style={[styles.row, i > 0 && styles.sep]}>
                     <CheckBubble on={on} icon={h.icon} size={42} onPress={() => { tap(); toggleHabit(selKey, h.id); }} />
-                    <Pressable style={{ flex: 1 }} onPress={() => { tap(); toggleHabit(selKey, h.id); }}>
+                    <Pressable style={{ flex: 1 }} onPress={() => setGuide(h)}>
                       <T v="h3" style={{ opacity: on ? 0.6 : 1 }}>{h.title}</T>
                       <T v="small">{h.days.length === 7 ? 'Tous les jours' : h.days.map((d) => DAY_SHORT[d]).join(' ')}{h.reminder ? ` · rappel ${h.reminderTime}` : ''}</T>
                     </Pressable>
@@ -156,6 +158,7 @@ export default function HabitsScreen() {
       )}
       <Tagline text="La régularité bat la perfection." sub="Une journée différente ne fait rien perdre." />
       <HabitSheet edit={edit} onClose={() => setEdit(null)} />
+      <HabitGuideSheet habit={guide} day={selKey} onClose={() => setGuide(null)} />
     </Screen>
   );
 }
