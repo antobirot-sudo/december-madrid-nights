@@ -1,3 +1,4 @@
+import { DEFAULT_SHEET_ID, DEFAULT_SHEET_TAB } from '../lib/sheetSync';
 import { Habit, Mode, ModeConfig, Session, Settings, ShopItem, Step, Weekday } from '../types';
 
 const WEEK: Weekday[] = [0, 1, 2, 3, 4];
@@ -177,6 +178,9 @@ export const DEFAULT_SETTINGS: Settings = {
   lateWakeMinutes: 30,
   sleepTargetH: 8.5,
   photos: {},
+  sheetId: DEFAULT_SHEET_ID,
+  sheetTab: DEFAULT_SHEET_TAB,
+  sheetAuto: true,
 };
 
 export const DEFAULT_SHOPPING: ShopItem[] = [

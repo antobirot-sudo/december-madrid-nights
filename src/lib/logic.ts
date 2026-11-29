@@ -1,6 +1,7 @@
 import { AdventDone, DayLog, Habit, JournalEntry, Mode, ModeConfig, Redemption, SceneName, Session, Settings, Step, WorkoutEntry, ShopItem } from '../types';
 import { ADVENT, POINTS, Reward } from '../data/advent';
 import { SHEET_HISTORY } from '../data/history';
+import type { SheetRow } from './sheetSync';
 import { addDays, addMin, dateKey, nowMin, sleepDuration, toMin, weekdayOf } from './time';
 
 export interface AppData {
@@ -15,6 +16,8 @@ export interface AppData {
   advent: Record<number, AdventDone>;
   rewards: Reward[];
   redemptions: Redemption[];
+  sheetRows: SheetRow[];
+  sheetSync: { lastAt?: string; error?: string; count?: number };
 }
 
 export const emptyLog = (): DayLog => ({ done: {}, postponed: {}, habits: {} });
@@ -235,13 +238,17 @@ export interface DayRecord {
   source: 'sheet' | 'app';
 }
 
-/** Historique complet : Google Sheet importé + bilans du soir faits dans l’appli (l’appli est prioritaire). */
+/** Historique complet. Le Google Sheet fait foi (dernière synchro, sinon l’import embarqué) ;
+    un bilan fait dans l’appli ne compte que pour un jour absent du Sheet. */
 export function allRecords(data: AppData): DayRecord[] {
   const map = new Map<string, DayRecord>();
   for (const [date, homework, business, scroll, videos, score] of SHEET_HISTORY) map.set(date, { date, homework, business, scroll, videos, score, source: 'sheet' });
-  for (const [date, j] of Object.entries(data.journal)) map.set(date, { date, homework: j.homework, business: j.business, scroll: j.scroll, videos: j.videos, score: scoreOf(j), source: 'app' });
+  for (const r of data.sheetRows ?? []) map.set(r.date, { ...r, source: 'sheet' });
+  for (const [date, j] of Object.entries(data.journal)) if (!map.has(date)) map.set(date, { date, homework: j.homework, business: j.business, scroll: j.scroll, videos: j.videos, score: scoreOf(j), source: 'app' });
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export const recordOf = (data: AppData, date: string) => allRecords(data).find((r) => r.date === date) ?? null;
 
 /* ───────────── Calendrier de l’Avent ───────────── */
 export type AdventState = 'locked' | 'today' | 'open' | 'done';

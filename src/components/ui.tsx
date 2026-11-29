@@ -22,14 +22,14 @@ type V = 'display' | 'title' | 'h2' | 'h3' | 'eyebrow' | 'body' | 'small' | 'tim
 const TS: Record<V, TextStyle> = {
   display: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.ivory, letterSpacing: -0.3 },
   italic: { fontFamily: F.displayItalic, fontSize: 22, lineHeight: 28, color: C.ivory70 },
-  title: { fontFamily: F.display, fontSize: 30, lineHeight: 34, color: C.ivory },
-  h2: { fontFamily: F.display, fontSize: 23, lineHeight: 28, color: C.ivory },
-  h3: { fontFamily: F.semi, fontSize: 15.5, lineHeight: 21, color: C.ivory },
-  eyebrow: { fontFamily: F.semi, fontSize: 10.5, letterSpacing: 2.2, textTransform: 'uppercase', color: C.champagne },
-  body: { fontFamily: F.body, fontSize: 14.5, lineHeight: 21, color: C.ivory70 },
-  small: { fontFamily: F.medium, fontSize: 12, lineHeight: 17, color: C.ivory50 },
-  label: { fontFamily: F.semi, fontSize: 13, color: C.ivory },
-  time: { fontFamily: F.semi, fontSize: 13.5, color: C.champagne, fontVariant: ['tabular-nums'], letterSpacing: 0.5 },
+  title: { fontFamily: F.bold, fontSize: 28, lineHeight: 33, color: C.ivory, letterSpacing: -0.6 },
+  h2: { fontFamily: F.bold, fontSize: 22, lineHeight: 27, color: C.ivory, letterSpacing: -0.45 },
+  h3: { fontFamily: F.semi, fontSize: 16, lineHeight: 21, color: C.ivory, letterSpacing: -0.25 },
+  eyebrow: { fontFamily: F.semi, fontSize: 12, letterSpacing: 0.5, textTransform: 'uppercase', color: C.label2 },
+  body: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.label2, letterSpacing: -0.15 },
+  small: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: C.label2, letterSpacing: -0.05 },
+  label: { fontFamily: F.semi, fontSize: 15, color: C.ivory, letterSpacing: -0.2 },
+  time: { fontFamily: F.semi, fontSize: 14, color: C.champagne, fontVariant: ['tabular-nums'] },
 };
 export function T({ v = 'body', style, ...p }: TextProps & { v?: V; style?: StyleProp<TextStyle> }) {
   return <Text {...p} style={[TS[v], style]} />;
@@ -39,7 +39,7 @@ export function T({ v = 'body', style, ...p }: TextProps & { v?: V; style?: Styl
 export function Glass({ children, style, strong, blur, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; blur?: boolean; onPress?: () => void }) {
   const useBlur = blur && Platform.OS !== 'android';
   const inner = (
-    <View style={[styles.glass, { backgroundColor: useBlur ? 'rgba(9,13,28,0.42)' : strong ? C.glassStrong : C.glass }, style]}>
+    <View style={[styles.glass, { backgroundColor: useBlur ? 'rgba(30,30,36,0.55)' : strong ? C.glassStrong : C.glass }, style]}>
       {useBlur && <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />}
       <View style={styles.glassSheen} pointerEvents="none" />
       {children}
@@ -55,7 +55,7 @@ export function Glass({ children, style, strong, blur, onPress }: { children: Re
 
 /* ───────── Boutons ───────── */
 export function Btn({ label, onPress, kind = 'primary', icon, small, style, disabled }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'soft' | 'danger'; icon?: string; small?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
-  const bg = kind === 'primary' ? C.champagne : kind === 'soft' ? C.champagneSoft : kind === 'danger' ? 'rgba(217,154,142,0.14)' : 'transparent';
+  const bg = kind === 'primary' ? C.champagne : kind === 'soft' ? C.champagneSoft : kind === 'danger' ? 'rgba(255,69,58,0.16)' : C.fill;
   const fg = kind === 'primary' ? C.ink : kind === 'danger' ? C.rose : C.ivory;
   return (
     <Press
@@ -63,12 +63,12 @@ export function Btn({ label, onPress, kind = 'primary', icon, small, style, disa
       onPress={() => { tap(); onPress(); }}
       style={[
         styles.btn,
-        { backgroundColor: bg, borderColor: kind === 'ghost' ? C.champagneLine : 'transparent', paddingVertical: small ? 10 : 14, paddingHorizontal: small ? 16 : 22, opacity: disabled ? 0.4 : 1 },
+        { backgroundColor: bg, borderColor: 'transparent', paddingVertical: small ? 10 : 14, paddingHorizontal: small ? 16 : 22, opacity: disabled ? 0.4 : 1 },
         style,
       ]}
     >
       {icon && <Icon name={icon} size={small ? 15 : 17} color={fg} stroke={1.9} />}
-      <Text style={{ fontFamily: F.semi, fontSize: small ? 12.5 : 14, color: fg, letterSpacing: 0.3 }}>{label}</Text>
+      <Text style={{ fontFamily: F.semi, fontSize: small ? 14 : 16, color: fg, letterSpacing: -0.2 }}>{label}</Text>
     </Press>
   );
 }
@@ -85,7 +85,7 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
   return (
     <Press scaleTo={0.92} onPress={() => { tap(); onPress?.(); }} style={[styles.chip, active && styles.chipOn]}>
       {icon && <Icon name={icon} size={14} color={active ? C.ink : C.ivory70} stroke={1.8} />}
-      <Text style={{ fontFamily: F.semi, fontSize: 12.5, color: active ? C.ink : C.ivory70 }}>{label}</Text>
+      <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: active ? C.ink : C.ivory, letterSpacing: -0.1 }}>{label}</Text>
     </Press>
   );
 }
@@ -101,8 +101,8 @@ export function Toggle({ value, onChange }: { value: boolean; onChange: (v: bool
   }, [value, a]);
   return (
     <Pressable hitSlop={8} onPress={() => { tap(); onChange(!value); }}>
-      <Animated.View style={[styles.toggle, { backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.ivory12, C.champagne] }) }]}>
-        <Animated.View style={[styles.knob, { transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [2, 20] }) }], backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.ivory50, C.ink] }) }]} />
+      <Animated.View style={[styles.toggle, { backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.fillStrong, C.champagne] }) }]}>
+        <Animated.View style={[styles.knob, { transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [2, 22] }) }] }]} />
       </Animated.View>
     </Pressable>
   );
@@ -113,7 +113,7 @@ export function Row({ children, style }: { children: React.ReactNode; style?: St
 }
 
 export function Divider() {
-  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.ivory12, marginVertical: S.sm }} />;
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: C.separator, marginVertical: S.sm }} />;
 }
 
 export function SectionTitle({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: React.ReactNode }) {
@@ -284,27 +284,27 @@ export function useNow(ms = 30000) {
 }
 
 const styles = StyleSheet.create({
-  glass: { borderRadius: R.lg, borderWidth: 1, borderColor: C.glassBorder, padding: S.lg, overflow: 'hidden' },
-  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: 'rgba(244,238,225,0.16)' },
+  glass: { borderRadius: R.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.glassBorder, padding: S.md + 2, overflow: 'hidden' },
+  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.10)' },
   btn: { borderRadius: 999, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   iconBtn: { padding: 7, borderRadius: 999 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, backgroundColor: C.ivory06 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: C.fill },
   chipOn: { backgroundColor: C.champagne, borderColor: C.champagne },
   seg: { flexDirection: 'row', backgroundColor: 'rgba(7,10,22,0.7)', borderRadius: 999, padding: 4, borderWidth: 1, borderColor: C.glassBorder },
   segItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
   segOn: { backgroundColor: C.champagne },
-  toggle: { width: 46, height: 28, borderRadius: 14, justifyContent: 'center' },
-  knob: { width: 24, height: 24, borderRadius: 12 },
-  rowIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
-  day: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.ivory12 },
+  toggle: { width: 51, height: 31, borderRadius: 16, justifyContent: 'center' },
+  knob: { width: 27, height: 27, borderRadius: 14, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  rowIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
+  day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
   dayOn: { backgroundColor: C.champagne, borderColor: C.champagne },
-  field: { fontFamily: F.medium, fontSize: 15, color: C.ivory, backgroundColor: C.ivory06, borderRadius: 18, borderWidth: 1, borderColor: C.ivory12, paddingHorizontal: 14, paddingVertical: 12 },
-  stepper: { backgroundColor: C.ivory06, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, paddingHorizontal: 4 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: { backgroundColor: '#0B1022', borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: S.lg, paddingTop: 10, maxHeight: '88%', borderTopWidth: 1, borderColor: C.glassBorder },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.ivory30, marginBottom: S.md },
+  field: { fontFamily: F.body, fontSize: 16, color: C.ivory, backgroundColor: C.fill, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  stepper: { backgroundColor: C.fill, borderRadius: 999, paddingHorizontal: 4 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { backgroundColor: '#1C1C1E', borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: S.lg, paddingTop: 8, maxHeight: '90%' },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: 'rgba(235,235,245,0.3)', marginBottom: S.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { width: '14.6%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ivory06 },
+  cell: { width: '14.6%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
   cellOn: { backgroundColor: C.champagne },
-  timePill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: C.champagneSoft },
+  timePill: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: C.fill },
 });

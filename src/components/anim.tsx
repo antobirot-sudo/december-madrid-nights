@@ -4,10 +4,10 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { C, F } from '../theme';
 import { Icon } from './Icon';
 
-const SPRING = { damping: 15, stiffness: 220, mass: 0.7, useNativeDriver: true } as const;
+const SPRING = { damping: 18, stiffness: 260, mass: 0.6, useNativeDriver: true } as const;
 
 /* Bouton avec ressort : s’enfonce doucement et rebondit au relâchement. */
-export function Press({ children, style, scaleTo = 0.95, onPress, onLongPress, disabled, hitSlop, accessibilityLabel }: {
+export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, disabled, hitSlop, accessibilityLabel }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
@@ -36,6 +36,8 @@ export function Press({ children, style, scaleTo = 0.95, onPress, onLongPress, d
 }
 
 const ACircle = Animated.createAnimatedComponent(Circle);
+/* piste teintée, comme les anneaux d’Apple Forme */
+const TRACK = { gold: 'rgba(210,188,144,0.18)', garnet: 'rgba(217,84,95,0.2)', amber: 'rgba(229,154,85,0.2)', sage: 'rgba(157,184,160,0.2)' };
 
 /* Anneau de progression animé, avec dégradé doré (ou bordeaux). */
 export function AnimRing({ ratio, size = 64, stroke = 6, tone = 'gold', children, delay = 0 }: { ratio: number; size?: number; stroke?: number; tone?: 'gold' | 'garnet' | 'amber' | 'sage'; children?: React.ReactNode; delay?: number }) {
@@ -56,7 +58,7 @@ export function AnimRing({ ratio, size = 64, stroke = 6, tone = 'gold', children
             <Stop offset="1" stopColor={grad[1]} />
           </LinearGradient>
         </Defs>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(244,238,225,0.09)" strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={TRACK[tone]} strokeWidth={stroke} fill="none" />
         <ACircle
           cx={size / 2}
           cy={size / 2}
@@ -92,7 +94,7 @@ export function CheckBubble({ on, icon, size = 44, onPress, tone = 'gold' }: { o
   const fill = tone === 'gold' ? C.champagne : C.berry;
   return (
     <Press onPress={onPress} scaleTo={0.88}>
-      <Animated.View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1.2, borderColor: on ? fill : C.champagneLine, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', transform: [{ scale: pop }] }}>
+      <Animated.View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.fill, borderWidth: 0, borderColor: fill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', transform: [{ scale: pop }] }}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill, borderRadius: size / 2, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }] }]} />
         {on ? <Icon name="check" size={size * 0.4} color={C.ink} stroke={2.4} /> : <Icon name={icon} size={size * 0.4} color={tone === 'gold' ? C.champagne : C.berry} />}
       </Animated.View>
@@ -108,7 +110,7 @@ export function GlideSegmented<K extends string>({ value, options, onChange }: {
   useEffect(() => {
     Animated.spring(x, { toValue: idx, damping: 18, stiffness: 200, mass: 0.8, useNativeDriver: true }).start();
   }, [idx, x]);
-  const seg = w ? (w - 8) / options.length : 0;
+  const seg = w ? (w - 6) / options.length : 0;
   return (
     <View style={styles.seg} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
       {seg > 0 && <Animated.View style={[styles.pill, { width: seg, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, seg] }) }] }]} />}
@@ -116,7 +118,7 @@ export function GlideSegmented<K extends string>({ value, options, onChange }: {
         const on = o.key === value;
         return (
           <Pressable key={o.key} onPress={() => onChange(o.key)} style={styles.item}>
-            <Text style={{ fontFamily: F.semi, fontSize: 13, color: on ? C.ink : C.ivory70 }}>{o.label}</Text>
+            <Text style={{ fontFamily: on ? F.semi : F.medium, fontSize: 14, color: C.ivory, letterSpacing: -0.15 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -131,7 +133,7 @@ export function Rise({ children, delay = 0, style }: { children: React.ReactNode
     const t = setTimeout(() => Animated.spring(a, { toValue: 1, damping: 18, stiffness: 140, mass: 0.9, useNativeDriver: true }).start(), delay);
     return () => clearTimeout(t);
   }, [a, delay]);
-  return <Animated.View style={[style, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) }] }]}>{children}</Animated.View>;
+  return <Animated.View style={[style, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) }] }]}>{children}</Animated.View>;
 }
 
 /* Halo qui respire (pour le défi du jour). */
@@ -151,7 +153,23 @@ export function Pulse({ size, color = C.berry }: { size: number; color?: string 
 }
 
 const styles = StyleSheet.create({
-  seg: { flexDirection: 'row', backgroundColor: 'rgba(7,10,22,0.72)', borderRadius: 999, padding: 4, borderWidth: 1, borderColor: C.glassBorder },
-  pill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 999, backgroundColor: C.champagne },
-  item: { flex: 1, paddingVertical: 10, alignItems: 'center' },
+  seg: { flexDirection: 'row', backgroundColor: C.fill, borderRadius: 999, padding: 3 },
+  pill: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 999, backgroundColor: '#636366', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  item: { flex: 1, paddingVertical: 8, alignItems: 'center' },
 });
+
+/* Anneaux concentriques façon Apple Forme. */
+export function ActivityRings({ rings, size = 132, stroke = 13, gap = 3 }: { rings: { ratio: number; tone: 'gold' | 'garnet' | 'amber' | 'sage' }[]; size?: number; stroke?: number; gap?: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      {rings.map((r, i) => {
+        const s = size - i * 2 * (stroke + gap);
+        return (
+          <View key={i} style={{ position: 'absolute' }}>
+            <AnimRing ratio={r.ratio} size={s} stroke={stroke} tone={r.tone} delay={i * 140} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}

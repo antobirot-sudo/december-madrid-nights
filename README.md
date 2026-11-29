@@ -39,6 +39,13 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 
 ---
 
+## Nouveautés v1.3
+
+- **Stats synchronisées avec ton Google Sheet** « Tracking habitudes » (onglet « tableau prod. 1/2 heure ») : notes et créneaux viennent du Sheet, les habitudes restent dans l'appli. Lecture à l'ouverture, à chaque retour dans l'appli et en arrière-plan (au plus souvent toutes les heures, Android choisit le moment).
+  - **À faire une fois** : dans Google Sheets, *Partager → Accès général → Tous les utilisateurs disposant du lien → Lecteur*.
+  - Le Sheet fait foi ; un bilan saisi dans l'appli ne compte que pour un jour absent du Sheet.
+- **Design plus Apple** : police Inter (proche de San Francisco), cartes « matière » sans bordure, sélecteurs et interrupteurs aux proportions iOS, anneaux concentriques façon Apple Forme, bulle de navigation translucide.
+
 ## Nouveautés v1.2
 
 - **Tes photos de Madrid intégrées** : balcon à l'aube, Plaza Mayor, Gran Vía, bureau de nuit, café. Hors ligne, remplaçables dans Profil.
@@ -89,7 +96,7 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 
 ```bash
 npm install
-npm test            # 21 tests de la logique (modes, sommeil, reports, notifications)
+npm test            # 25 tests de la logique (modes, sommeil, reports, notifications)
 npm run typecheck
 npx expo start      # puis « a » pour Android ou scanne le QR avec Expo Go
 ```

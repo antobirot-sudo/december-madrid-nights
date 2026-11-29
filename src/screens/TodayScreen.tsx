@@ -4,12 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { C, F, S } from '../theme';
 import { Screen, useData } from '../components/layout';
 import { Btn, Glass, Row, SectionTitle, T, tap, success, useNow, IconBtn } from '../components/ui';
-import { AnimRing, CheckBubble, Press, Pulse, Rise } from '../components/anim';
+import { ActivityRings, CheckBubble, Press, Pulse, Rise } from '../components/anim';
+import { Linking } from 'react-native';
+import { editUrl } from '../lib/sheetSync';
 import { Icon } from '../components/Icon';
 import { ModeSheet, PostponeSheet, SleepSheet } from '../components/sheets';
 import { JournalSheet } from '../components/JournalSheet';
 import { useStore } from '../store';
-import { DayStep, adventDay, adventState, greeting, habitsFor, logFor, momentOf, nextAction, plannedSleep, pointsBalance, sceneOfMoment, scoreOf, sleepStatus, sportFor, stepsFor } from '../lib/logic';
+import { DayStep, adventDay, adventState, greeting, habitsFor, logFor, momentOf, nextAction, plannedSleep, pointsBalance, recordOf, sceneOfMoment, sleepStatus, sportFor, stepsFor } from '../lib/logic';
 import { addDays, dateKey, daysUntilChristmas, fmtDuration, longDate, nowMin, toMin } from '../lib/time';
 import { MODE_LABEL } from '../data/defaults';
 import { ADVENT, DIFF_LABEL, POINTS } from '../data/advent';
@@ -41,7 +43,9 @@ export default function TodayScreen() {
   const g = greeting(data.settings.name, now);
   const xmas = daysUntilChristmas(now);
   const moment = momentOf(now);
-  const journal = data.journal[key];
+  const dayRecord = useMemo(() => recordOf(data, key), [data, key]);
+  const yesterday = useMemo(() => recordOf(data, dateKey(addDays(now, -1))), [data, now]);
+  const score = dayRecord?.score ?? null;
   const aDay = adventDay(now);
   const challenge = aDay ? ADVENT.find((c) => c.day === aDay)! : null;
   const pts = pointsBalance(data);
@@ -75,7 +79,7 @@ export default function TodayScreen() {
               <Icon name="chevron" size={12} color={C.ivory50} />
             </Press>
             <Press onPress={() => nav.navigate('Profile')} style={styles.avatar} scaleTo={0.9} accessibilityLabel="Profil">
-              <Text style={{ fontFamily: F.display, fontSize: 20, color: C.ivory }}>{initials}</Text>
+              <Text style={{ fontFamily: F.semi, fontSize: 17, color: C.ink }}>{initials}</Text>
             </Press>
           </Row>
           <Rise>
@@ -92,28 +96,22 @@ export default function TodayScreen() {
         </View>
       }
     >
-      {/* Ta journée en un coup d’œil */}
+      {/* Ta journée en un coup d’œil : anneaux façon Apple Forme */}
       <Rise delay={60}>
-        <Glass blur strong style={{ paddingVertical: S.md }}>
-          <Row style={{ justifyContent: 'space-around' }}>
-            <Press onPress={() => { LayoutAnimation.easeInEaseOut(); setShowAll(true); }} style={{ alignItems: 'center', gap: 8 }}>
-              <AnimRing ratio={steps.length ? done / steps.length : 0} size={74} stroke={7} tone="gold">
-                <Text style={styles.ringVal}>{done}<Text style={styles.ringSub}>/{steps.length}</Text></Text>
-              </AnimRing>
-              <T v="small" style={styles.ringLbl}>Routine</T>
-            </Press>
-            <Press onPress={() => nav.navigate('Tabs', { screen: 'Habits' })} style={{ alignItems: 'center', gap: 8 }}>
-              <AnimRing ratio={habits.length ? habitsDone / habits.length : 0} size={74} stroke={7} tone="garnet" delay={120}>
-                <Text style={styles.ringVal}>{habitsDone}<Text style={styles.ringSub}>/{habits.length}</Text></Text>
-              </AnimRing>
-              <T v="small" style={styles.ringLbl}>Habitudes</T>
-            </Press>
-            <Press onPress={() => setJournalOpen(true)} style={{ alignItems: 'center', gap: 8 }}>
-              <AnimRing ratio={journal ? scoreOf(journal) / 100 : 0} size={74} stroke={7} tone="amber" delay={240}>
-                <Text style={styles.ringVal}>{journal ? `${scoreOf(journal)}%` : '—'}</Text>
-              </AnimRing>
-              <T v="small" style={styles.ringLbl}>Note du jour</T>
-            </Press>
+        <Glass blur strong>
+          <Row style={{ gap: S.lg }}>
+            <ActivityRings
+              rings={[
+                { ratio: steps.length ? done / steps.length : 0, tone: 'garnet' },
+                { ratio: habits.length ? habitsDone / habits.length : 0, tone: 'gold' },
+                { ratio: (score ?? yesterday?.score ?? 0) / 100, tone: 'sage' },
+              ]}
+            />
+            <View style={{ flex: 1, gap: 12 }}>
+              <Legend color={C.berry} label="Routine" value={`${done}/${steps.length}`} onPress={() => { LayoutAnimation.easeInEaseOut(); setShowAll(true); }} />
+              <Legend color={C.champagne} label="Habitudes" value={`${habitsDone}/${habits.length}`} onPress={() => nav.navigate('Tabs', { screen: 'Habits' })} />
+              <Legend color={C.sage} label={score !== null ? 'Note du jour' : 'Note d’hier'} value={score !== null ? `${score}%` : yesterday ? `${yesterday.score}%` : '—'} onPress={() => nav.navigate('Tabs', { screen: 'Stats' })} />
+            </View>
           </Row>
         </Glass>
       </Rise>
@@ -132,7 +130,7 @@ export default function TodayScreen() {
                   <Icon name={KIND_ICON[next.kind]} size={24} color={C.champagne} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <T style={{ fontFamily: F.display, fontSize: 34, lineHeight: 36, color: C.ivory, fontVariant: ['tabular-nums'] }}>{next.time}</T>
+                  <T style={{ fontFamily: F.bold, fontSize: 30, lineHeight: 34, color: C.ivory, letterSpacing: -0.8, fontVariant: ['tabular-nums'] }}>{next.time}</T>
                   <T v="h3" numberOfLines={2}>{next.title}</T>
                 </View>
               </Row>
@@ -205,17 +203,22 @@ export default function TodayScreen() {
         </Press>
       </Rise>
 
-      {/* Bilan du soir */}
-      {(now.getHours() >= 18 || journal) && (
-        <Glass style={{ marginTop: S.md }} onPress={() => setJournalOpen(true)}>
+      {/* Note du jour : remplie dans le Google Sheet, lue par l’appli */}
+      {(now.getHours() >= 18 || score !== null) && (
+        <Glass style={{ marginTop: S.md }}>
           <Row style={{ gap: 12 }}>
-            <View style={styles.smallIc}><Icon name="edit" size={18} color={C.champagne} /></View>
+            <View style={styles.smallIc}><Icon name="chart" size={18} color={C.champagne} /></View>
             <View style={{ flex: 1 }}>
-              <T v="h3">{journal ? `Bilan enregistré · ${scoreOf(journal)}%` : 'Bilan du soir'}</T>
-              <T v="small">{journal ? 'Touche pour modifier' : 'Devoirs, business, scroll, vidéos : 1 minute'}</T>
+              <T v="h3">{score !== null ? `Note du jour · ${score}%` : 'Note du jour'}</T>
+              <T v="small">{score !== null ? 'Lue dans ton Google Sheet' : 'Remplis tes créneaux et ta note dans le Sheet'}</T>
             </View>
-            <Icon name="chevron" size={16} color={C.ivory50} />
           </Row>
+          {score === null && (
+            <Row style={{ gap: 8, marginTop: S.md }}>
+              <Btn small label="Ouvrir le Sheet" icon="edit" style={{ flex: 1 }} onPress={() => Linking.openURL(editUrl(data.settings.sheetId))} />
+              <Btn small kind="ghost" label="Noter ici" onPress={() => setJournalOpen(true)} />
+            </Row>
+          )}
         </Glass>
       )}
 
@@ -311,18 +314,24 @@ export default function TodayScreen() {
   );
 }
 
+function Legend({ color, label, value, onPress }: { color: string; label: string; value: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6}>
+      <T v="small" style={{ color: C.label2 }}>{label}</T>
+      <Text style={{ fontFamily: F.bold, fontSize: 22, color, letterSpacing: -0.5, fontVariant: ['tabular-nums'] }}>{value}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(6,9,19,0.55)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1, borderColor: C.glassBorder },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(30,30,36,0.6)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
   modeDot: { width: 8, height: 8, borderRadius: 4 },
-  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(6,9,19,0.55)', borderWidth: 1, borderColor: C.champagneLine },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.champagne },
   xmas: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.garnet, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   xmasTxt: { fontFamily: F.semi, fontSize: 10.5, color: C.ivory, letterSpacing: 0.4 },
-  ringVal: { fontFamily: F.semi, fontSize: 16, color: C.ivory },
-  ringSub: { fontSize: 11, color: C.ivory50 },
-  ringLbl: { fontSize: 11.5 },
   nextIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
   smallIc: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
-  busy: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },
+  busy: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.glass },
   advent: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 30, padding: 18, borderWidth: 1, borderColor: 'rgba(217,84,95,0.35)' },
   adventBall: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
   adventInner: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.garnet, borderWidth: 1.5, borderColor: C.berry, alignItems: 'center', justifyContent: 'center' },
@@ -330,5 +339,5 @@ const styles = StyleSheet.create({
   tlRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 7 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   lastNight: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.md, paddingTop: S.md, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.ivory12 },
-  link: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, paddingVertical: 14, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },
+  link: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, paddingVertical: 14, backgroundColor: C.glass },
 });

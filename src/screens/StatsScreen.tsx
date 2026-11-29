@@ -8,6 +8,10 @@ import { Bars, HBar, LineChart } from '../components/charts';
 import { allRecords, DayRecord, habitsFor, pointsBalance, weekSummary } from '../lib/logic';
 import { DAY_NAME, DAY_SHORT, addDays, dateKey, fmtDuration, longDate, parseKey, weekdayOf } from '../lib/time';
 import { JournalSheet } from '../components/JournalSheet';
+import { ActivityIndicator, Linking } from 'react-native';
+import { useStore } from '../store';
+import { editUrl } from '../lib/sheetSync';
+import { Icon } from '../components/Icon';
 import { ADVENT_MAX } from '../data/advent';
 
 type Range = '7' | '30' | 'all';
@@ -18,6 +22,11 @@ export default function StatsScreen() {
   const data = useData();
   const [range, setRange] = useState<Range>('30');
   const [journal, setJournal] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const syncSheet = useStore((s) => s.syncSheet);
+  const sync = data.sheetSync;
+  const ago = sync.lastAt ? Math.round((Date.now() - new Date(sync.lastAt).getTime()) / 60000) : null;
+  const agoTxt = ago === null ? 'jamais' : ago < 1 ? 'à l’instant' : ago < 60 ? `il y a ${ago} min` : ago < 1440 ? `il y a ${Math.round(ago / 60)} h` : `il y a ${Math.round(ago / 1440)} j`;
   const records = useMemo(() => allRecords(data), [data]);
   const now = new Date();
 
@@ -55,6 +64,24 @@ export default function StatsScreen() {
 
   return (
     <Screen scene="night" heroHeight={330} hero={<PosterTitle top="Stats" sub={`${records.length} journées suivies`} />}>
+      {/* Synchronisation Google Sheets */}
+      <Glass style={{ marginBottom: S.md, paddingVertical: 12 }}>
+        <Row style={{ gap: 12 }}>
+          <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: sync.error ? 'rgba(255,69,58,0.18)' : 'rgba(48,209,88,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={sync.error ? 'close' : 'check'} size={15} color={sync.error ? '#FF6961' : '#30D158'} stroke={2.4} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <T v="label">Google Sheets</T>
+            <T v="small" numberOfLines={2}>{sync.error && !syncing ? sync.error : `Synchronisé ${agoTxt}${sync.count ? ` · ${sync.count} journées` : ''}`}</T>
+          </View>
+          {syncing ? (
+            <ActivityIndicator color={C.champagne} />
+          ) : (
+            <Btn small kind="ghost" label="Synchroniser" onPress={async () => { setSyncing(true); await syncSheet(); setSyncing(false); }} />
+          )}
+        </Row>
+      </Glass>
+
       {/* Cette semaine en anneaux */}
       <Glass blur strong>
         <T v="eyebrow" style={{ marginBottom: S.md }}>Cette semaine</T>
@@ -77,7 +104,10 @@ export default function StatsScreen() {
             <T v="small" style={{ flex: 1 }}>Meilleure journée : {parseKey(best.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · {best.score}%</T>
           </Row>
         )}
-        <Btn small kind="soft" icon="edit" label="Faire le bilan du jour" style={{ marginTop: S.md, alignSelf: 'flex-start' }} onPress={() => setJournal(true)} />
+        <Row style={{ gap: 8, marginTop: S.md }}>
+          <Btn small kind="soft" icon="edit" label="Remplir le Sheet" onPress={() => Linking.openURL(editUrl(data.settings.sheetId))} />
+          <Btn small kind="ghost" label="Noter dans l’appli" onPress={() => setJournal(true)} />
+        </Row>
       </Glass>
 
       <SectionTitle eyebrow="Temps moyen par jour" title="Où va ton temps" />

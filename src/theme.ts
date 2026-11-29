@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 /** Madrid Nights — palette : bleu nuit, noir fumé, champagne, ivoire, ambre. */
 export const C = {
-  night: '#060913',
+  night: '#05060B',
   navy: '#0B1530',
   navy2: '#13244A',
   ink: '#0A0E1C',
@@ -17,9 +17,15 @@ export const C = {
   ivory06: 'rgba(244,238,225,0.06)',
   amber: '#E59A55',
   amberSoft: 'rgba(229,154,85,0.18)',
-  glass: 'rgba(9,13,28,0.58)',
-  glassStrong: 'rgba(7,10,22,0.78)',
-  glassBorder: 'rgba(210,188,144,0.24)',
+  glass: 'rgba(30,30,36,0.78)',
+  glassStrong: 'rgba(26,26,32,0.92)',
+  glassBorder: 'rgba(255,255,255,0.06)',
+  // gris système iOS (mode sombre)
+  fill: 'rgba(118,118,128,0.24)',
+  fillStrong: 'rgba(118,118,128,0.36)',
+  separator: 'rgba(84,84,88,0.55)',
+  label2: 'rgba(235,235,245,0.6)',
+  label3: 'rgba(235,235,245,0.3)',
   sage: '#9DB8A0',
   rose: '#D99A8E',
   // Noël de nuit : bordeaux et rouge des guirlandes
@@ -33,13 +39,13 @@ export const F = {
   display: 'CormorantGaramond_600SemiBold',
   displayItalic: 'CormorantGaramond_500Medium_Italic',
   displayLight: 'CormorantGaramond_400Regular',
-  body: 'Manrope_400Regular',
-  medium: 'Manrope_500Medium',
-  semi: 'Manrope_600SemiBold',
-  bold: 'Manrope_700Bold',
+  body: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semi: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
 };
 
-export const R = { sm: 16, md: 22, lg: 30, xl: 38 };
+export const R = { sm: 14, md: 20, lg: 26, xl: 38 };
 export const S = { xs: 6, sm: 10, md: 16, lg: 22, xl: 30 };
 
 export const shadow = Platform.select({

@@ -7,7 +7,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
 import { useFonts, CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold } from '@expo-google-fonts/cormorant-garamond';
-import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 
 import { C } from './src/theme';
 import { dataOf, useStore } from './src/store';
@@ -26,6 +26,7 @@ import WorkoutScreen from './src/screens/WorkoutScreen';
 import SessionEditScreen from './src/screens/SessionEditScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
+import { setupBackgroundSync } from './src/lib/background';
 
 const Stack = createNativeStackNavigator<RootParams>();
 const Tab = createBottomTabNavigator<TabParams>();
@@ -90,11 +91,30 @@ function useNotificationEngine(enabled: boolean) {
   }, [enabled]);
 }
 
+/** Lit le Google Sheet à l’ouverture, à chaque retour dans l’appli, et enregistre la tâche de fond. */
+function useSheetSync(enabled: boolean) {
+  const auto = useStore((s) => s.settings.sheetAuto);
+  useEffect(() => {
+    if (!enabled) return;
+    setupBackgroundSync(auto);
+    if (!auto) return;
+    const run = () => {
+      const last = useStore.getState().sheetSync.lastAt;
+      // pas plus d’une lecture toutes les 10 minutes
+      if (!last || Date.now() - new Date(last).getTime() > 10 * 60 * 1000) useStore.getState().syncSheet();
+    };
+    run();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && run());
+    return () => sub.remove();
+  }, [enabled, auto]);
+}
+
 export default function App() {
-  const [fonts] = useFonts({ CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold });
+  const [fonts] = useFonts({ CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const hydrated = useStore((s) => s.hydrated);
   const onboarded = useStore((s) => s.settings.onboarded);
   useNotificationEngine(hydrated && onboarded);
+  useSheetSync(hydrated && onboarded);
 
   if (!fonts || !hydrated) {
     return (

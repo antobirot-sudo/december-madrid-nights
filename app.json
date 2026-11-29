@@ -2,7 +2,7 @@
   "expo": {
     "name": "DECEMBER",
     "slug": "december-madrid-nights",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#060913",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -51,7 +51,8 @@
           "photosPermission": "DECEMBER utilise tes photos pour personnaliser les scènes de Madrid."
         }
       ],
-      "expo-image"
+      "expo-image",
+      "expo-background-task"
     ]
   }
 }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { editUrl } from '../lib/sheetSync';
 import * as ImagePicker from 'expo-image-picker';
 import * as FS from 'expo-file-system/legacy';
 import { C, S } from '../theme';
@@ -89,6 +90,26 @@ export default function ProfileScreen() {
         )}
         <SettingRow label="Objectif de sommeil" hint="Utilisé pour évaluer tes nuits" right={<Stepper value={st.sleepTargetH} step={0.5} min={7} max={10} format={(n) => `${String(n).replace('.', ',')} h`} onChange={(n) => setSettings({ sleepTargetH: n })} />} />
       </Glass>
+
+      <SectionTitle eyebrow="Stats" title="Google Sheets" />
+      <Glass style={{ paddingVertical: 6 }}>
+        <SettingRow label="Synchronisation automatique" hint="À l’ouverture, au retour dans l’appli et en arrière-plan quand Android le permet" right={<Toggle value={st.sheetAuto} onChange={(v) => setSettings({ sheetAuto: v })} />} />
+        <Divider />
+        <View style={{ paddingVertical: 8 }}>
+          <T v="small" style={{ marginBottom: 6 }}>Identifiant du Sheet</T>
+          <Field value={st.sheetId} onChangeText={(t) => setSettings({ sheetId: t.trim().replace(/^.*\/d\/([^/]+).*$/, '$1') })} placeholder="Colle le lien ou l’identifiant" />
+          <T v="small" style={{ marginTop: 10, marginBottom: 6 }}>Onglet</T>
+          <Field value={st.sheetTab} onChangeText={(t) => setSettings({ sheetTab: t })} />
+        </View>
+        <Row style={{ gap: 8, paddingVertical: 10 }}>
+          <Btn small label="Ouvrir le Sheet" icon="edit" onPress={() => Linking.openURL(editUrl(st.sheetId))} />
+          <Btn small kind="ghost" label="Synchroniser" onPress={() => useStore.getState().syncSheet()} />
+        </Row>
+        <T v="small" style={{ paddingBottom: 10 }}>
+          {data.sheetSync.error ? `⚠︎ ${data.sheetSync.error}` : data.sheetSync.lastAt ? `Dernière synchro : ${new Date(data.sheetSync.lastAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${data.sheetSync.count ?? 0} journées` : 'Pas encore synchronisé.'}
+        </T>
+      </Glass>
+      <T v="small" style={{ marginTop: 6 }}>Le Sheet doit être partagé « Tous les utilisateurs disposant du lien : lecteur ». L’appli le lit seulement, elle n’écrit jamais dedans. Les habitudes restent dans l’appli.</T>
 
       <SectionTitle eyebrow="Direction artistique" title="Tes photos de Madrid" />
       <T v="body" style={{ marginBottom: S.md }}>Tes images de Madrid sont intégrées à l’appli. Tu peux remplacer chaque scène par une autre photo ; elle reste sur ton téléphone.</T>

@@ -47,8 +47,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               accessibilityRole="button"
               accessibilityLabel={m.label}
             >
-              <Icon name={m.icon} size={22} color={on ? C.ink : C.ivory50} stroke={on ? 2 : 1.6} />
-              <Text style={[styles.label, { color: on ? C.ink : C.ivory50 }]} numberOfLines={1}>{m.label}</Text>
+              <Icon name={m.icon} size={22} color={on ? C.champagne : C.ivory70} stroke={on ? 2 : 1.6} />
+              <Text style={[styles.label, { color: on ? C.champagne : C.ivory70 }]} numberOfLines={1}>{m.label}</Text>
             </Pressable>
           );
         })}
@@ -59,8 +59,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14 },
-  bar: { flexDirection: 'row', borderRadius: 999, overflow: 'hidden', backgroundColor: Platform.OS === 'android' ? 'rgba(10,12,26,0.97)' : 'rgba(10,12,26,0.6)', borderWidth: 1, borderColor: C.glassBorder, padding: 6 },
-  bubble: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, backgroundColor: C.champagne },
+  bar: { flexDirection: 'row', borderRadius: 999, overflow: 'hidden', backgroundColor: Platform.OS === 'android' ? 'rgba(28,28,32,0.96)' : 'rgba(28,28,32,0.6)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)', padding: 6 },
+  bubble: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.13)' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 8 },
-  label: { fontFamily: F.semi, fontSize: 10 },
+  label: { fontFamily: F.semi, fontSize: 10.5, letterSpacing: -0.1 },
 });

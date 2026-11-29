@@ -4,12 +4,14 @@ import { DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFA
 import { AppData, adventState, adventPoints, allRecords, computeScore, pointsBalance, nextAction, resolveMode, sleepStatus, sportFor, stepsFor, habitsFor, plannedSleep } from '../src/lib/logic';
 import { buildPlan, inSchoolQuiet } from '../src/lib/notifPlan';
 import { daysUntilChristmas, sleepDuration, toMin } from '../src/lib/time';
+import { parseCsv, parseDuration, rowsFromTable } from '../src/lib/sheetSync';
+import { SHEET_HISTORY } from '../src/data/history';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const fresh = (): AppData => ({
   settings: { ...clone(DEFAULT_SETTINGS), name: 'Antony', onboarded: true },
   modes: clone(DEFAULT_MODES), sessions: clone(DEFAULT_SESSIONS), habits: clone(DEFAULT_HABITS),
-  logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [],
+  logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [], sheetRows: [], sheetSync: {},
 });
 
 let passed = 0;
@@ -178,7 +180,7 @@ test('note du jour : cohérente avec le Sheet', () => {
   assert.ok(computeScore({ homework: 0, business: 0, scroll: 0, videos: 0 }) >= 70);
 });
 
-test('historique : Sheet importé + bilans de l’appli prioritaires', () => {
+test('historique : Sheet importé, il garde la priorité sur un bilan de l’appli', () => {
   const d = fresh();
   const n = allRecords(d).length;
   assert.equal(n, 123);
@@ -186,7 +188,7 @@ test('historique : Sheet importé + bilans de l’appli prioritaires', () => {
   d.journal['2026-12-01'] = { homework: 60, business: 60, scroll: 20, videos: 0 };
   const all = allRecords(d);
   assert.equal(all.length, 124);
-  assert.equal(all.find((r) => r.date === '2026-11-23')!.score, 90);
+  assert.equal(all.find((r) => r.date === '2026-11-23')!.score, 82);
 });
 
 test('Avent : verrouillage, jour J, rattrapage à moitié prix, solde', () => {
@@ -202,6 +204,52 @@ test('Avent : verrouillage, jour J, rattrapage à moitié prix, solde', () => {
   d.redemptions = [{ id: 'x', rewardId: 'r', title: 'r', cost: 20, date: '2026-12-05' }];
   assert.deepEqual(pointsBalance(d), { earned: 35, spent: 20, balance: 15 });
   assert.equal(adventState(d, 5, dec5), 'done');
+});
+
+test('Sheet : durées écrites à la main', () => {
+  assert.equal(parseDuration('1h 55min'), 115);
+  assert.equal(parseDuration('2h30'), 150);
+  assert.equal(parseDuration('1h'), 60);
+  assert.equal(parseDuration('45 min'), 45);
+  assert.equal(parseDuration('0 mmin'), 0);
+  assert.equal(parseDuration('50 minn'), 50);
+  assert.equal(parseDuration('2h 06'), 126);
+  assert.equal(parseDuration('devoirs'), null);
+});
+
+test('Sheet : CSV complet → 123 journées aux bonnes dates', () => {
+  const NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`);
+  const lines = ['"","activité","","","","devoirs","buisness","scroll","vidéo aprendre","journée productive?"'];
+  SHEET_HISTORY.forEach(([date, h, b, sc, v, score], i) => {
+    const d = new Date(date + 'T12:00:00');
+    if (i === 60) lines.push('"","","","","vendredi 26","devoirs","buisness","scroll","vidéo aprendre",""'); // en-tête répété
+    lines.push(`"${i < 30 ? i + 'h00' : ''}","activité, avec virgule","","${i === 64 ? 'aout' : ''}","${NAMES[(d.getDay() + 6) % 7]} ${d.getDate()}","${fmt(h)}","${fmt(b)}","${fmt(sc)}","${fmt(v)}","${score}%"`);
+  });
+  const rows = rowsFromTable(parseCsv(lines.join('\n')), '2026-04-27', new Date(2026, 10, 29));
+  assert.equal(rows.length, SHEET_HISTORY.length);
+  rows.forEach((r, i) => {
+    assert.equal(r.date, SHEET_HISTORY[i][0]);
+    assert.equal(r.score, SHEET_HISTORY[i][5]);
+    assert.equal(r.homework, SHEET_HISTORY[i][1]);
+  });
+});
+
+test('Sheet : une nouvelle ligne de décembre est datée, le futur est ignoré', () => {
+  const csv = '"","","","","lundi 23","0 min","3h 40min","22 min","30 min","82%"\n"","","","","mardi 1","1h 10min","40 min","15 min","20 min","88%"\n"","","","","mercredi 2","1h","1h","10 min","0 min","90%"';
+  const rows = rowsFromTable(parseCsv(csv), '2026-11-23', new Date(2026, 11, 1, 23, 59));
+  assert.deepEqual(rows.map((r) => r.date), ['2026-11-23', '2026-12-01']);
+  assert.equal(rows[1].homework, 70);
+});
+
+test('Stats : le Sheet synchronisé fait foi, le bilan de l’appli comble les trous', () => {
+  const d = fresh();
+  d.sheetRows = [{ date: '2026-12-01', homework: 70, business: 40, scroll: 15, videos: 20, score: 88 }];
+  d.journal['2026-12-01'] = { homework: 0, business: 0, scroll: 200, videos: 0 };
+  d.journal['2026-12-02'] = { homework: 60, business: 0, scroll: 0, videos: 0, manualScore: 75 };
+  const all = allRecords(d);
+  assert.equal(all.find((r) => r.date === '2026-12-01')!.score, 88);
+  assert.equal(all.find((r) => r.date === '2026-12-02')!.score, 75);
 });
 
 console.log(`\n${passed} tests OK`);

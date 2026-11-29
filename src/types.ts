@@ -107,6 +107,10 @@ export interface Settings {
   lateWakeMinutes: number;
   sleepTargetH: number;
   photos: Partial<Record<SceneName, string>>;
+  /** Google Sheet « Tracking habitudes » : source des notes et des créneaux */
+  sheetId: string;
+  sheetTab: string;
+  sheetAuto: boolean;
 }
 
 export type SceneName = 'dawn' | 'day' | 'evening' | 'night' | 'cafe';

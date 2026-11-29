@@ -6,6 +6,7 @@ import { DEFAULT_REWARDS } from './data/advent';
 import { AppData, adventPoints, emptyLog } from './lib/logic';
 import { DayLog, Exercise, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
 import { uid } from './lib/time';
+import { fetchSheet } from './lib/sheetSync';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -21,6 +22,8 @@ export const initialData = (): AppData => ({
   advent: {},
   rewards: clone(DEFAULT_REWARDS),
   redemptions: [],
+  sheetRows: [],
+  sheetSync: {},
 });
 
 interface Actions {
@@ -54,6 +57,7 @@ interface Actions {
   cancelRedemption: (id: string) => void;
   addReward: (title: string, cost: number) => void;
   removeReward: (id: string) => void;
+  syncSheet: () => Promise<boolean>;
   resetAll: () => void;
 }
 
@@ -65,7 +69,7 @@ const mapMode = (s: AppData, mode: Mode, fn: (steps: Step[]) => Step[]) => ({
 
 export const useStore = create<Store>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...initialData(),
       hydrated: false,
 
@@ -179,6 +183,18 @@ export const useStore = create<Store>()(
       addReward: (title, cost) => set((s) => ({ rewards: [...s.rewards, { id: uid(), title, cost }] })),
       removeReward: (id) => set((s) => ({ rewards: s.rewards.filter((r) => r.id !== id) })),
 
+      syncSheet: async () => {
+        const { sheetId, sheetTab } = get().settings;
+        try {
+          const rows = await fetchSheet(sheetId, sheetTab);
+          set({ sheetRows: rows, sheetSync: { lastAt: new Date().toISOString(), count: rows.length } });
+          return true;
+        } catch (e) {
+          set((s) => ({ sheetSync: { ...s.sheetSync, error: e instanceof Error ? e.message : 'Synchronisation impossible', lastAt: s.sheetSync.lastAt } }));
+          return false;
+        }
+      },
+
       resetAll: () => set(() => ({ ...initialData() })),
     }),
     {
@@ -218,7 +234,14 @@ export const useStore = create<Store>()(
         advent: s.advent,
         rewards: s.rewards,
         redemptions: s.redemptions,
+        sheetRows: s.sheetRows,
+        sheetSync: s.sheetSync,
       }),
+      // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<Store>;
+        return { ...current, ...p, settings: { ...current.settings, ...(p.settings ?? {}) } };
+      },
       onRehydrateStorage: () => () => {
         useStore.setState({ hydrated: true });
       },
@@ -239,4 +262,6 @@ export const dataOf = (s: Store): AppData => ({
   advent: s.advent,
   rewards: s.rewards,
   redemptions: s.redemptions,
+  sheetRows: s.sheetRows,
+  sheetSync: s.sheetSync,
 });
