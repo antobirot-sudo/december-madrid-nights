@@ -580,7 +580,7 @@ function Glimmer({ x, y, s, d }: { x: number; y: number; s: number; d: number })
 }
 
 export const Scene = memo(function Scene({ name, height, fade = true, twinkle = true }: { name: SceneName | 'plaza'; height: number; fade?: boolean; twinkle?: boolean }) {
-  const photo = useStore((s) => (name === 'plaza' ? undefined : s.settings.photos[name as SceneName]));
+  const photo = useStore((s) => s.settings.photos[(name === 'plaza' ? 'day' : name) as SceneName]);
   const Comp = SCENES[name];
   return (
     <View style={{ height, width: '100%', overflow: 'hidden', backgroundColor: C.night }}>

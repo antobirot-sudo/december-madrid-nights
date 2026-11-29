@@ -60,7 +60,6 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 | **Routines** | Matin · Après-midi · Soir, par mode. Horaires modifiables, ajout/suppression d'étapes, jours, rappels. Mode « Matin chargé », réveil décalé les jours sans séance, fenêtre de sommeil et bouton « Avancer le coucher de 15 min » |
 | **Sport** | Semaine par mode, détail des séances, chronomètre, séries, temps de repos, difficulté ressentie (1–10), notes, historique, remplacement par du repos (compté comme récupération, jamais comme échec) |
 | **Habitudes** | Liste du jour, vue semaine, calendrier mensuel, habitudes personnalisées (icône, jours, rappel, modes) |
-| **Habitudes** (onglet) | Liste du jour, vue semaine, calendrier mensuel |
 | **Profil** | Mode actif en un clic, période intense avec date de fin, horaires de cours, silence pendant les cours, objectif de sommeil, photos perso par scène, réinitialisation |
 | **Alimentation** | 4 moments, idées de repas, alternatives rapides, collations lycée, après le sport, liste de courses modifiable (ajout d'ingrédients en un geste). Aucun compteur de calories ni restriction |
 | **Notifications** | Autorisation, test, rappels par mode (activer, heure, message, jours), silence pendant les cours, vérification du fuseau horaire |

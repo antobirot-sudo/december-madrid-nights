@@ -14,7 +14,7 @@ import { useNav } from '../nav';
 
 const SCENES: { key: SceneName; label: string }[] = [
   { key: 'dawn', label: 'Matin' },
-  { key: 'day', label: 'Après-midi' },
+  { key: 'day', label: 'Journée' },
   { key: 'evening', label: 'Soirée' },
   { key: 'night', label: 'Nuit' },
   { key: 'cafe', label: 'Café' },
@@ -95,7 +95,7 @@ export default function ProfileScreen() {
       <View style={styles.photos}>
         {SCENES.map((s) => (
           <Pressable key={s.key} onPress={() => choosePhoto(s.key)} onLongPress={() => setSettings({ photos: { ...st.photos, [s.key]: undefined } })} style={styles.photo}>
-            <Scene name={s.key} height={130} fade={false} twinkle={false} />
+            <Scene name={s.key === 'day' ? 'plaza' : s.key} height={130} fade={false} twinkle={false} />
             <View style={styles.photoLabel}>
               <T v="label" style={{ fontSize: 12 }}>{s.label}</T>
               <Icon name={st.photos[s.key] ? 'check' : 'image'} size={14} color={C.champagne} />
