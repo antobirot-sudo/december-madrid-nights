@@ -67,6 +67,10 @@ export default function ProfileScreen() {
         <Tile icon="gift" label="Avent" onPress={() => nav.navigate('Advent')} />
       </Row>
 
+      <Glass style={{ marginTop: S.md, paddingVertical: 4 }} onPress={() => nav.navigate('Widgets')}>
+        <SettingRow icon="sparkle" label="Widgets de l’écran d’accueil" hint="7 widgets, toutes les tailles" onPress={() => nav.navigate('Widgets')} />
+      </Glass>
+
       <SectionTitle eyebrow="Un clic" title="Mode actif" />
       <ModePicker />
       <Glass style={{ marginTop: S.md, paddingVertical: 6 }}>

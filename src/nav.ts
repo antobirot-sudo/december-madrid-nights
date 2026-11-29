@@ -12,6 +12,7 @@ export type RootParams = {
   Tabs: NavigatorScreenParams<TabParams> | undefined;
   Profile: undefined;
   Advent: undefined;
+  Widgets: undefined;
   Food: undefined;
   Notifications: undefined;
   Workout: { sessionId: string; day: string };

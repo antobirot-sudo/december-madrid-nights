@@ -304,6 +304,7 @@ export default function TodayScreen() {
       <Row style={{ gap: 10, marginTop: S.xl }}>
         <Press onPress={() => nav.navigate('Food')} style={styles.link}><Icon name="bowl" size={18} color={C.champagne} /><T v="label">Alimentation</T></Press>
         <Press onPress={() => nav.navigate('Notifications')} style={styles.link}><Icon name="bell" size={18} color={C.champagne} /><T v="label">Rappels</T></Press>
+        <Press onPress={() => nav.navigate('Widgets')} style={styles.link}><Icon name="sparkle" size={18} color={C.champagne} /><T v="label">Widgets</T></Press>
       </Row>
 
       <PostponeSheet visible={!!postponeStep} step={postponeStep} day={key} onClose={() => setPostponeStep(null)} />

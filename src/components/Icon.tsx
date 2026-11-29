@@ -2,7 +2,7 @@ import React from 'react';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { C } from '../theme';
 
-const P: Record<string, string> = {
+export const P: Record<string, string> = {
   today: 'M3 18h18M5.5 18a6.5 6.5 0 0 1 13 0M12 4v3M4.9 8.9l2 2M19.1 8.9l-2 2',
   routines: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2M17 3.5l1 2.2 2.3.4-1.7 1.6.4 2.3-2-1.1',
   sport: 'M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11',

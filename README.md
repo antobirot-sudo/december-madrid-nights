@@ -39,6 +39,14 @@ Pousse une modification sur `main` → nouvelle release → installe l'APK par-d
 
 ---
 
+## Nouveautés v1.4
+
+- **Nouveau logo** : boule de Noël dorée, dôme de Metrópolis gravé, nuit madrilène.
+- **7 widgets Android**, tous redimensionnables : Noël (1×1 → 4×4), Maintenant (2×1 → 4×2), Ma journée en anneaux (2×2 → 4×4), Avent (2×2 → 4×2), Habitudes cochables depuis l'écran d'accueil (4×1 → 4×2), Planning (3×3 → 4×4), Madrid avec ta photo du moment (2×2 → 4×4).
+  - Profil → *Widgets de l'écran d'accueil* → **Ajouter**, ou appui long sur l'écran d'accueil → Widgets → DECEMBER.
+  - Mise à jour à chaque utilisation de l'appli et toutes les 30 minutes.
+- Chaque APK est lancé dans un émulateur Android avant publication.
+
 ## Nouveautés v1.3
 
 - **Stats synchronisées avec ton Google Sheet** « Tracking habitudes » (onglet « tableau prod. 1/2 heure ») : notes et créneaux viennent du Sheet, les habitudes restent dans l'appli. Lecture à l'ouverture, à chaque retour dans l'appli et en arrière-plan (au plus souvent toutes les heures, Android choisit le moment).

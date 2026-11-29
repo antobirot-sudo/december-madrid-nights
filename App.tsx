@@ -28,6 +28,8 @@ import OnboardingScreen from './src/screens/OnboardingScreen';
 import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
 import { setupBackgroundSync } from './src/lib/background';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { updateAllWidgets } from './src/widgets/handler';
+import WidgetsScreen from './src/screens/WidgetsScreen';
 
 const Stack = createNativeStackNavigator<RootParams>();
 const Tab = createBottomTabNavigator<TabParams>();
@@ -92,6 +94,28 @@ function useNotificationEngine(enabled: boolean) {
   }, [enabled]);
 }
 
+/** Rafraîchit les widgets de l’écran d’accueil quand les données changent ou quand on revient dans l’appli. */
+function useWidgetSync(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || Platform.OS !== 'android') return;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const later = () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => updateAllWidgets(), 1200);
+    };
+    later();
+    const unsub = useStore.subscribe(later);
+    const sub = AppState.addEventListener('change', (st) => st !== 'active' && updateAllWidgets());
+    const tick = setInterval(() => updateAllWidgets(), 5 * 60 * 1000);
+    return () => {
+      unsub();
+      sub.remove();
+      clearInterval(tick);
+      if (t) clearTimeout(t);
+    };
+  }, [enabled]);
+}
+
 /** Lit le Google Sheet à l’ouverture, à chaque retour dans l’appli, et enregistre la tâche de fond. */
 function useSheetSync(enabled: boolean) {
   const auto = useStore((s) => s.settings.sheetAuto);
@@ -116,6 +140,7 @@ function Root() {
   const onboarded = useStore((s) => s.settings.onboarded);
   useNotificationEngine(hydrated && onboarded);
   useSheetSync(hydrated && onboarded);
+  useWidgetSync(hydrated && onboarded);
 
   if (!fonts || !hydrated) {
     return (
@@ -138,6 +163,7 @@ function Root() {
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="Profile" component={ProfileScreen} />
             <Stack.Screen name="Advent" component={AdventScreen} />
+            <Stack.Screen name="Widgets" component={WidgetsScreen} />
             <Stack.Screen name="SessionEdit" component={SessionEditScreen} />
             <Stack.Screen name="Workout" component={WorkoutScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
           </Stack.Navigator>
