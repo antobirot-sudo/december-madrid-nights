@@ -2,7 +2,7 @@
   "expo": {
     "name": "DECEMBER",
     "slug": "december-madrid-nights",
-    "version": "1.5.2",
+    "version": "1.5.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#060913",
         "foregroundImage": "./assets/android-icon-foreground.png",

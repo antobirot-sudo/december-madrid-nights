@@ -1,4 +1,5 @@
-import { AppData, fillName, habitsFor, resolveMode, stepsFor } from './logic';
+import { ADVENT } from '../data/advent';
+import { AppData, adventDay, fillName, habitsFor, resolveMode, stepsFor } from './logic';
 import { addDays, atTime, dateKey, toMin, weekdayOf } from './time';
 
 export interface PlannedNotif {
@@ -48,6 +49,12 @@ export function buildPlan(data: AppData, now: Date, horizon = HORIZON_DAYS, cap 
     if (data.face?.weeklyReminder && weekdayOf(day) === 6) {
       const when = atTime(day, '10:30');
       if (when.getTime() > now.getTime() + 5000) out.push({ key: `${key}_face-photo`, date: when, title: 'Photo visage de la semaine', body: 'Même endroit, même lumière, de face. 10 secondes.', data: { day: key } });
+    }
+    // la veille à 20:00 : le défi de l'Avent du lendemain, pour s'organiser
+    const nextChallenge = adventDay(addDays(day, 1)) !== null ? ADVENT.find((c) => c.day === adventDay(addDays(day, 1))) : undefined;
+    if (nextChallenge && !data.advent[nextChallenge.day]) {
+      const when = atTime(day, '20:00');
+      if (when.getTime() > now.getTime() + 5000) out.push({ key: `${key}_advent-next`, date: when, title: `Défi de demain · ${nextChallenge.title}`, body: nextChallenge.desc, data: { day: key } });
     }
     for (const h of habitsFor(data, day)) {
       if (!h.reminder) continue;

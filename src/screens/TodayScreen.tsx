@@ -63,6 +63,8 @@ export default function TodayScreen() {
   const aDay = adventDay(now);
   const challenge = aDay ? ADVENT.find((c) => c.day === aDay)! : null;
   const pts = pointsBalance(data);
+  const tDay = adventDay(addDays(now, 1));
+  const tomorrowChallenge = tDay ? ADVENT.find((c) => c.day === tDay) : null;
   const tip = tipOfDay(now);
   const daysToAdvent = now.getMonth() < 11 ? Math.ceil((new Date(now.getFullYear(), 11, 1).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000) : 0;
 
@@ -291,6 +293,7 @@ export default function TodayScreen() {
             </View>
             <T v="eyebrow" style={styles.tileEyebrowRed}>{challenge ? `Avent · ${POINTS[challenge.diff]} pts` : 'Avent'}</T>
             <T v="h3" numberOfLines={2}>{challenge ? challenge.title : daysToAdvent > 0 ? `Ouvre dans ${daysToAdvent} j` : `${pts.balance} points`}</T>
+            {tomorrowChallenge && <T v="small" style={{ color: '#F3B4B9', marginTop: 4 }} numberOfLines={2}>Demain : {tomorrowChallenge.title}</T>}
           </LinearGradient>
         </Press>
         <Tile

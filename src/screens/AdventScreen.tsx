@@ -57,7 +57,7 @@ export default function AdventScreen() {
           const size = 70;
           return (
             <Rise key={c.day} delay={i * 18} style={styles.cell}>
-              <Press onPress={() => s !== 'locked' && setOpen(c)} scaleTo={0.88} style={{ alignItems: 'center' }}>
+              <Press onPress={() => setOpen(c)} scaleTo={0.88} style={{ alignItems: 'center' }}>
                 <View style={{ alignItems: 'center', justifyContent: 'center', width: size, height: size }}>
                   {s === 'today' && <Pulse size={size} />}
                   <View
@@ -145,7 +145,7 @@ export default function AdventScreen() {
                 <View style={[styles.badge, { borderColor: DIFF_TONE[open.diff] }]}>
                   <T style={{ fontFamily: F.semi, fontSize: 11.5, color: DIFF_TONE[open.diff] }}>{DIFF_LABEL[open.diff]}</T>
                 </View>
-                <T v="time">{st === 'open' ? `${adventPoints(open.day, true)} pts (rattrapage)` : `${POINTS[open.diff]} pts`}</T>
+                <T v="time">{st === 'locked' ? `${POINTS[open.diff]} pts` : st === 'open' ? `${adventPoints(open.day, true)} pts (rattrapage)` : `${POINTS[open.diff]} pts`}</T>
               </Row>
             </View>
             <T v="body" style={{ textAlign: 'center', fontSize: 16, lineHeight: 24 }}>{open.desc}</T>
@@ -154,6 +154,11 @@ export default function AdventScreen() {
                 <T v="label" style={{ textAlign: 'center', marginTop: S.lg, color: C.sage }}>Défi réussi · +{data.advent[open.day].points} pts</T>
                 <Btn small kind="ghost" label="Annuler" style={{ marginTop: S.md, alignSelf: 'center' }} onPress={() => { undo(open.day); setOpen(null); }} />
               </>
+            ) : st === 'locked' ? (
+              <View style={{ marginTop: S.lg, padding: 14, borderRadius: 16, backgroundColor: C.fill, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                <Icon name="clock" size={16} color={C.champagne} />
+                <T v="small" style={{ flex: 1, color: C.ivory }}>{tday !== null && open.day === tday + 1 ? 'C’est le défi de demain : prépare-toi dès ce soir.' : `Se valide à partir du ${open.day} décembre. Tu peux le préparer dès maintenant.`}</T>
+              </View>
             ) : (
               <Btn label="Défi réussi" icon="check" style={{ marginTop: S.lg }} onPress={() => { complete(open.day, today, st === 'open' && open.day !== tday); success(); setOpen(null); }} />
             )}
