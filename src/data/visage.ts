@@ -75,3 +75,62 @@ export function tipOfDay(d: Date): { goal: string; goalId: string; text: string 
   const list = all.filter((x) => x.goalId === goalId);
   return list[Math.floor(dayOfYear / ids.length) % list.length];
 }
+
+/* Face Care : 2 gestes fixes (habitudes h-cleanse, h-spf) + 1 recommandation du jour selon le type de peau. */
+import type { SkinType } from '../types';
+
+export const SKIN_LABEL: Record<SkinType, string> = { grasse: 'Grasse', mixte: 'Mixte', normale: 'Normale', seche: 'Sèche', sensible: 'Sensible' };
+
+const SKIN_COMMON = [
+  'Change ta taie d’oreiller cette semaine : elle garde le sébum et les bactéries de plusieurs nuits.',
+  'Ne touche pas tes boutons. Les percer laisse des marques qui durent des mois.',
+  'Après le sport, rince ton visage à l’eau tiède dans l’heure, puis hydratant.',
+  'Nettoie l’écran de ton téléphone : il touche ta joue plusieurs fois par jour.',
+  'Bois un grand verre d’eau maintenant, et un autre à chaque repas.',
+  'Couché à l’heure prévue ce soir : c’est le soin anti-cernes le plus efficace.',
+  'Passe ta serviette de visage au propre et ne la partage pas.',
+];
+
+const SKIN_BY_TYPE: Record<SkinType, string[]> = {
+  grasse: [
+    'Un hydratant léger « non comédogène » même si ta peau brille : la dessécher la fait briller davantage.',
+    'Pas de gommage à grains : 1 fois par semaine maximum, très doucement.',
+    'Si la zone T brille en journée, tamponne avec un mouchoir, sans la relaver.',
+    'Évite les crèmes riches et les huiles sur le visage.',
+    'Si tu as des boutons qui durent, demande conseil à un pharmacien ou un dermatologue.',
+  ],
+  mixte: [
+    'Hydratant léger partout, une couche de plus sur les joues si elles tirent.',
+    'Zone T qui brille, joues normales : nettoyant doux, jamais décapant.',
+    'Gommage doux 1 fois par semaine, seulement sur la zone T.',
+    'Évite l’eau très chaude : elle relance le sébum et assèche les joues.',
+    'Applique le SPF aussi sur le nez et le front, les zones les plus exposées.',
+  ],
+  normale: [
+    'Garde ta routine simple : nettoyant doux, hydratant, SPF. La régularité fait tout.',
+    'Gommage doux 1 fois par semaine, pas plus.',
+    'L’hiver, si ta peau tire, passe à un hydratant un peu plus riche le soir.',
+    'Pense au baume pour les lèvres : le froid de Madrid les gerce vite.',
+    'Rince bien le nettoyant : les restes irritent.',
+  ],
+  seche: [
+    'Hydratant plus riche le soir, sur peau encore légèrement humide.',
+    'Eau tiède, jamais chaude, et une douche courte.',
+    'Nettoyant crème ou lait le soir, eau seule le matin si ta peau tire.',
+    'Baume pour les lèvres et crème pour les mains avant de sortir dans le froid.',
+    'Évite les produits avec alcool ou parfum.',
+  ],
+  sensible: [
+    'Produits sans parfum uniquement, et un seul nouveau produit à la fois.',
+    'Teste un nouveau produit 3 jours sur une petite zone avant de l’utiliser partout.',
+    'Pas de gommage mécanique : il irrite.',
+    'SPF minéral (oxyde de zinc) si les filtres chimiques piquent.',
+    'Si des rougeurs durent, demande conseil à un dermatologue.',
+  ],
+};
+
+export function skinTipOfDay(d: Date, type: SkinType): string {
+  const list = [...SKIN_BY_TYPE[type], ...SKIN_COMMON];
+  const doy = Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 86400000);
+  return list[doy % list.length];
+}

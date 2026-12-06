@@ -16,6 +16,7 @@ import { TabBar } from './src/components/TabBar';
 import TodayScreen from './src/screens/TodayScreen';
 import RoutinesScreen from './src/screens/RoutinesScreen';
 import SportScreen from './src/screens/SportScreen';
+import BoxingScreen from './src/screens/BoxingScreen';
 import HabitsScreen from './src/screens/HabitsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import FoodScreen from './src/screens/FoodScreen';
@@ -42,7 +43,7 @@ function Tabs() {
     <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, lazy: true, freezeOnBlur: true, animation: 'fade', sceneStyle: { backgroundColor: C.night } }}>
       <Tab.Screen name="Today" component={TodayScreen} />
       <Tab.Screen name="Routines" component={RoutinesScreen} />
-      <Tab.Screen name="Sport" component={SportScreen} />
+      <Tab.Screen name="Sport" component={BoxingScreen} />
       <Tab.Screen name="Habits" component={HabitsScreen} />
       <Tab.Screen name="Stats" component={StatsScreen} />
     </Tab.Navigator>
@@ -164,6 +165,7 @@ function Root() {
             <Stack.Screen name="Profile" component={ProfileScreen} />
             <Stack.Screen name="Advent" component={AdventScreen} />
             <Stack.Screen name="Widgets" component={WidgetsScreen} />
+            <Stack.Screen name="Training" component={SportScreen} />
             <Stack.Screen name="SessionEdit" component={SessionEditScreen} />
             <Stack.Screen name="Workout" component={WorkoutScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
           </Stack.Navigator>

@@ -3,8 +3,9 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_FACE, DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFAULT_SHOPPING, SPORT_WEEK } from './data/defaults';
 import { DEFAULT_REWARDS } from './data/advent';
+import { BOXING_DEFAULT_DATE } from './data/boxing';
 import { AppData, adventPoints, emptyLog } from './lib/logic';
-import { DayLog, Exercise, GoalStatus, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
+import { BoxingCheckin, BoxingLog, BoxingTest, DayLog, Exercise, GoalStatus, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
 import { uid } from './lib/time';
 import { fetchSheet } from './lib/sheetSync';
 
@@ -25,9 +26,17 @@ export const initialData = (): AppData => ({
   sheetRows: [],
   sheetSync: {},
   face: clone(DEFAULT_FACE),
+  boxing: { date: BOXING_DEFAULT_DATE, checkins: {}, sessions: [], tests: [] },
+  adventOpened: {},
 });
 
 interface Actions {
+  setCheckin: (day: string, p: Partial<BoxingCheckin>) => void;
+  logBoxing: (e: BoxingLog) => void;
+  removeBoxing: (day: string) => void;
+  addTest: (t: BoxingTest) => void;
+  setBoxingDate: (d: string) => void;
+  openAdvent: (day: number) => void;
   setSettings: (p: Partial<Settings>) => void;
   updateLog: (day: string, fn: (l: DayLog) => DayLog) => void;
   toggleStep: (day: string, stepId: string) => void;
@@ -205,11 +214,24 @@ export const useStore = create<Store>()(
       removeFacePhoto: (uri) => set((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })),
       setFaceReminder: (v) => set((s) => ({ face: { ...s.face, weeklyReminder: v } })),
 
+      setCheckin: (day, p) => set((s) => ({ boxing: { ...s.boxing, checkins: { ...s.boxing.checkins, [day]: { ...{ energy: 3, soreness: 2 }, ...(s.boxing.checkins[day] ?? {}), ...p } as BoxingCheckin } } })),
+      logBoxing: (e) => set((s) => {
+        const l = s.logs[e.date] ?? emptyLog();
+        return {
+          boxing: { ...s.boxing, sessions: [...s.boxing.sessions.filter((x) => x.date !== e.date), e] },
+          logs: { ...s.logs, [e.date]: { ...l, habits: { ...l.habits, 'h-train': true } } },
+        };
+      }),
+      removeBoxing: (day) => set((s) => ({ boxing: { ...s.boxing, sessions: s.boxing.sessions.filter((x) => x.date !== day) } })),
+      addTest: (t) => set((s) => ({ boxing: { ...s.boxing, tests: [...s.boxing.tests.filter((x) => !(x.date === t.date && x.id === t.id)), t] } })),
+      setBoxingDate: (d) => set((s) => ({ boxing: { ...s.boxing, date: d } })),
+      openAdvent: (day) => set((s) => ({ adventOpened: { ...s.adventOpened, [day]: true } })),
+
       resetAll: () => set(() => ({ ...initialData() })),
     }),
     {
       name: 'december-madrid-nights',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => AsyncStorage),
       // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
@@ -254,6 +276,20 @@ export const useStore = create<Store>()(
           if (p.habits) p.habits = p.habits.filter((h) => h.id !== 'h-cold');
           if (p.modes) (Object.keys(p.modes) as Mode[]).forEach((m) => { p.modes![m] = { ...p.modes![m], habitIds: p.modes![m].habitIds.filter((id) => id !== 'h-cold') }; });
         }
+        if (version < 5) {
+          // v5 : Road to Boxing + Face Care (2 gestes fixes)
+          const init = initialData();
+          p.boxing = p.boxing ?? init.boxing;
+          p.adventOpened = p.adventOpened ?? {};
+          const REN: Record<string, string> = { 'Projet e-commerce': 'Le Hallier', 'Bloc 2 — E-commerce': 'Bloc 2 — Le Hallier', 'Avancer sur l’e-commerce': 'Avancer sur Le Hallier' };
+          if (p.modes) (Object.keys(p.modes) as Mode[]).forEach((m) => { p.modes![m] = { ...p.modes![m], steps: p.modes![m].steps.map((st) => (REN[st.title] ? { ...st, title: REN[st.title] } : st)) }; });
+          if (p.habits) p.habits = p.habits.map((h) => (REN[h.title] ? { ...h, title: REN[h.title] } : h));
+          if (p.habits) {
+            const add = init.habits.filter((h) => (h.id === 'h-cleanse' || h.id === 'h-spf') && !p.habits!.some((x) => x.id === h.id));
+            p.habits = [...p.habits, ...add].map((h) => (h.id === 'h-train' && h.title === 'Entraînement ou récupération respectés' ? { ...h, title: 'Prépa boxe ou récupération faite' } : h));
+            if (p.modes) (Object.keys(p.modes) as Mode[]).forEach((m) => { p.modes![m] = { ...p.modes![m], habitIds: [...p.modes![m].habitIds.filter((id) => id !== 'h-cleanse' && id !== 'h-spf'), 'h-cleanse', 'h-spf'] }; });
+          }
+        }
         return p;
       },
       partialize: (s) => ({
@@ -271,6 +307,8 @@ export const useStore = create<Store>()(
         sheetRows: s.sheetRows,
         sheetSync: s.sheetSync,
         face: s.face,
+        boxing: s.boxing,
+        adventOpened: s.adventOpened,
       }),
       // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
       merge: (persisted, current) => {
@@ -300,4 +338,6 @@ export const dataOf = (s: Store): AppData => ({
   sheetRows: s.sheetRows,
   sheetSync: s.sheetSync,
   face: s.face,
+  boxing: s.boxing,
+  adventOpened: s.adventOpened,
 });

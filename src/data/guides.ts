@@ -71,6 +71,25 @@ export const HABIT_GUIDE: Record<string, Guide> = {
     ],
     done: '10 pages lues.',
   },
+  'h-cleanse': {
+    why: 'Enlever le sébum, la sueur et la pollution du jour évite que les pores se bouchent.',
+    how: [
+      'Eau tiède, jamais chaude.',
+      'Un nettoyant doux (gel ou crème « non comédogène »), 30 secondes en massant.',
+      'Rince bien, sèche en tapotant avec une serviette propre.',
+      'Le matin, de l’eau seule suffit si ta peau est sèche.',
+    ],
+    done: 'Visage nettoyé le matin et le soir.',
+  },
+  'h-spf': {
+    why: 'L’hydratant protège la barrière de la peau, le SPF évite les taches et les marques de boutons qui foncent, même en hiver.',
+    how: [
+      'Après le nettoyage du matin : une noisette d’hydratant.',
+      'Puis le SPF 30 (ou un hydratant avec SPF 30) sur tout le visage, le cou et les oreilles.',
+      'Les jours de sport dehors, remets-en à midi.',
+    ],
+    done: 'Hydratant et SPF mis avant de sortir.',
+  },
   'h-teeth': {
     why: 'Un brossage complet enlève la plaque et les taches du jour : c’est la base de dents plus blanches.',
     how: [

@@ -10,7 +10,7 @@ import { tap } from './ui';
 const META: Record<string, { icon: string; label: string }> = {
   Today: { icon: 'today', label: 'Aujourd’hui' },
   Routines: { icon: 'routines', label: 'Routines' },
-  Sport: { icon: 'sport', label: 'Sport' },
+  Sport: { icon: 'bolt', label: 'Boxe' },
   Habits: { icon: 'habits', label: 'Habitudes' },
   Stats: { icon: 'chart', label: 'Stats' },
 };

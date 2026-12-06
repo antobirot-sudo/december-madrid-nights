@@ -6,12 +6,15 @@ import { buildPlan, inSchoolQuiet } from '../src/lib/notifPlan';
 import { daysUntilChristmas, sleepDuration, toMin } from '../src/lib/time';
 import { parseCsv, parseDuration, rowsFromTable } from '../src/lib/sheetSync';
 import { SHEET_HISTORY } from '../src/data/history';
+import { boxingPlan, daysToFight, goalsProgress } from '../src/lib/boxing';
+import { ADVENT } from '../src/data/advent';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const fresh = (): AppData => ({
   settings: { ...clone(DEFAULT_SETTINGS), name: 'Antony', onboarded: true },
   modes: clone(DEFAULT_MODES), sessions: clone(DEFAULT_SESSIONS), habits: clone(DEFAULT_HABITS),
   logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [], sheetRows: [], sheetSync: {}, face: { goals: [], photos: [], weeklyReminder: true },
+  boxing: { date: '2026-12-22', checkins: {}, sessions: [], tests: [] }, adventOpened: {},
 });
 
 let passed = 0;
@@ -250,6 +253,44 @@ test('Stats : le Sheet synchronisé fait foi, le bilan de l’appli comble les t
   const all = allRecords(d);
   assert.equal(all.find((r) => r.date === '2026-12-01')!.score, 88);
   assert.equal(all.find((r) => r.date === '2026-12-02')!.score, 75);
+});
+
+test('Boxe : mercredi = récupération', () => {
+  assert.equal(boxingPlan(fresh(), WED).session.focus, 'recup');
+});
+
+test('Boxe : séance muscu prévue → complément boxe, nuit très courte → récup', () => {
+  const d = fresh();
+  d.logs['2026-12-07'] = { done: {}, postponed: {}, habits: {}, sleep: { bed: '23:00', wake: '07:00' } };
+  assert.equal(boxingPlan(d, MON).session.focus, 'complement'); // lundi : séance push prévue
+  d.logs['2026-12-07'].sleep = { bed: '02:30', wake: '07:00' };
+  d.boxing.checkins['2026-12-07'] = { energy: 1, soreness: 4 };
+  assert.equal(boxingPlan(d, MON).session.focus, 'recup');
+});
+
+test('Boxe : en forme sans muscu → séance intense, jamais le même thème que la veille', () => {
+  const d = fresh();
+  const THU = new Date(2026, 11, 10);
+  d.modes.intense.sport[3] = 'rest';
+  d.logs['2026-12-10'] = { done: {}, postponed: {}, habits: {}, sleep: { bed: '22:30', wake: '07:15' } };
+  d.boxing.checkins['2026-12-10'] = { energy: 5, soreness: 1 };
+  d.boxing.sessions.push({ date: '2026-12-09', focus: 'cardio', minutes: 30, effort: 5 });
+  const f = boxingPlan(d, THU).session.focus;
+  assert.ok(['explosif', 'vitesse', 'force'].includes(f), f);
+});
+
+test('Boxe : compte à rebours et objectifs depuis le test de départ', () => {
+  const d = fresh();
+  assert.equal(daysToFight(d, MON), 15);
+  d.boxing.tests.push({ date: '2026-12-08', id: 'pushups', value: 30 }, { date: '2026-12-15', id: 'pushups', value: 33 });
+  const g = goalsProgress(d).find((x) => x.test === 'pushups')!;
+  assert.equal(g.target, 36);
+  assert.equal(g.ratio, 0.5);
+});
+
+test('Avent : 24 défis, chacun avec une condition de réussite', () => {
+  assert.equal(ADVENT.length, 24);
+  assert.ok(ADVENT.every((c) => c.goal.length > 5));
 });
 
 console.log(`\n${passed} tests OK`);

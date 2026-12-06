@@ -41,7 +41,7 @@ export default function SportScreen() {
   const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(now, i - todayW)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Screen title="Sport" scene="evening" heroHeight={360} hero={<PosterTitle top="Programme" gold="Sportif" sub="Technique — progression" />}>
+    <Screen title="Programme muscu" scene="evening" heroHeight={360} back tabs={false} hero={<PosterTitle top="Programme" gold="Sportif" sub="Technique — progression" />}>
       <Row style={{ gap: 8, flexWrap: 'wrap' }}>
         <T v="small" style={{ marginRight: 4 }}>Programme du mode</T>
         {(['normal', 'intense', 'weekend'] as Mode[]).map((m) => (

@@ -17,6 +17,7 @@ export type RootParams = {
   Notifications: undefined;
   Workout: { sessionId: string; day: string };
   SessionEdit: { sessionId: string };
+  Training: undefined;
 };
 
 export const useNav = () => useNavigation<NavigationProp<RootParams>>();

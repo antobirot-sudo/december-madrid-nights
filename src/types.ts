@@ -108,6 +108,7 @@ export interface Settings {
   lateWakeMinutes: number;
   sleepTargetH: number;
   lastMorning?: string;
+  skinType?: SkinType;
   photos: Partial<Record<SceneName, string>>;
   /** Google Sheet « Tracking habitudes » : source des notes et des créneaux */
   sheetId: string;
@@ -162,3 +163,9 @@ export interface FaceState {
   photos: FacePhoto[];
   weeklyReminder: boolean;
 }
+
+export type SkinType = 'grasse' | 'mixte' | 'normale' | 'seche' | 'sensible';
+export interface BoxingCheckin { energy: number; soreness: number }
+export interface BoxingLog { date: string; focus: string; minutes: number; effort: number }
+export interface BoxingTest { date: string; id: 'pushups' | 'burpees' | 'plank' | 'reflex'; value: number }
+export interface BoxingState { date: string; checkins: Record<string, BoxingCheckin>; sessions: BoxingLog[]; tests: BoxingTest[] }

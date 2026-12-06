@@ -11,7 +11,7 @@ import { fmtDuration } from '../lib/time';
 
 const FIELDS: { key: 'homework' | 'business' | 'scroll' | 'videos'; label: string; icon: string; hint: string; good: boolean }[] = [
   { key: 'homework', label: 'Devoirs', icon: 'book', hint: 'révisions comprises', good: true },
-  { key: 'business', label: 'Business', icon: 'bag', hint: 'projet e-commerce', good: true },
+  { key: 'business', label: 'Business', icon: 'bag', hint: 'Le Hallier', good: true },
   { key: 'videos', label: 'Vidéos pour apprendre', icon: 'play', hint: 'formation, tutos', good: true },
   { key: 'scroll', label: 'Scroll', icon: 'belloff', hint: 'réseaux, vidéos courtes', good: false },
 ];

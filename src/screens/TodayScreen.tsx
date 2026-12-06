@@ -3,7 +3,7 @@ import { LayoutAnimation, Linking, Pressable, StyleSheet, Text, View } from 'rea
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, F, S } from '../theme';
 import { Screen, useData } from '../components/layout';
-import { Btn, Glass, Row, T, tap, success, useNow } from '../components/ui';
+import { Btn, Glass, Row, Sheet, T, tap, success, useNow } from '../components/ui';
 import { AnimRing, CheckBubble, Press, Pulse, Rise } from '../components/anim';
 import { Icon } from '../components/Icon';
 import { ModeSheet, PostponeSheet, SleepSheet } from '../components/sheets';
@@ -17,7 +17,12 @@ import { ADVENT, POINTS } from '../data/advent';
 import { tipOfDay } from '../data/visage';
 import { editUrl } from '../lib/sheetSync';
 import { useNav } from '../nav';
-import { Habit } from '../types';
+import { Habit, SkinType } from '../types';
+import { boxingPlan, daysToFight } from '../lib/boxing';
+import { Dots } from '../components/boxing';
+import { SKIN_LABEL, skinTipOfDay } from '../data/visage';
+import { Challenge, DIFF_LABEL } from '../data/advent';
+import { Animated, Easing } from 'react-native';
 
 const KIND_ICON: Record<string, string> = {
   wake: 'sun', water: 'drop', warmup: 'bolt', sport: 'sport', care: 'sparkle', meal: 'bowl', commute: 'flag', school: 'book', work: 'edit', prep: 'bag2', winddown: 'moon', sleep: 'bed', other: 'sparkle',
@@ -43,6 +48,10 @@ export default function TodayScreen() {
   const updateLog = useStore((s) => s.updateLog);
   const setRestInstead = useStore((s) => s.setRestInstead);
   const setSettings = useStore((s) => s.setSettings);
+  const setCheckin = useStore((s) => s.setCheckin);
+  const openAdvent = useStore((s) => s.openAdvent);
+  const completeAdvent = useStore((s) => s.completeAdvent);
+  const undoAdvent = useStore((s) => s.undoAdvent);
 
   const key = dateKey(now);
   const steps = useMemo(() => stepsFor(data, now), [data, now]);
@@ -76,6 +85,16 @@ export default function TodayScreen() {
   const [guideHabit, setGuideHabit] = useState<Habit | null>(null);
   const [guideStep, setGuideStep] = useState<DayStep | null>(null);
   const [morningOpen, setMorningOpen] = useState(false);
+  const [skinOpen, setSkinOpen] = useState(false);
+  const plan = useMemo(() => boxingPlan(data, now), [data, now]);
+  const fightIn = daysToFight(data, now);
+  const check = data.boxing.checkins[key];
+  const boxDone = data.boxing.sessions.find((x) => x.date === key);
+  const skin: SkinType = data.settings.skinType ?? 'mixte';
+  const skinTip = skinTipOfDay(now, skin);
+  const faceFixed = data.habits.filter((h) => h.id === 'h-cleanse' || h.id === 'h-spf');
+  const grid = habits.filter((h) => h.id !== 'h-cleanse' && h.id !== 'h-spf');
+  const gridDone = grid.filter((h) => log.habits[h.id]).length;
 
   // Première ouverture de la journée après 4 h : la fenêtre « Ta nuit » s'ouvre seule.
   const afterFour = now.getHours() >= 4;
@@ -136,191 +155,154 @@ export default function TodayScreen() {
         </View>
       }
     >
-      {/* Aujourd’hui en chiffres */}
+      {/* 1 — Sommeil */}
+      <Step n={1} title="Ton sommeil" />
       <Rise delay={40}>
-        <Glass blur strong style={{ paddingVertical: S.md }}>
-          <T v="eyebrow" style={{ marginBottom: 12 }}>Aujourd’hui en chiffres</T>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Stat ratio={steps.length ? stepsDone / steps.length : 0} tone="garnet" value={`${stepsDone}/${steps.length}`} label="Étapes" sub="de ta journée" onPress={() => nav.navigate('Tabs', { screen: 'Routines' })} />
-            <Stat ratio={habits.length ? habitsDone / habits.length : 0} tone="gold" value={`${habitsDone}/${habits.length}`} label="Habitudes" sub="cochées" delay={100} onPress={() => nav.navigate('Tabs', { screen: 'Habits' })} />
-            <Stat
-              ratio={(score ?? yesterday?.score ?? 0) / 100}
-              tone="sage"
-              value={score !== null ? `${score}%` : yesterday ? `${yesterday.score}%` : '—'}
-              label={score !== null ? 'Note' : 'Note d’hier'}
-              sub={score !== null ? 'du jour' : 'du Sheet'}
-              delay={200}
-              onPress={() => nav.navigate('Tabs', { screen: 'Stats' })}
-            />
-          </Row>
-        </Glass>
-      </Rise>
-
-      {/* Alertes, seulement quand elles comptent */}
-      {tired && sport.planned && !log.restInstead && (
-        <Glass style={{ marginTop: S.md, borderColor: 'rgba(217,84,95,0.4)', borderWidth: 1 }}>
-          <Row style={{ gap: 10 }}>
-            <Icon name="moon" size={20} color={C.berry} />
-            <T v="h3" style={{ flex: 1 }}>Nuit courte · {fmtDuration(sleep.minutes)}</T>
-          </Row>
-          <T v="body" style={{ marginTop: 6 }}>Aujourd’hui, le repos est le meilleur entraînement.</T>
-          <Row style={{ gap: 8, marginTop: S.md, flexWrap: 'wrap' }}>
-            <Btn small label="Remplacer par du repos" icon="moon" onPress={() => setRestInstead(key, true, sport.planned?.title)} />
-            {sport.planned.slot === 'morning' && !log.busyMorning && <Btn small kind="ghost" label="Version express" onPress={() => updateLog(key, (l) => ({ ...l, busyMorning: true }))} />}
-          </Row>
-        </Glass>
-      )}
-      {!log.sleep && moment === 'dawn' && (
-        <Glass style={{ marginTop: S.md }} onPress={() => setSleepOpen(true)}>
-          <Row style={{ gap: 12 }}>
-            <View style={styles.ic}><Icon name="bed" size={18} color={C.champagne} /></View>
-            <T v="h3" style={{ flex: 1 }}>Comment as-tu dormi ?</T>
-            <Icon name="chevron" size={16} color={C.ivory50} />
-          </Row>
-        </Glass>
-      )}
-
-      {/* 1 — Maintenant */}
-      <Step n={1} title="Maintenant" right={next?.postponed ? <T v="small">reportée</T> : undefined} />
-      <Rise delay={80}>
-        <Glass>
-          {next ? (
-            <>
-              <Row style={{ gap: 14 }}>
-                <View style={styles.bigIc}><Icon name={KIND_ICON[next.kind]} size={24} color={C.champagne} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.time}>{next.time}</Text>
-                  <T v="h3" numberOfLines={2}>{next.title}</T>
-                </View>
-              </Row>
-              <Pressable onPress={() => setGuideStep(next)} hitSlop={6}>
-                <T v="body" style={{ marginTop: 10 }} numberOfLines={3}>{next.desc}</T>
-                <Row style={{ gap: 4, marginTop: 6 }}>
-                  <T v="small" style={{ color: C.champagne }}>Comment faire</T>
-                  <Icon name="chevron" size={12} color={C.champagne} />
-                </Row>
-              </Pressable>
-              <Row style={{ gap: 10, marginTop: S.md }}>
-                <Btn label="Fait" icon="check" style={{ flex: 1 }} onPress={() => { LayoutAnimation.easeInEaseOut(); toggleStep(key, next.id); success(); }} />
-                <Btn label="Reporter" icon="snooze" kind="ghost" style={{ flex: 1 }} onPress={() => setPostponeStep(next)} />
-              </Row>
-              {morningSportAhead && (
-                <Pressable onPress={() => updateLog(key, (l) => ({ ...l, busyMorning: !l.busyMorning }))} style={styles.inlineLink}>
-                  <Icon name="clock" size={15} color={log.busyMorning ? C.berry : C.champagne} />
-                  <T v="small" style={{ color: log.busyMorning ? C.berry : C.champagne }}>{log.busyMorning ? 'Matin chargé : séance express (toucher pour annuler)' : 'Matin chargé ? Raccourcir la séance'}</T>
-                </Pressable>
-              )}
-            </>
+        <Glass blur strong onPress={() => setSleepOpen(true)}>
+          {log.sleep ? (
+            <Row style={{ gap: 14 }}>
+              <View style={styles.bigIc}><Icon name="bed" size={22} color={C.champagne} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.time}>{fmtDuration(sleep.minutes)}</Text>
+                <T v="small">{log.sleep.bed} → {log.sleep.wake} · {sleep.minutes >= data.settings.sleepTargetH * 60 ? 'objectif atteint' : `objectif ${String(data.settings.sleepTargetH).replace('.', ',')} h`}</T>
+              </View>
+              <Icon name="edit" size={16} color={C.ivory50} />
+            </Row>
           ) : (
             <>
-              <T v="h2">Journée bouclée.</T>
-              <T v="body" style={{ marginTop: 4 }}>{tomorrowFirst ? `Demain, tout commence à ${tomorrowFirst.time}.` : 'Repose-toi.'}</T>
+              <T v="h3">Comment as-tu dormi ?</T>
+              <Row style={{ gap: 10, marginTop: 12 }}>
+                <View style={styles.sleepPill}><T v="eyebrow">Couché à</T><T v="h3" style={{ color: C.ivory50 }}>{planned.bed}</T></View>
+                <View style={styles.sleepPill}><T v="eyebrow">Réveillé à</T><T v="h3" style={{ color: C.ivory50 }}>{planned.wake}</T></View>
+              </Row>
+              <T v="small" style={{ marginTop: 10, color: C.champagne }}>Touche pour renseigner · ta prépa boxe s’adapte à ta nuit</T>
             </>
           )}
         </Glass>
       </Rise>
 
-      {/* 2 — Habitudes à faire */}
-      <Step n={2} title="À faire aujourd’hui" right={<T v="small" style={{ color: C.champagne }}>{othersTodo.length ? `${othersTodo.length} restantes` : 'Tout est fait'}</T>} />
-      <Glass style={{ paddingVertical: 4 }}>
-        {othersTodo.length === 0 && (
-          <Row style={{ gap: 10, paddingVertical: 14 }}>
-            <Icon name="check" size={18} color={C.sage} stroke={2.4} />
-            <T v="label" style={{ color: C.sage }}>Toutes tes habitudes sont cochées.</T>
-          </Row>
-        )}
-        {othersTodo.map((h, i) => (
-          <HabitRow key={h.id} h={h} on={false} first={i === 0} onToggle={() => toggle(h)} onOpen={() => setGuideHabit(h)} />
-        ))}
-        {othersDone.length > 0 && (
-          <Pressable onPress={() => { LayoutAnimation.easeInEaseOut(); setShowDone(!showDone); }} style={[styles.doneToggle, othersTodo.length > 0 && styles.sep]}>
-            <Icon name="check" size={14} color={C.sage} stroke={2.4} />
-            <T v="small" style={{ flex: 1, color: C.sage }}>{othersDone.length} déjà faite{othersDone.length > 1 ? 's' : ''}</T>
-            <T v="small" style={{ color: C.ivory50 }}>{showDone ? 'Masquer' : 'Voir'}</T>
-          </Pressable>
-        )}
-        {showDone && othersDone.map((h) => <HabitRow key={h.id} h={h} on onToggle={() => toggle(h)} onOpen={() => setGuideHabit(h)} />)}
-      </Glass>
+      {/* 2 — Défi du jour */}
+      <Step n={2} title="Défi du jour" right={<Pressable onPress={() => nav.navigate('Advent')} hitSlop={8}><T v="small" style={{ color: C.champagne }}>{pts.balance} pts · calendrier</T></Pressable>} />
+      <AdventDoor
+        challenge={challenge}
+        opened={!!(challenge && (data.adventOpened[challenge.day] || data.advent[challenge.day]))}
+        done={!!(challenge && data.advent[challenge.day])}
+        tomorrow={tomorrowChallenge?.title}
+        daysToAdvent={daysToAdvent}
+        onOpen={() => challenge && openAdvent(challenge.day)}
+        onDone={() => { if (challenge) { completeAdvent(challenge.day, key, false); success(); } }}
+        onUndo={() => challenge && undoAdvent(challenge.day)}
+      />
 
-      {/* 3 — Visage du jour */}
-      <Step n={3} title="Visage du jour" right={<T v="small" style={{ color: C.champagne }}>{visageDone}/{visage.length}</T>} />
+      {/* 3 — Road to Boxing */}
+      <Step n={3} title="Road to Boxing" right={<T v="small" style={{ color: C.berry }}>{fightIn > 0 ? `J-${fightIn}` : 'Jour J'}</T>} />
       <Glass>
-        <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Habits', params: { segment: 'visage' } })}>
-          <Row style={{ gap: 12, alignItems: 'flex-start' }}>
-            <View style={[styles.ic, { backgroundColor: C.garnetSoft }]}><Icon name="sparkle" size={17} color={C.berry} /></View>
+        <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Sport' })}>
+          <Row style={{ gap: 14 }}>
+            <AnimRing ratio={plan.ready.score / 100} size={64} stroke={6} tone={plan.ready.score >= 60 ? 'sage' : plan.ready.score >= 40 ? 'gold' : 'garnet'}>
+              <Text style={{ fontFamily: F.bold, fontSize: 18, color: C.ivory }}>{plan.ready.score}</Text>
+            </AnimRing>
             <View style={{ flex: 1 }}>
-              <T v="eyebrow" style={{ color: C.berry }}>Conseil du jour · {tip.goal}</T>
-              <T v="body" style={{ color: C.ivory, marginTop: 4 }}>{tip.text}</T>
+              <T v="eyebrow" style={{ color: C.berry }}>Forme : {plan.ready.label}</T>
+              <T v="h2" style={{ fontSize: 21, marginTop: 2 }}>{plan.session.title}</T>
+              <T v="small" numberOfLines={2} style={{ marginTop: 2 }}>{plan.why}</T>
             </View>
           </Row>
+          <View style={{ marginTop: 12, gap: 6 }}>
+            {plan.session.blocks.filter((b) => b.min > 0).map((b, i) => (
+              <Row key={i} style={{ gap: 8 }}>
+                <View style={styles.bDot} />
+                <T v="label" style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>{b.title}</T>
+                <T v="small">{b.min} min</T>
+              </Row>
+            ))}
+          </View>
         </Pressable>
-        <View style={[styles.sep, { marginTop: 14 }]} />
-        {visage.map((h, i) => (
-          <HabitRow key={h.id} h={h} on={!!log.habits[h.id]} first={i === 0} onToggle={() => toggle(h)} onOpen={() => setGuideHabit(h)} />
-        ))}
-        {needPhoto && (
-          <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Habits', params: { segment: 'visage' } })} style={[styles.doneToggle, styles.sep]}>
-            <Icon name="image" size={15} color={C.champagne} />
-            <T v="small" style={{ flex: 1, color: C.champagne }}>{data.face.photos.length === 0 ? 'Prendre ta photo de départ' : 'Photo de la semaine à prendre'}</T>
-            <Icon name="chevron" size={14} color={C.ivory50} />
-          </Pressable>
+        {!check && (
+          <View style={styles.checkBox}>
+            <T v="label" style={{ fontSize: 13, marginBottom: 8 }}>Ton énergie ce matin ?</T>
+            <Dots value={undefined} onChange={(n) => setCheckin(key, { energy: n })} tone={C.champagne} labels={['Vide', 'À fond']} />
+          </View>
+        )}
+        {boxDone ? (
+          <Row style={{ gap: 10, marginTop: S.md }}>
+            <Icon name="check" size={18} color={C.sage} stroke={2.4} />
+            <T v="label" style={{ color: C.sage, flex: 1 }}>Faite · effort {boxDone.effort}/10</T>
+          </Row>
+        ) : (
+          <Btn label="Voir la séance" icon="play" style={{ marginTop: S.md }} onPress={() => nav.navigate('Tabs', { screen: 'Sport' })} />
         )}
       </Glass>
 
-      {/* 4 — La suite */}
-      <Step n={4} title="La suite" right={<Pressable onPress={() => nav.navigate('Tabs', { screen: 'Routines' })} hitSlop={8}><T v="small" style={{ color: C.champagne }}>Tout voir</T></Pressable>} />
+      {/* 4 — Face Care */}
+      <Step n={4} title="Face Care" right={<Pressable onPress={() => setSkinOpen(true)} hitSlop={8}><T v="small" style={{ color: C.champagne }}>Peau {SKIN_LABEL[skin].toLowerCase()}</T></Pressable>} />
+      <Glass style={{ paddingVertical: 4 }}>
+        {faceFixed.map((h, i) => (
+          <HabitRow key={h.id} h={h} on={!!log.habits[h.id]} first={i === 0} onToggle={() => toggle(h)} onOpen={() => setGuideHabit(h)} />
+        ))}
+        <Pressable onPress={() => { tap(); toggleHabit(key, 'x-facetip'); }} style={[styles.row, styles.sep, { alignItems: 'flex-start', paddingVertical: 12 }]}>
+          <CheckBubble on={!!log.habits['x-facetip']} icon="sparkle" size={34} onPress={() => { tap(); toggleHabit(key, 'x-facetip'); }} />
+          <View style={{ flex: 1 }}>
+            <T v="eyebrow" style={{ color: C.berry }}>Conseil du jour</T>
+            <T v="body" style={{ color: C.ivory, marginTop: 2, opacity: log.habits['x-facetip'] ? 0.5 : 1 }}>{skinTip}</T>
+          </View>
+        </Pressable>
+      </Glass>
+
+      {/* 5 — Habitudes */}
+      <Step n={5} title="Mes habitudes" right={<Pressable onPress={() => nav.navigate('Tabs', { screen: 'Habits' })} hitSlop={8}><T v="small" style={{ color: C.champagne }}>{gridDone}/{grid.length}</T></Pressable>} />
+      <Glass style={{ paddingVertical: S.md }}>
+        <View style={styles.grid}>
+          {grid.map((h) => {
+            const on = !!log.habits[h.id];
+            return (
+              <Pressable key={h.id} style={styles.cell} onPress={() => toggle(h)} onLongPress={() => setGuideHabit(h)} delayLongPress={300}>
+                <CheckBubble on={on} icon={h.icon} size={44} onPress={() => toggle(h)} />
+                <Text style={[styles.cellTxt, on && { color: C.ivory50 }]} numberOfLines={2}>{h.title}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <T v="small" style={{ textAlign: 'center', marginTop: 6, fontSize: 11 }}>Appui long : comment faire</T>
+      </Glass>
+
+      {/* 6 — Ta journée */}
+      <Step n={6} title="Ta journée" right={<Pressable onPress={() => nav.navigate('Tabs', { screen: 'Routines' })} hitSlop={8}><T v="small" style={{ color: C.champagne }}>Tout voir</T></Pressable>} />
       <Glass style={{ paddingVertical: 6 }}>
-        {upcoming.length === 0 && <T v="body" style={{ paddingVertical: 12 }}>Plus rien après. Belle journée.</T>}
-        {upcoming.map((s, i) => (
-          <Pressable key={s.id} onPress={() => setGuideStep(s)} style={[styles.row, i > 0 && styles.sep]}>
+        {next ? (
+          <Pressable onPress={() => setGuideStep(next)} style={[styles.row, { paddingVertical: 12 }]}>
+            <View style={{ flex: 1 }}>
+              <T v="eyebrow" style={{ color: C.champagne }}>Maintenant · {next.time}</T>
+              <T v="h3" numberOfLines={1} style={{ marginTop: 2 }}>{next.title}</T>
+            </View>
+            <Btn small label="Fait" icon="check" onPress={() => { LayoutAnimation.easeInEaseOut(); toggleStep(key, next.id); success(); }} />
+          </Pressable>
+        ) : (
+          <T v="body" style={{ paddingVertical: 12 }}>{tomorrowFirst ? `Journée bouclée. Demain, tout commence à ${tomorrowFirst.time}.` : 'Journée bouclée.'}</T>
+        )}
+        {upcoming.slice(0, 3).map((s) => (
+          <Pressable key={s.id} onPress={() => setGuideStep(s)} style={[styles.row, styles.sep]}>
             <Text style={styles.rowTime}>{s.time}</Text>
             <T v="label" style={{ flex: 1, opacity: s.done ? 0.45 : 1 }} numberOfLines={1}>{s.title}</T>
             <CheckBubble on={s.done} icon={KIND_ICON[s.kind]} size={30} onPress={() => { LayoutAnimation.easeInEaseOut(); toggleStep(key, s.id); }} />
           </Pressable>
         ))}
       </Glass>
-
-      {/* 5 — En un coup d’œil */}
-      <Step n={5} title="En un coup d’œil" />
-      <Row style={{ gap: 10, alignItems: 'stretch' }}>
-        <Press onPress={() => nav.navigate('Advent')} scaleTo={0.96} style={{ flex: 1 }}>
-          <LinearGradient colors={['#5A1726', '#2A0D18', '#120A16']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tile}>
-            <View style={styles.tileBall}>
-              {challenge && adventState(data, challenge.day, now) === 'today' && <Pulse size={40} color={C.berry} />}
-              <View style={[styles.tileInner, challenge && data.advent[challenge.day] ? { backgroundColor: C.champagne } : null]}>
-                {challenge && data.advent[challenge.day] ? <Icon name="check" size={18} color={C.ink} stroke={2.4} /> : aDay ? <Text style={{ fontFamily: F.display, fontSize: 20, color: C.ivory }}>{aDay}</Text> : <Icon name="gift" size={18} color={C.ivory} />}
-              </View>
-            </View>
-            <T v="eyebrow" style={styles.tileEyebrowRed}>{challenge ? `Avent · ${POINTS[challenge.diff]} pts` : 'Avent'}</T>
-            <T v="h3" numberOfLines={2}>{challenge ? challenge.title : daysToAdvent > 0 ? `Ouvre dans ${daysToAdvent} j` : `${pts.balance} points`}</T>
-            {tomorrowChallenge && <T v="small" style={{ color: '#F3B4B9', marginTop: 4 }} numberOfLines={2}>Demain : {tomorrowChallenge.title}</T>}
-          </LinearGradient>
-        </Press>
-        <Tile
-          icon={workoutDone ? 'check' : sport.session ? 'play' : 'moon'}
-          iconBg={workoutDone ? C.sage : undefined}
-          eyebrow={`Sport${sport.session ? ` · ${sport.session.durationMin} min` : ''}`}
-          title={sport.session ? sport.session.title : log.restInstead ? 'Repos choisi' : 'Repos'}
-          onPress={() => (sport.session && !workoutDone ? nav.navigate('Workout', { sessionId: sport.session.id, day: key }) : nav.navigate('Tabs', { screen: 'Sport' }))}
-        />
-      </Row>
-      <Row style={{ gap: 10, alignItems: 'stretch', marginTop: 10 }}>
-        <Tile icon="bed" eyebrow={`Ce soir · ${fmtDuration(tonight.inBedMin)}`} title={`${tonight.bed} → ${tonight.wake}`} sub={log.sleep ? `Nuit : ${fmtDuration(sleep.minutes)}` : 'Noter ma nuit'} onPress={() => setSleepOpen(true)} />
-        <Tile
-          icon="chart"
-          eyebrow="Note du jour"
-          title={score !== null ? `${score}%` : 'À remplir'}
-          sub={score !== null ? 'Lue dans le Sheet' : 'Ouvrir le Sheet'}
-          onPress={() => (score !== null ? nav.navigate('Tabs', { screen: 'Stats' }) : Linking.openURL(editUrl(data.settings.sheetId)))}
-          onLongPress={() => setJournalOpen(true)}
-        />
-      </Row>
       <Row style={{ gap: 10, marginTop: 10 }}>
         <Press onPress={() => nav.navigate('Food')} style={styles.link}><Icon name="bowl" size={17} color={C.champagne} /><T v="label" style={{ fontSize: 14 }}>Repas</T></Press>
         <Press onPress={() => nav.navigate('Notifications')} style={styles.link}><Icon name="bell" size={17} color={C.champagne} /><T v="label" style={{ fontSize: 14 }}>Rappels</T></Press>
         <Press onPress={() => nav.navigate('Widgets')} style={styles.link}><Icon name="sparkle" size={17} color={C.champagne} /><T v="label" style={{ fontSize: 14 }}>Widgets</T></Press>
       </Row>
 
+      <Sheet visible={skinOpen} onClose={() => setSkinOpen(false)} title="Ton type de peau">
+        <T v="small" style={{ marginBottom: 10 }}>Le conseil du jour s’adapte. Si tu hésites : brillance sur tout le visage = grasse, seulement front et nez = mixte, tiraillements = sèche, rougeurs faciles = sensible.</T>
+        {(Object.keys(SKIN_LABEL) as SkinType[]).map((k) => (
+          <Pressable key={k} onPress={() => { tap(); setSettings({ skinType: k }); setSkinOpen(false); }} style={[styles.row, styles.sep]}>
+            <T v="label" style={{ flex: 1 }}>{SKIN_LABEL[k]}</T>
+            {skin === k && <Icon name="check" size={18} color={C.champagne} stroke={2.4} />}
+          </Pressable>
+        ))}
+      </Sheet>
       <PostponeSheet visible={!!postponeStep} step={postponeStep} day={key} onClose={() => setPostponeStep(null)} />
       <SleepSheet visible={sleepOpen} morning={morningOpen} onClose={() => { setSleepOpen(false); setMorningOpen(false); }} day={key} plannedBed={planned.bed} plannedWake={planned.wake} />
       <HabitGuideSheet habit={guideHabit} day={key} onClose={() => setGuideHabit(null)} />
@@ -328,18 +310,6 @@ export default function TodayScreen() {
       <ModeSheet visible={modeOpen} onClose={() => setModeOpen(false)} />
       <JournalSheet visible={journalOpen} onClose={() => setJournalOpen(false)} day={key} dayLabel={longDate(now)} />
     </Screen>
-  );
-}
-
-function Stat({ ratio, tone, value, label, sub, onPress, delay }: { ratio: number; tone: 'gold' | 'garnet' | 'sage'; value: string; label: string; sub: string; onPress: () => void; delay?: number }) {
-  return (
-    <Press onPress={onPress} style={{ flex: 1, alignItems: 'center' }} scaleTo={0.94}>
-      <AnimRing ratio={ratio} size={78} stroke={7} tone={tone} delay={delay}>
-        <Text style={{ fontFamily: F.bold, fontSize: 17, color: C.ivory, letterSpacing: -0.4, fontVariant: ['tabular-nums'] }}>{value}</Text>
-      </AnimRing>
-      <T v="label" style={{ marginTop: 8, fontSize: 14 }}>{label}</T>
-      <T v="small" style={{ fontSize: 12 }}>{sub}</T>
-    </Press>
   );
 }
 
@@ -354,22 +324,82 @@ function HabitRow({ h, on, first, onToggle, onOpen }: { h: Habit; on: boolean; f
   );
 }
 
-function Tile({ icon, iconBg, eyebrow, title, sub, onPress, onLongPress }: { icon: string; iconBg?: string; eyebrow: string; title: string; sub?: string; onPress: () => void; onLongPress?: () => void }) {
+/* Une vraie case de calendrier de l'Avent : fermée, elle se retourne quand on la touche. */
+function AdventDoor({ challenge, opened, done, tomorrow, daysToAdvent, onOpen, onDone, onUndo }: { challenge: Challenge | null; opened: boolean; done: boolean; tomorrow?: string; daysToAdvent: number; onOpen: () => void; onDone: () => void; onUndo: () => void }) {
+  const flip = React.useRef(new Animated.Value(opened ? 1 : 0)).current;
+  const [face, setFace] = useState(opened);
+  React.useEffect(() => { if (opened && !face) { flip.setValue(1); setFace(true); } }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = () => {
+    success();
+    Animated.timing(flip, { toValue: 0.5, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+      setFace(true);
+      onOpen();
+      Animated.spring(flip, { toValue: 1, useNativeDriver: true, friction: 7, tension: 60 }).start();
+    });
+  };
+  const rotateY = flip.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '0deg'] });
+  if (!challenge) {
+    return (
+      <Glass><T v="h3">{daysToAdvent > 0 ? `Le calendrier ouvre dans ${daysToAdvent} jour${daysToAdvent > 1 ? 's' : ''}.` : 'Le calendrier de l’Avent est terminé. Joyeux Noël.'}</T></Glass>
+    );
+  }
   return (
-    <Press onPress={onPress} onLongPress={onLongPress} scaleTo={0.96} style={{ flex: 1 }}>
-      <View style={[styles.tile, { backgroundColor: C.glass }]}>
-        <View style={[styles.tileInner, { backgroundColor: iconBg ?? C.champagneSoft, borderWidth: 0 }]}>
-          <Icon name={icon} size={18} color={iconBg ? C.ink : C.champagne} stroke={2} />
-        </View>
-        <T v="eyebrow" style={{ marginTop: 12 }} numberOfLines={1}>{eyebrow}</T>
-        <T v="h3" style={{ marginTop: 2 }} numberOfLines={2}>{title}</T>
-        {sub ? <T v="small" numberOfLines={1}>{sub}</T> : null}
-      </View>
-    </Press>
+    <Animated.View style={{ transform: [{ perspective: 1000 }, { rotateY }] }}>
+      {!face ? (
+        <Pressable onPress={open}>
+          <LinearGradient colors={['#7A1E2E', '#4A1020', '#22080F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.door}>
+            <View style={styles.doorFrame}>
+              <Icon name="star" size={18} color={C.champagne} stroke={1.8} />
+              <Text style={styles.doorNum}>{challenge.day}</Text>
+              <T v="eyebrow" style={{ color: C.champagne }}>Décembre</T>
+              <T v="small" style={{ marginTop: 14, color: '#F3B4B9' }}>Touche pour ouvrir la case du jour</T>
+            </View>
+          </LinearGradient>
+        </Pressable>
+      ) : (
+        <LinearGradient colors={done ? ['#3A3426', '#1C1A14'] : ['#3A1220', '#1A0A12']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.doorOpen}>
+          <Row style={{ gap: 12 }}>
+            <View style={[styles.doorIc, done && { backgroundColor: C.champagne }]}>
+              <Icon name={done ? 'check' : challenge.icon} size={22} color={done ? C.ink : C.ivory} stroke={done ? 2.4 : 1.8} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T v="eyebrow" style={{ color: '#F3B4B9' }}>{challenge.day} déc. · {DIFF_LABEL[challenge.diff]} · {POINTS[challenge.diff]} pts</T>
+              <T v="h2" style={{ fontSize: 22, marginTop: 2 }}>{challenge.title}</T>
+            </View>
+          </Row>
+          <T v="body" style={{ color: C.ivory, marginTop: 12 }}>{challenge.desc}</T>
+          <View style={styles.goal}>
+            <Icon name="flag" size={15} color={C.champagne} />
+            <T v="small" style={{ flex: 1, color: C.ivory }}><Text style={{ fontFamily: F.semi }}>Réussi si : </Text>{challenge.goal}</T>
+          </View>
+          {done ? (
+            <Row style={{ gap: 10, marginTop: S.md }}>
+              <T v="label" style={{ flex: 1, color: C.champagne }}>Défi réussi. Fier de toi.</T>
+              <Pressable onPress={onUndo} hitSlop={8}><T v="small">Annuler</T></Pressable>
+            </Row>
+          ) : (
+            <Btn label="Défi réussi" icon="check" style={{ marginTop: S.md }} onPress={onDone} />
+          )}
+          {tomorrow && <T v="small" style={{ marginTop: 12, color: C.ivory50 }}>Demain : {tomorrow}</T>}
+        </LinearGradient>
+      )}
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  sleepPill: { flex: 1, backgroundColor: C.fill, borderRadius: 16, padding: 12, gap: 4 },
+  bDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.berry },
+  checkBox: { marginTop: S.md, padding: 12, borderRadius: 16, backgroundColor: C.fill },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
+  cell: { width: '25%', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
+  cellTxt: { fontFamily: F.medium, fontSize: 11, lineHeight: 13, color: C.ivory, textAlign: 'center' },
+  door: { borderRadius: 28, padding: 10, borderWidth: 1.5, borderColor: 'rgba(210,188,144,0.55)', overflow: 'hidden' },
+  doorFrame: { borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(210,188,144,0.4)', alignItems: 'center', paddingVertical: 26, zIndex: 2 },
+  doorNum: { fontFamily: F.display, fontSize: 88, lineHeight: 112, color: C.ivory, marginTop: 2, marginBottom: 2 },
+  doorOpen: { borderRadius: 28, padding: S.md + 2, borderWidth: 1, borderColor: 'rgba(210,188,144,0.35)' },
+  doorIc: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.garnet, borderWidth: 1.5, borderColor: C.berry, alignItems: 'center', justifyContent: 'center' },
+  goal: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: 'rgba(210,188,144,0.1)' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(30,30,36,0.6)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
   modeDot: { width: 8, height: 8, borderRadius: 4 },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.champagne },

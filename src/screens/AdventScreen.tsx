@@ -149,6 +149,10 @@ export default function AdventScreen() {
               </Row>
             </View>
             <T v="body" style={{ textAlign: 'center', fontSize: 16, lineHeight: 24 }}>{open.desc}</T>
+            <View style={{ marginTop: S.md, padding: 14, borderRadius: 16, backgroundColor: 'rgba(120,160,130,0.12)', flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <Icon name="check" size={16} color={C.sage} stroke={2.4} />
+              <T v="small" style={{ flex: 1, color: C.ivory }}>Réussi si : {open.goal}</T>
+            </View>
             {st === 'done' ? (
               <>
                 <T v="label" style={{ textAlign: 'center', marginTop: S.lg, color: C.sage }}>Défi réussi · +{data.advent[open.day].points} pts</T>
