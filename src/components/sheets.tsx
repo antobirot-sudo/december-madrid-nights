@@ -10,6 +10,8 @@ import { addMin, fmtDuration, sleepDuration, dateKey, addDays, longDate, parseKe
 import { plannedSleep, resolveMode } from '../lib/logic';
 import { useData } from './layout';
 
+const toMinS = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
 /* Ma nuit : s'ouvre seul à la première ouverture de la journée (après 4 h).
    Coucher + réveil → durée calculée, habitude « Dormir suffisamment » cochée si l'objectif est atteint.
    En dessous : les horaires prévus de ce soir et de demain, modifiables. */
@@ -45,8 +47,9 @@ export function SleepSheet({ visible, onClose, day, plannedBed, plannedWake, mor
   const verdict = dur >= target ? { c: C.sage, t: 'Objectif atteint. « Dormir suffisamment » sera coché.' }
     : dur >= 420 ? { c: C.champagne, t: `${fmtDuration(target - dur)} sous ton objectif. Vise un coucher plus tôt ce soir.` }
     : { c: C.berry, t: 'Nuit courte : l’appli te proposera du repos au lieu du sport.' };
+  const early = toMinS(bed) >= 18 * 60 && toMinS(bed) <= 22 * 60 + 30;
   const save = () => {
-    updateLog(day, (l) => ({ ...l, sleep: { bed, wake }, habits: { ...l.habits, 'h-sleep': dur >= target } }));
+    updateLog(day, (l) => ({ ...l, sleep: { bed, wake }, habits: { ...l.habits, 'h-sleep': dur >= target, 'h-early': toMinS(bed) >= 18 * 60 && toMinS(bed) <= 22 * 60 + 30 } }));
     success();
     onClose();
   };
@@ -69,6 +72,7 @@ export function SleepSheet({ visible, onClose, day, plannedBed, plannedWake, mor
       </Row>
       <T v="display" style={{ marginTop: S.md, textAlign: 'center', fontSize: 34, lineHeight: 38 }}>{fmtDuration(dur)}</T>
       <T v="small" style={{ textAlign: 'center', color: verdict.c, marginTop: 4 }}>{verdict.t}</T>
+      <T v="small" style={{ textAlign: 'center', color: early ? C.sage : C.ivory50, marginTop: 2 }}>{early ? 'Couché avant 22:30 : « Au lit entre 22:00 et 22:30 » sera coché.' : 'Couché après 22:30 : vise 22:00–22:30 ce soir.'}</T>
       <Btn label="Enregistrer ma nuit" icon="check" style={{ marginTop: S.md }} onPress={save} />
       {morning && <Btn label="Plus tard" kind="ghost" small style={{ marginTop: S.sm }} onPress={onClose} />}
       {!morning && log?.sleep && <Btn label="Effacer" kind="ghost" small style={{ marginTop: S.sm }} onPress={() => { updateLog(day, (l) => ({ ...l, sleep: undefined })); onClose(); }} />}

@@ -72,6 +72,10 @@ export default function TodayScreen() {
   const aDay = adventDay(now);
   const challenge = aDay ? ADVENT.find((c) => c.day === aDay)! : null;
   const pts = pointsBalance(data);
+  const missed = aDay ? ADVENT.filter((c) => c.day < aDay && !data.advent[c.day]) : [];
+  const missedPts = missed.reduce((a, c) => a + Math.round(POINTS[c.diff] / 2), 0);
+  const ahead = aDay ? ADVENT.filter((c) => c.day >= aDay && !data.advent[c.day]) : [];
+  const aheadPts = ahead.reduce((a, c) => a + POINTS[c.diff], 0);
   const tDay = adventDay(addDays(now, 1));
   const tomorrowChallenge = tDay ? ADVENT.find((c) => c.day === tDay) : null;
   const tip = tipOfDay(now);
@@ -193,6 +197,30 @@ export default function TodayScreen() {
         onDone={() => { if (challenge) { completeAdvent(challenge.day, key, false); success(); } }}
         onUndo={() => challenge && undoAdvent(challenge.day)}
       />
+      {missed.length > 0 && (
+        <Press onPress={() => nav.navigate('Advent')} scaleTo={0.97} style={{ marginTop: 10 }}>
+          <View style={styles.comeback}>
+            <View style={{ flex: 1 }}>
+              <T v="eyebrow" style={{ color: C.champagne }}>Remontada</T>
+              <T v="label" style={{ marginTop: 2 }}>{missed.length} défi{missed.length > 1 ? 's' : ''} en retard · encore +{missedPts} pts à récupérer</T>
+              <T v="small" style={{ marginTop: 2 }}>Et {ahead.length} défis devant toi : {aheadPts} pts possibles. Rien n’est joué.</T>
+            </View>
+            <Icon name="chevron" size={16} color={C.ivory50} />
+          </View>
+        </Press>
+      )}
+      {tomorrowChallenge?.eve && (
+        <Glass style={{ marginTop: 10, borderWidth: 1, borderColor: 'rgba(217,84,95,0.45)' }}>
+          <Row style={{ gap: 12, alignItems: 'flex-start' }}>
+            <View style={[styles.ic, { backgroundColor: C.garnetSoft }]}><Icon name="moon" size={17} color={C.berry} /></View>
+            <View style={{ flex: 1 }}>
+              <T v="eyebrow" style={{ color: C.berry }}>Demain · {tomorrowChallenge.title}</T>
+              <T v="h3" style={{ marginTop: 2 }}>Au lit à {tomorrowChallenge.eve.bed}, réveil {tomorrowChallenge.eve.wake}</T>
+              <T v="small" style={{ marginTop: 4 }}>Mets ton alarme et prépare tes affaires ce soir. Rappels à 20:00 et 30 min avant le coucher.</T>
+            </View>
+          </Row>
+        </Glass>
+      )}
 
       {/* 3 — Road to Boxing */}
       <Step n={3} title="Road to Boxing" right={<T v="small" style={{ color: C.berry }}>{fightIn > 0 ? `J-${fightIn}` : 'Jour J'}</T>} />
@@ -220,7 +248,7 @@ export default function TodayScreen() {
         </Pressable>
         {!check && (
           <View style={styles.checkBox}>
-            <T v="label" style={{ fontSize: 13, marginBottom: 8 }}>Ton énergie ce matin ?</T>
+            <T v="label" style={{ fontSize: 13, marginBottom: 8 }}>Ton énergie aujourd’hui ?</T>
             <Dots value={undefined} onChange={(n) => setCheckin(key, { energy: n })} tone={C.champagne} labels={['Vide', 'À fond']} />
           </View>
         )}
@@ -388,6 +416,7 @@ function AdventDoor({ challenge, opened, done, tomorrow, daysToAdvent, onOpen, o
 }
 
 const styles = StyleSheet.create({
+  comeback: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: S.md, borderRadius: 22, backgroundColor: C.glass, borderWidth: 1, borderColor: 'rgba(210,188,144,0.3)' },
   sleepPill: { flex: 1, backgroundColor: C.fill, borderRadius: 16, padding: 12, gap: 4 },
   bDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.berry },
   checkBox: { marginTop: S.md, padding: 12, borderRadius: 16, backgroundColor: C.fill },

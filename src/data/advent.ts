@@ -8,6 +8,8 @@ export interface Challenge {
   title: string;
   desc: string;
   goal: string;
+  /** Défi qui se prépare la veille : heure de coucher et de réveil, rappelées la veille au soir. */
+  eve?: { bed: string; wake: string };
   diff: Difficulty;
   icon: string;
 }
@@ -21,12 +23,12 @@ export const ADVENT: Challenge[] = [
   { day: 4, title: 'Deep work', desc: '2 heures de travail concentré, téléphone dans une autre pièce.', goal: '2 h cumulées sans téléphone.', diff: 'moyen', icon: 'clock' },
   { day: 5, title: '100 pompes', desc: '100 pompes dans la journée, en séries libres, technique propre.', goal: '100 pompes, poitrine à un poing du sol.', diff: 'difficile', icon: 'sport' },
   { day: 6, title: 'Semaine posée', desc: '15 minutes pour placer devoirs, séances et blocs business de la semaine.', goal: 'Semaine écrite, jour par jour.', diff: 'facile', icon: 'calendar' },
-  { day: 7, title: 'Avant le soleil', desc: 'Debout à 6 h 45, 20 minutes de course ou de vélo dans la ville encore éclairée, retour au lever du jour.', goal: 'Dehors avant 7 h 15, 20 minutes sans t’arrêter.', diff: 'difficile', icon: 'sun' },
-  { day: 8, title: 'Le test de départ', desc: 'Jour férié : fais les 4 tests Road to Boxing (pompes max, burpees en 1 min, gainage max, réflexes). Ce sont tes chiffres à battre avant Noël.', goal: 'Les 4 résultats enregistrés dans l’onglet Boxe.', diff: 'moyen', icon: 'chart' },
+  { day: 7, title: 'Cinq rounds', desc: '5 rounds de 2 minutes de shadow boxing, 1 minute de repos. Tu bouges les pieds sans t’arrêter, garde haute du premier au dernier coup.', goal: '5 rounds complets, aucun arrêt pendant un round.', diff: 'moyen', icon: 'bolt' },
+  { day: 8, title: 'Avant le soleil', desc: 'Jour férié : debout à 7 h 30, dehors avant 7 h 45, 20 minutes de course ou de vélo, et tu regardes le soleil se lever (vers 8 h 25).', goal: 'Dehors avant 7 h 45, 20 minutes sans t’arrêter, lever du soleil vu.', eve: { bed: '22:00', wake: '07:30' }, diff: 'difficile', icon: 'sun' },
   { day: 9, title: '20 minutes avec Dieu', desc: 'Jour de repos : lis l’Évangile du jour et prends 20 minutes de prière ou de silence, téléphone éteint, dans une église ou dehors.', goal: '20 minutes sans téléphone, Évangile lu.', diff: 'facile', icon: 'star' },
-  { day: 10, title: 'Cinq rounds', desc: '5 rounds de 2 minutes de shadow boxing, 1 minute de repos. Tu bouges les pieds sans t’arrêter, garde haute du premier au dernier coup.', goal: '5 rounds complets, aucun arrêt pendant un round.', diff: 'moyen', icon: 'bolt' },
+  { day: 10, title: 'Le test de départ', desc: 'Fais les 4 tests Road to Boxing (pompes max, burpees en 1 min, gainage max, réflexes). Ce sont tes chiffres à battre avant Noël.', goal: 'Les 4 résultats enregistrés dans l’onglet Boxe.', diff: 'moyen', icon: 'chart' },
   { day: 11, title: 'Mission Le Hallier', desc: 'Une heure pour Le Hallier : termine la tâche que tu repousses depuis le plus longtemps.', goal: 'La tâche est terminée, pas seulement commencée.', diff: 'moyen', icon: 'bag' },
-  { day: 12, title: 'Lever de soleil au sommet', desc: 'Pars dans le noir et monte voir le lever du soleil depuis un point haut de Madrid (Templo de Debod, Cerro del Tío Pío…). En courant ou à vélo si tu peux.', goal: 'Photo du lever de soleil prise sur place.', diff: 'difficile', icon: 'mountain' },
+  { day: 12, title: 'Lever de soleil au sommet', desc: 'Pars dans le noir et monte voir le lever du soleil depuis un point haut de Madrid (Templo de Debod, Cerro del Tío Pío…). En courant ou à vélo si tu peux.', goal: 'Photo du lever de soleil prise sur place.', eve: { bed: '22:00', wake: '07:15' }, diff: 'difficile', icon: 'mountain' },
   { day: 13, title: 'Réflexes d’acier', desc: 'Test de réflexes dans l’onglet Boxe. Échauffe-toi les yeux et les mains, puis bats ton record.', goal: 'Nouveau record de moyenne au test de réflexes.', diff: 'moyen', icon: 'bolt' },
   { day: 14, title: 'L’échelle de burpees', desc: 'Minute 1 : 1 burpee. Minute 2 : 2 burpees. Et ainsi de suite, en finissant chaque palier dans sa minute.', goal: 'Atteindre la minute 10 (55 burpees au total).', diff: 'difficile', icon: 'sport' },
   { day: 15, title: 'Journée blanche', desc: 'Aucun réseau social de toute la journée. Tu prends ton temps d’écran à la fin pour le prouver.', goal: '0 minute dans Bien-être numérique ce soir.', diff: 'difficile', icon: 'belloff' },

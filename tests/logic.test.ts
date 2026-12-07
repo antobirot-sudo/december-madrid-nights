@@ -39,7 +39,7 @@ test('lundi : séance du matin → échauffement + séance, réveil 07:00', () =
   assert.ok(steps.some((s) => s.kind === 'warmup'));
   assert.ok(steps.some((s) => s.kind === 'sport'));
   assert.equal(steps.find((s) => s.kind === 'wake')!.time, '07:00');
-  assert.equal(steps.find((s) => s.kind === 'sleep')!.time, '23:00');
+  assert.equal(steps.find((s) => s.kind === 'sleep')!.time, '22:30');
 });
 
 test('mercredi (repos) : pas de séance, réveil décalé à 07:30, petit-déj conservé', () => {
@@ -80,8 +80,8 @@ test('report d’une étape : nouvelle heure + tri', () => {
 
 test('modification d’horaire d’une étape → reflétée dans le planning', () => {
   const d = fresh();
-  d.modes.intense.steps = d.modes.intense.steps.map((s) => (s.id === 'i-sleep' ? { ...s, time: '22:30' } : s));
-  assert.equal(stepsFor(d, MON).find((s) => s.kind === 'sleep')!.time, '22:30');
+  d.modes.intense.steps = d.modes.intense.steps.map((s) => (s.id === 'i-sleep' ? { ...s, time: '22:15' } : s));
+  assert.equal(stepsFor(d, MON).find((s) => s.kind === 'sleep')!.time, '22:15');
 });
 
 test('prochaine action : ignore ce qui est validé', () => {
@@ -103,8 +103,8 @@ test('sommeil : 23:00 → 07:00 = 8 h ; nuit courte détectée', () => {
 
 test('sommeil prévu : coucher de la veille', () => {
   const p = plannedSleep(fresh(), new Date(2026, 11, 8)); // mardi, veille lundi intense
-  assert.equal(p.bed, '23:00');
-  assert.equal(p.inBedMin, 480);
+  assert.equal(p.bed, '22:30');
+  assert.equal(p.inBedMin, 510);
 });
 
 test('habitudes : pas de devoirs le week-end', () => {
@@ -128,7 +128,7 @@ test('notifications : contenu, prénom, ordre et horizon', () => {
   const plan = buildPlan(d, new Date(2026, 11, 7, 6, 0));
   assert.equal(plan[0].title, 'Réveil · 07:00');
   assert.equal(plan[0].body, 'Bonjour Antony, place à une nouvelle journée.');
-  assert.ok(plan.some((n) => n.body === 'Dents, fil dentaire, et on déconnecte.' && n.date.getHours() === 22 && n.date.getMinutes() === 45));
+  assert.ok(plan.some((n) => n.body === 'Dents, fil dentaire, et on déconnecte.' && n.date.getHours() === 22 && n.date.getMinutes() === 5));
   for (let i = 1; i < plan.length; i++) assert.ok(plan[i].date >= plan[i - 1].date);
   const keys = new Set(plan.map((n) => n.key));
   assert.equal(keys.size, plan.length, 'identifiants uniques');
@@ -291,6 +291,16 @@ test('Boxe : compte à rebours et objectifs depuis le test de départ', () => {
 test('Avent : 24 défis, chacun avec une condition de réussite', () => {
   assert.equal(ADVENT.length, 24);
   assert.ok(ADVENT.every((c) => c.goal.length > 5));
+});
+
+test('Défi « lever tôt » : rappel la veille à 20:00 avec heures de coucher et de réveil, puis 30 min avant le coucher', () => {
+  const d = fresh();
+  const plan = buildPlan(d, new Date(2026, 11, 7, 10, 0));
+  const eve = plan.find((n) => n.key === '2026-12-07_advent-next')!;
+  assert.ok(eve.title.includes('Avant le soleil'));
+  assert.ok(eve.body.includes('22:00') && eve.body.includes('07:30'));
+  const bed = plan.find((n) => n.key === '2026-12-07_advent-bed')!;
+  assert.equal(bed.date.getHours() * 60 + bed.date.getMinutes(), 21 * 60 + 30);
 });
 
 console.log(`\n${passed} tests OK`);

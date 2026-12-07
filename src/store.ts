@@ -231,7 +231,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'december-madrid-nights',
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => AsyncStorage),
       // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
@@ -288,6 +288,20 @@ export const useStore = create<Store>()(
             const add = init.habits.filter((h) => (h.id === 'h-cleanse' || h.id === 'h-spf') && !p.habits!.some((x) => x.id === h.id));
             p.habits = [...p.habits, ...add].map((h) => (h.id === 'h-train' && h.title === 'Entraînement ou récupération respectés' ? { ...h, title: 'Prépa boxe ou récupération faite' } : h));
             if (p.modes) (Object.keys(p.modes) as Mode[]).forEach((m) => { p.modes![m] = { ...p.modes![m], habitIds: [...p.modes![m].habitIds.filter((id) => id !== 'h-cleanse' && id !== 'h-spf'), 'h-cleanse', 'h-spf'] }; });
+          }
+        }
+        if (version < 6) {
+          // v6 : coucher entre 22:00 et 22:30 + habitude « Dormir tôt »
+          const init = initialData();
+          if (p.modes) (Object.keys(p.modes) as Mode[]).forEach((m) => {
+            const def = init.modes[m];
+            const ids = ['i-stop', 'i-prep', 'i-winddown', 'i-sleep', 'w-sleep', 'n-sleep'];
+            p.modes![m] = { ...p.modes![m], steps: p.modes![m].steps.map((st) => { const d = def.steps.find((x) => x.id === st.id); return d && ids.includes(st.id) ? { ...st, time: d.time, title: d.title, desc: d.desc } : st; }), habitIds: p.modes![m].habitIds.includes('h-early') ? p.modes![m].habitIds : [...p.modes![m].habitIds, 'h-early'] };
+          });
+          if (p.habits && !p.habits.some((h) => h.id === 'h-early')) {
+            const h = init.habits.find((x) => x.id === 'h-early')!;
+            const at = p.habits.findIndex((x) => x.id === 'h-sleep');
+            p.habits = at >= 0 ? [...p.habits.slice(0, at), h, ...p.habits.slice(at)] : [...p.habits, h];
           }
         }
         return p;

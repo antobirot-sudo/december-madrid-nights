@@ -123,7 +123,7 @@ export default function BoxingScreen() {
       </Glass>
 
       {/* Tests */}
-      <SectionTitle eyebrow="Départ le 8 · final le 21" title="Tests" />
+      <SectionTitle eyebrow="Départ le 10 · final le 21" title="Tests" />
       <Glass style={{ paddingVertical: 6 }}>
         {TESTS.map((t, i) => {
           const h = testHistory(data, t.id);

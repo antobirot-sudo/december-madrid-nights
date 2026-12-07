@@ -54,7 +54,16 @@ export function buildPlan(data: AppData, now: Date, horizon = HORIZON_DAYS, cap 
     const nextChallenge = adventDay(addDays(day, 1)) !== null ? ADVENT.find((c) => c.day === adventDay(addDays(day, 1))) : undefined;
     if (nextChallenge && !data.advent[nextChallenge.day]) {
       const when = atTime(day, '20:00');
-      if (when.getTime() > now.getTime() + 5000) out.push({ key: `${key}_advent-next`, date: when, title: `Défi de demain · ${nextChallenge.title}`, body: nextChallenge.desc, data: { day: key } });
+      const body = nextChallenge.eve
+        ? `Couche-toi à ${nextChallenge.eve.bed}, réveil à ${nextChallenge.eve.wake}. Mets ton alarme et prépare tes affaires maintenant. ${nextChallenge.desc}`
+        : nextChallenge.desc;
+      if (when.getTime() > now.getTime() + 5000) out.push({ key: `${key}_advent-next`, date: when, title: `Défi de demain · ${nextChallenge.title}`, body, data: { day: key } });
+      if (nextChallenge.eve) {
+        const [h, m] = nextChallenge.eve.bed.split(':').map(Number);
+        const t = h * 60 + m - 30;
+        const bedWarn = atTime(day, `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
+        if (bedWarn.getTime() > now.getTime() + 5000) out.push({ key: `${key}_advent-bed`, date: bedWarn, title: `Au lit dans 30 min`, body: `Demain : ${nextChallenge.title}, réveil à ${nextChallenge.eve.wake}. Alarme réglée ?`, data: { day: key } });
+      }
     }
     for (const h of habitsFor(data, day)) {
       if (!h.reminder) continue;

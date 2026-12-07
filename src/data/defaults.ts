@@ -28,7 +28,7 @@ const normalSteps: Step[] = [
   s({ id: 'n-prep', time: '22:00', title: 'Préparer demain', desc: 'Sac, tenue, affaires de sport, gourde.', block: 'night', kind: 'prep', notify: true, message: 'Prépare tes affaires pour demain.' }),
   s({ id: 'n-neck', time: '21:45', title: 'Cou & posture · 5 min', desc: 'Rentrés de menton, flexions et extensions de cou. Détails dans Habitudes → Visage.', block: 'night', kind: 'other', notify: false }),
   s({ id: 'n-winddown', time: '22:10', title: 'Dents & déconnexion', desc: 'Brossage 2 min + fil dentaire, écrans coupés, lumière basse.', block: 'night', kind: 'winddown', notify: true, message: 'Dents, fil dentaire, et on déconnecte.' }),
-  s({ id: 'n-sleep', time: '22:30', title: 'Coucher', desc: '8 h 30 au lit avant un réveil à 07:00.', block: 'night', kind: 'sleep', notify: false }),
+  s({ id: 'n-sleep', time: '22:30', title: 'Coucher', desc: 'Au lit entre 22:00 et 22:30, pour 8 h 30 avant un réveil à 07:00.', block: 'night', kind: 'sleep', notify: false }),
 ];
 
 const intenseSteps: Step[] = [
@@ -38,10 +38,10 @@ const intenseSteps: Step[] = [
   s({ id: 'i-business', time: '18:45', title: 'Bloc 2 — Le Hallier', desc: 'Les tâches qui font avancer, pas la veille.', block: 'day', kind: 'work', notify: false }),
   s({ id: 'i-dinner', time: '20:30', title: 'Dîner & pause', desc: 'Vraie coupure. Pas de travail à table.', block: 'night', kind: 'meal', notify: true, message: 'Prends le temps de dîner.' }),
   s({ id: 'i-lastblock', time: '21:00', title: 'Dernier bloc de travail', desc: 'Finir, réviser, ou boucler une tâche business.', block: 'night', kind: 'work', notify: false }),
-  s({ id: 'i-stop', time: '22:30', title: 'Fin du travail', desc: 'Ce qui n’est pas fini attendra demain.', block: 'night', kind: 'work', notify: true, message: 'Termine ton travail et prépare demain.' }),
-  s({ id: 'i-prep', time: '22:40', title: 'Préparer demain', desc: 'Sac, tenue, affaires de sport.', block: 'night', kind: 'prep', notify: false }),
-  s({ id: 'i-winddown', time: '22:45', title: 'Dents & déconnexion', desc: 'Brossage 2 min + fil dentaire, écrans coupés.', block: 'night', kind: 'winddown', notify: true, message: 'Dents, fil dentaire, et on déconnecte.' }),
-  s({ id: 'i-sleep', time: '23:00', title: 'Coucher, au plus tard', desc: '8 h au lit ne veut pas dire 8 h de sommeil. Plus tôt dès que possible.', block: 'night', kind: 'sleep', notify: false }),
+  s({ id: 'i-stop', time: '21:45', title: 'Fin du travail', desc: 'Ce qui n’est pas fini attendra demain.', block: 'night', kind: 'work', notify: true, message: 'Termine ton travail et prépare demain.' }),
+  s({ id: 'i-prep', time: '21:55', title: 'Préparer demain', desc: 'Sac, tenue, affaires de sport.', block: 'night', kind: 'prep', notify: false }),
+  s({ id: 'i-winddown', time: '22:05', title: 'Dents & déconnexion', desc: 'Brossage 2 min + fil dentaire, écrans coupés.', block: 'night', kind: 'winddown', notify: true, message: 'Dents, fil dentaire, et on déconnecte.' }),
+  s({ id: 'i-sleep', time: '22:30', title: 'Coucher', desc: 'Au lit entre 22:00 et 22:30.', block: 'night', kind: 'sleep', notify: false }),
 ];
 
 const weekendSteps: Step[] = [
@@ -53,7 +53,7 @@ const weekendSteps: Step[] = [
   s({ id: 'w-neck', time: '18:00', title: 'Cou & posture · 5 min', desc: 'La routine du Visage.', block: 'day', kind: 'other', days: ALL, notify: false }),
   s({ id: 'w-dinner', time: '20:30', title: 'Dîner', desc: 'En famille.', block: 'night', kind: 'meal', days: ALL, notify: false }),
   s({ id: 'w-prep', time: '22:15', title: 'Dents & préparer demain', desc: 'Brossage + fil dentaire, sac prêt le dimanche soir.', block: 'night', kind: 'prep', days: ALL, notify: true, message: 'Dents, fil dentaire, sac prêt.' }),
-  s({ id: 'w-sleep', time: '23:00', title: 'Coucher', desc: 'Le dimanche, vise plus tôt pour lundi.', block: 'night', kind: 'sleep', days: ALL, notify: false }),
+  s({ id: 'w-sleep', time: '22:30', title: 'Coucher', desc: 'Au lit entre 22:00 et 22:30, même le week-end : ton rythme reste stable.', block: 'night', kind: 'sleep', days: ALL, notify: false }),
 ];
 
 /* ───────────── Séances ───────────── */
@@ -143,6 +143,7 @@ export const DEFAULT_HABITS: Habit[] = [
   { id: 'h-water', title: 'Boire de l’eau', icon: 'drop', group: 'vie', days: ALL, reminder: false, reminderTime: '11:00' },
   { id: 'h-eat', title: 'Manger régulièrement et suffisamment', icon: 'bowl', group: 'vie', days: ALL, reminder: false, reminderTime: '13:30' },
   { id: 'h-train', title: 'Prépa boxe ou récupération faite', icon: 'bolt', group: 'vie', days: ALL, reminder: false, reminderTime: '18:00' },
+  { id: 'h-early', title: 'Au lit entre 22:00 et 22:30', icon: 'moon', group: 'vie', days: ALL, reminder: true, reminderTime: '21:50' },
   { id: 'h-sleep', title: 'Dormir suffisamment', icon: 'moon', group: 'vie', days: ALL, reminder: false, reminderTime: '22:15' },
   { id: 'h-noscroll', title: 'Zéro scroll inutile', icon: 'belloff', group: 'vie', days: ALL, reminder: false, reminderTime: '18:00' },
   { id: 'h-read', title: 'Lecture (10 pages)', icon: 'book', group: 'vie', days: ALL, reminder: false, reminderTime: '21:30' },
