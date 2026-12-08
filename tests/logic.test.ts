@@ -202,7 +202,8 @@ test('Avent : verrouillage, jour J, rattrapage à moitié prix, solde', () => {
   assert.equal(adventState(d, 3, dec5), 'open');
   assert.equal(adventState(d, 1, new Date(2026, 10, 29)), 'locked');
   assert.equal(adventPoints(5, false), 35);
-  assert.equal(adventPoints(5, true), 18);
+  assert.equal(adventPoints(5, true), 35); // jours 1 à 7 : rattrapage plein tarif
+  assert.equal(adventPoints(12, true), 18); // ensuite : moitié
   d.advent[5] = { date: '2026-12-05', late: false, points: 35 };
   d.redemptions = [{ id: 'x', rewardId: 'r', title: 'r', cost: 20, date: '2026-12-05' }];
   assert.deepEqual(pointsBalance(d), { earned: 35, spent: 20, balance: 15 });

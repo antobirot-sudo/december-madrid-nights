@@ -272,11 +272,12 @@ export function adventState(data: AppData, day: number, now: Date): AdventState 
   return 'open';
 }
 
-/** Points gagnés : plein tarif le jour J, moitié en rattrapage. */
+/** Points gagnés : plein tarif le jour J, moitié en rattrapage.
+ *  Les 7 premiers jours comptent plein tarif même rattrapés : le calendrier n'était pas encore visible à l'avance. */
 export function adventPoints(day: number, late: boolean) {
   const c = ADVENT.find((x) => x.day === day)!;
   const p = POINTS[c.diff];
-  return late ? Math.round(p / 2) : p;
+  return late && day > 7 ? Math.round(p / 2) : p;
 }
 
 export function pointsBalance(data: AppData) {

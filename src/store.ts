@@ -231,7 +231,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'december-madrid-nights',
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => AsyncStorage),
       // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
@@ -303,6 +303,10 @@ export const useStore = create<Store>()(
             const at = p.habits.findIndex((x) => x.id === 'h-sleep');
             p.habits = at >= 0 ? [...p.habits.slice(0, at), h, ...p.habits.slice(at)] : [...p.habits, h];
           }
+        }
+        if (version < 7) {
+          // v7 : les défis 1 à 7 rattrapés comptent plein tarif
+          if (p.advent) p.advent = Object.fromEntries(Object.entries(p.advent).map(([d, e]) => [d, Number(d) <= 7 && e.late ? { ...e, points: adventPoints(Number(d), true) } : e]));
         }
         return p;
       },

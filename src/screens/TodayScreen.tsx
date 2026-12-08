@@ -159,6 +159,18 @@ export default function TodayScreen() {
         </View>
       }
     >
+      {/* Aujourd’hui en chiffres : les anneaux se remplissent au fil de la journée */}
+      <Rise delay={20}>
+        <Glass blur strong style={{ paddingVertical: S.md }}>
+          <T v="eyebrow" style={{ marginBottom: 12 }}>Aujourd’hui en chiffres</T>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Stat ratio={steps.length ? stepsDone / steps.length : 0} tone="garnet" value={`${stepsDone}/${steps.length}`} label="Journée" sub="étapes faites" onPress={() => nav.navigate('Tabs', { screen: 'Routines' })} />
+            <Stat ratio={habits.length ? habitsDone / habits.length : 0} tone="gold" value={`${habitsDone}/${habits.length}`} label="Habitudes" sub="cochées" delay={100} onPress={() => nav.navigate('Tabs', { screen: 'Habits' })} />
+            <Stat ratio={plan.ready.score / 100} tone="sage" value={`${plan.ready.score}`} label="Forme" sub={plan.ready.label.toLowerCase()} delay={200} onPress={() => nav.navigate('Tabs', { screen: 'Sport' })} />
+          </Row>
+        </Glass>
+      </Rise>
+
       {/* 1 — Sommeil */}
       <Step n={1} title="Ton sommeil" />
       <Rise delay={40}>
@@ -338,6 +350,18 @@ export default function TodayScreen() {
       <ModeSheet visible={modeOpen} onClose={() => setModeOpen(false)} />
       <JournalSheet visible={journalOpen} onClose={() => setJournalOpen(false)} day={key} dayLabel={longDate(now)} />
     </Screen>
+  );
+}
+
+function Stat({ ratio, tone, value, label, sub, onPress, delay }: { ratio: number; tone: 'gold' | 'garnet' | 'sage'; value: string; label: string; sub: string; onPress: () => void; delay?: number }) {
+  return (
+    <Press onPress={onPress} style={{ flex: 1, alignItems: 'center' }} scaleTo={0.94}>
+      <AnimRing ratio={ratio} size={78} stroke={7} tone={tone} delay={delay}>
+        <Text style={{ fontFamily: F.bold, fontSize: 17, color: C.ivory, letterSpacing: -0.4, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      </AnimRing>
+      <T v="label" style={{ marginTop: 8, fontSize: 14 }}>{label}</T>
+      <T v="small" style={{ fontSize: 12 }}>{sub}</T>
+    </Press>
   );
 }
 
