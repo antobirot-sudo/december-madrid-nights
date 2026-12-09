@@ -1,196 +1,175 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F, S } from '../theme';
 import { PosterTitle, Screen, Tagline, useData } from '../components/layout';
-import { Btn, Chip, Glass, Row, SectionTitle, Sheet, T, tap, IconBtn } from '../components/ui';
+import { Btn, Glass, IconBtn, Row, SectionTitle, Segmented, T, tap } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { SmallStat } from '../components/sheets';
+import { LogWorkoutSheet, RecordSheet } from '../components/muscu';
 import { useStore } from '../store';
-import { Mode, Session } from '../types';
-import { resolveMode, logFor } from '../lib/logic';
 import { DAY_NAME, DAY_SHORT, addDays, dateKey, weekdayOf, parseKey, MONTHS } from '../lib/time';
-import { MODE_LABEL } from '../data/defaults';
-import { useNav } from '../nav';
+import { fmtRec, recordsOf } from '../lib/records';
 
-const TYPE_ICON: Record<string, string> = { strength: 'sport', swim: 'wave', climb: 'mountain', mobility: 'leaf', rest: 'moon' };
+const iconOf = (title: string) => (/course|vélo|run/i.test(title) ? 'bolt' : /nata/i.test(title) ? 'wave' : /escalade/i.test(title) ? 'mountain' : 'sport');
 
 export default function SportScreen() {
   const data = useData();
-  const nav = useNav();
   const now = new Date();
   const todayW = weekdayOf(now);
-  const key = dateKey(now);
-  const [mode, setMode] = useState<Mode>(resolveMode(data.settings, now) === 'intense' ? 'intense' : 'normal');
-  const [day, setDay] = useState<number>(todayW);
-  const [pickFor, setPickFor] = useState<number | null>(null);
-  const setModeSport = useStore((s) => s.setModeSport);
-  const updateLog = useStore((s) => s.updateLog);
-  const setRestInstead = useStore((s) => s.setRestInstead);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [day, setDay] = useState(todayW);
+  const [seg, setSeg] = useState<'seances' | 'records'>('seances');
+  const [logOpen, setLogOpen] = useState(false);
+  const [recOpen, setRecOpen] = useState<{ name?: string } | null>(null);
+  const [fresh, setFresh] = useState<{ name: string; kg?: number; reps: number }[]>([]);
   const removeWorkout = useStore((s) => s.removeWorkout);
+  const removePr = useStore((s) => s.removePr);
 
-  const plan = data.modes[mode].sport;
-  const sessionOf = (id: string) => (id === 'rest' ? null : data.sessions.find((s) => s.id === id) ?? null);
-  const sel = sessionOf(plan[day]);
-  const isToday = day === todayW;
-  const log = logFor(data, key);
+  const monday = useMemo(() => addDays(now, -todayW + weekOffset * 7), [weekOffset]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(monday, i)), [monday]);
+  const keyOf = (i: number) => dateKey(dates[i]);
+  const dayKey = keyOf(day);
+  const worksOn = (k: string) => data.workouts.filter((w) => w.date === k && w.status !== 'rest');
+  const dayWorks = worksOn(dayKey);
+  const future = dates[day].getTime() > now.getTime() && dayKey !== dateKey(now);
 
-  const monthKey = key.slice(0, 7);
-  const monthW = data.workouts.filter((w) => w.date.startsWith(monthKey));
-  const minutes = Math.round(monthW.reduce((a, w) => a + w.durationSec, 0) / 60);
+  const monthKey = dateKey(now).slice(0, 7);
+  const monthW = data.workouts.filter((w) => w.date.startsWith(monthKey) && w.status !== 'rest');
+  const recs = useMemo(() => recordsOf(data), [data]);
+  const manual = data.prs;
 
-  const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(now, i - todayW)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const dayLabel = `${DAY_NAME[day]} ${dates[day].getDate()}`;
 
   return (
-    <Screen title="Programme muscu" scene="evening" heroHeight={360} back tabs={false} hero={<PosterTitle top="Programme" gold="Sportif" sub="Technique — progression" />}>
-      <Row style={{ gap: 8, flexWrap: 'wrap' }}>
-        <T v="small" style={{ marginRight: 4 }}>Programme du mode</T>
-        {(['normal', 'intense', 'weekend'] as Mode[]).map((m) => (
-          <Chip key={m} label={MODE_LABEL[m]} active={mode === m} onPress={() => setMode(m)} />
-        ))}
-      </Row>
+    <Screen title="Ma muscu" scene="evening" heroHeight={340} back tabs={false} hero={<PosterTitle top="Ma" gold="Muscu" sub="Ce que tu as vraiment fait" />}>
+      <Segmented value={seg} onChange={setSeg} options={[{ key: 'seances', label: 'Séances' }, { key: 'records', label: 'Records' }]} />
 
-      <View style={styles.week}>
-        {plan.map((id, i) => {
-          const s = sessionOf(id);
-          const on = i === day;
-          const done = data.workouts.some((w) => w.date === dateKey(weekDates[i]));
-          return (
-            <Pressable key={i} onPress={() => { tap(); setDay(i); }} style={[styles.dayCol, on && styles.dayOn]}>
-              <T v="eyebrow" style={{ color: on ? C.ink : i === todayW ? C.amber : C.champagne, fontSize: 10 }}>{DAY_SHORT[i]}</T>
-              <View style={{ marginTop: 8 }}>
-                <Icon name={s ? TYPE_ICON[s.type] : 'moon'} size={18} color={on ? C.ink : s ? C.ivory : C.ivory30} />
-              </View>
-              <T style={{ fontFamily: F.semi, fontSize: 10, marginTop: 6, color: on ? C.ink : C.ivory50 }}>{s ? `${s.durationMin}′` : '—'}</T>
-              {done && <View style={[styles.doneDot, on && { backgroundColor: C.ink }]} />}
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Glass style={{ marginTop: S.md }} blur>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T v="eyebrow">{DAY_NAME[day]}{isToday ? ' · aujourd’hui' : ''}</T>
-          <Pressable onPress={() => setPickFor(day)} hitSlop={8}>
-            <T v="small" style={{ color: C.champagne }}>Changer</T>
-          </Pressable>
-        </Row>
-        {sel ? (
-          <>
-            <T v="title" style={{ marginTop: 8 }}>{sel.title}</T>
-            <T v="small" style={{ marginTop: 4 }}>
-              {sel.durationMin} min · {sel.focus}
-              {sel.optional ? ' · facultatif' : ''}
-              {day === 0 || day === 1 ? ' · créneau fixe' : ''}
-            </T>
-            {sel.note && (
-              <Row style={styles.note}>
-                <Icon name="leaf" size={16} color={C.sage} />
-                <T v="small" style={{ flex: 1, color: C.ivory70 }}>{sel.note}</T>
-              </Row>
-            )}
-            <View style={{ marginTop: S.md, gap: 10 }}>
-              {sel.exercises.map((e) => (
-                <Row key={e.id} style={{ gap: 12, alignItems: 'flex-start' }}>
-                  <View style={styles.setsBadge}>
-                    <T style={{ fontFamily: F.semi, fontSize: 11, color: C.champagne }}>{e.sets}×</T>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <T v="h3">{e.name} <T v="small">· {e.reps}{e.restSec ? ` · repos ${e.restSec}s` : ''}</T></T>
-                    {e.cue ? <T v="small" style={{ marginTop: 2 }}>{e.cue}</T> : null}
-                  </View>
-                </Row>
-              ))}
-            </View>
-            <Row style={{ gap: 10, marginTop: S.lg }}>
-              {isToday && !log.restInstead && <Btn label="Commencer" icon="play" style={{ flex: 1 }} onPress={() => nav.navigate('Workout', { sessionId: sel.id, day: key })} />}
-              <Btn label="Modifier" icon="edit" kind="ghost" style={isToday ? undefined : { flex: 1 }} onPress={() => nav.navigate('SessionEdit', { sessionId: sel.id })} />
+      {fresh.length > 0 && (
+        <Pressable onPress={() => setFresh([])}>
+          <Glass style={{ marginTop: S.md, borderWidth: 1, borderColor: 'rgba(210,188,144,0.55)' }}>
+            <Row style={{ gap: 10 }}>
+              <Icon name="star" size={20} color={C.champagne} />
+              <T v="h3" style={{ flex: 1 }}>{fresh.length > 1 ? `${fresh.length} nouveaux records` : 'Nouveau record'}</T>
             </Row>
-            {isToday && (
-              <Btn
-                small
-                kind={log.restInstead ? 'soft' : 'ghost'}
-                icon="moon"
-                label={log.restInstead ? 'Repos choisi — reprendre la séance' : 'Remplacer par du repos aujourd’hui'}
-                style={{ marginTop: S.sm }}
-                onPress={() => setRestInstead(key, !log.restInstead, sel.title)}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <T v="title" style={{ marginTop: 8 }}>Repos</T>
-            <T v="body" style={{ marginTop: 6 }}>Les muscles se renforcent pendant la récupération. Marche, étirements doux, sommeil.</T>
-          </>
-        )}
-      </Glass>
-
-      <SectionTitle eyebrow={`${MONTHS[now.getMonth()]}`} title="Ce mois-ci" />
-      <Row style={{ gap: 10 }}>
-        <SmallStat label="Séances" value={String(monthW.filter((w) => w.status !== 'rest').length)} />
-        <SmallStat label="Minutes" value={String(minutes)} />
-        <SmallStat label="Récup choisies" value={String(monthW.filter((w) => w.status === 'rest').length)} />
-      </Row>
-
-      <SectionTitle eyebrow="Historique" title="Entraînements" />
-      {data.workouts.length === 0 ? (
-        <Glass>
-          <T v="body">Ton historique apparaîtra ici après ta première séance.</T>
-        </Glass>
-      ) : (
-        <Glass style={{ paddingVertical: 6 }}>
-          {data.workouts.slice(0, 25).map((w, i) => {
-            const d = parseKey(w.date);
-            return (
-              <View key={w.id} style={[{ paddingVertical: 12 }, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.ivory12 }]}>
-                <Row style={{ gap: 10 }}>
-                  <View style={[styles.pill, { backgroundColor: w.status === 'done' ? C.champagneSoft : w.status === 'rest' ? 'rgba(157,184,160,0.16)' : C.amberSoft }]}>
-                    <T style={{ fontFamily: F.semi, fontSize: 10.5, color: w.status === 'done' ? C.champagne : w.status === 'rest' ? C.sage : C.amber }}>
-                      {w.status === 'done' ? 'Séance faite' : w.status === 'rest' ? 'Récup choisie' : 'Version adaptée'}
-                    </T>
-                  </View>
-                  <T v="small" style={{ flex: 1 }}>{DAY_NAME[weekdayOf(d)]} {d.getDate()} {MONTHS[d.getMonth()]}</T>
-                  <IconBtn name="trash" size={15} color={C.ivory30} onPress={() => removeWorkout(w.id)} />
-                </Row>
-                <T v="h3" style={{ marginTop: 6 }}>{w.title}</T>
-                <T v="small">
-                  {w.durationSec ? `${Math.round(w.durationSec / 60)} min · ` : ''}
-                  {w.setsPlanned ? `${w.setsDone}/${w.setsPlanned} séries` : ''}
-                  {w.rpe ? ` · difficulté ${w.rpe}/10` : ''}
-                </T>
-                {w.notes ? <T v="body" style={{ marginTop: 4, fontStyle: 'italic' }}>« {w.notes} »</T> : null}
-              </View>
-            );
-          })}
-        </Glass>
+            {fresh.map((f) => <T key={f.name} v="body" style={{ marginTop: 4, color: C.ivory }}>{f.name} : {fmtRec(f)}</T>)}
+          </Glass>
+        </Pressable>
       )}
 
-      <Tagline text="Aucune douleur, aucun échec." sub="Une séance remplacée par du repos reste une bonne décision." />
-      <Sheet visible={pickFor !== null} onClose={() => setPickFor(null)} title={pickFor !== null ? `${DAY_NAME[pickFor]} · ${MODE_LABEL[mode]}` : ''}>
-        <View style={{ gap: 8 }}>
-          {[{ id: 'rest', title: 'Repos', durationMin: 0, type: 'rest' } as Session, ...data.sessions].map((s) => (
-            <Pressable
-              key={s.id}
-              onPress={() => { tap(); if (pickFor !== null) setModeSport(mode, pickFor, s.id); setPickFor(null); }}
-              style={[styles.pick, plan[pickFor ?? 0] === s.id && { borderColor: C.champagne, backgroundColor: C.champagneSoft }]}
-            >
-              <Icon name={TYPE_ICON[s.type]} size={18} color={C.champagne} />
-              <T v="h3" style={{ flex: 1 }}>{s.title}</T>
-              {s.durationMin ? <T v="small">{s.durationMin} min</T> : null}
-            </Pressable>
-          ))}
-        </View>
-      </Sheet>
+      {seg === 'seances' ? (
+        <>
+          <Row style={{ justifyContent: 'space-between', marginTop: S.md }}>
+            <IconBtn name="back" size={18} onPress={() => setWeekOffset((w) => w - 1)} />
+            <T v="label">{weekOffset === 0 ? 'Cette semaine' : `${dates[0].getDate()} ${MONTHS[dates[0].getMonth()]} – ${dates[6].getDate()} ${MONTHS[dates[6].getMonth()]}`}</T>
+            <IconBtn name="chevron" size={18} onPress={() => setWeekOffset((w) => Math.min(0, w + 1))} />
+          </Row>
+          <View style={styles.week}>
+            {dates.map((d, i) => {
+              const ws = worksOn(keyOf(i));
+              const on = i === day;
+              const isToday = keyOf(i) === dateKey(now);
+              return (
+                <Pressable key={i} onPress={() => { tap(); setDay(i as typeof day); }} style={[styles.dayCol, on && styles.dayOn]}>
+                  <T v="eyebrow" style={{ color: on ? C.ink : isToday ? C.amber : C.champagne, fontSize: 10 }}>{DAY_SHORT[i]}</T>
+                  <Text style={{ fontFamily: F.semi, fontSize: 13, marginTop: 4, color: on ? C.ink : C.ivory70 }}>{d.getDate()}</Text>
+                  <View style={{ marginTop: 8, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+                    {ws.length > 0 ? <Icon name={iconOf(ws[0].title)} size={18} color={on ? C.ink : C.ivory} /> : <View style={[styles.dash, on && { backgroundColor: 'rgba(0,0,0,0.25)' }]} />}
+                  </View>
+                  <T style={{ fontFamily: F.semi, fontSize: 10, marginTop: 6, color: on ? C.ink : C.ivory50 }}>{ws.length > 1 ? `${ws.length} séances` : ws.length ? `${Math.round(ws[0].durationSec / 60)}′` : '—'}</T>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Glass style={{ marginTop: S.md }} blur>
+            <T v="eyebrow">{DAY_NAME[day]} {dates[day].getDate()} {MONTHS[dates[day].getMonth()]}{dayKey === dateKey(now) ? ' · aujourd’hui' : ''}</T>
+            {dayWorks.length === 0 ? (
+              <T v="body" style={{ marginTop: 8 }}>{future ? 'Pas encore de séance ce jour.' : 'Aucune séance notée ce jour.'}</T>
+            ) : (
+              dayWorks.map((w, i) => (
+                <View key={w.id} style={[{ paddingTop: 12 }, i > 0 && { marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.separator }]}>
+                  <Row style={{ gap: 8 }}>
+                    <T v="title" style={{ flex: 1, fontSize: 20 }}>{w.title}</T>
+                    <IconBtn name="trash" size={15} color={C.ivory30} onPress={() => removeWorkout(w.id)} />
+                  </Row>
+                  <T v="small" style={{ marginTop: 2 }}>{w.durationSec ? `${Math.round(w.durationSec / 60)} min` : ''}{w.rpe ? ` · effort ${w.rpe}/10` : ''}</T>
+                  {(w.exercises ?? []).map((e, j) => (
+                    <Row key={j} style={{ gap: 10, marginTop: 8 }}>
+                      <View style={styles.badge}><T style={{ fontFamily: F.semi, fontSize: 11, color: C.champagne }}>{e.sets}×{e.reps}</T></View>
+                      <T v="label" style={{ flex: 1, fontSize: 14 }}>{e.name}</T>
+                      <T v="small">{e.kg ? `${String(e.kg).replace('.', ',')} kg` : 'poids du corps'}</T>
+                    </Row>
+                  ))}
+                  {w.notes ? <T v="small" style={{ marginTop: 6, fontStyle: 'italic' }}>« {w.notes} »</T> : null}
+                </View>
+              ))
+            )}
+            {!future && <Btn label={dayWorks.length ? 'Ajouter une autre séance' : 'Noter ma séance'} icon="plus" style={{ marginTop: S.md }} kind={dayWorks.length ? 'ghost' : 'primary'} onPress={() => setLogOpen(true)} />}
+          </Glass>
+
+          <SectionTitle eyebrow={MONTHS[now.getMonth()]} title="Ce mois-ci" />
+          <Row style={{ gap: 10 }}>
+            <SmallStat label="Séances" value={String(monthW.length)} />
+            <SmallStat label="Minutes" value={String(Math.round(monthW.reduce((a, w) => a + w.durationSec, 0) / 60))} />
+            <SmallStat label="Records" value={String(recs.length)} />
+          </Row>
+        </>
+      ) : (
+        <>
+          <Row style={{ justifyContent: 'space-between', marginTop: S.lg }}>
+            <T v="small" style={{ flex: 1 }}>Calculés sur toutes tes séances notées. Un record tombe tout seul quand tu soulèves plus.</T>
+            <Btn small label="Ajouter" icon="plus" onPress={() => setRecOpen({})} />
+          </Row>
+          {recs.length === 0 ? (
+            <Glass style={{ marginTop: S.md }}><T v="body">Aucun record pour l’instant. Note une séance avec tes charges, ou ajoute un record que tu connais déjà.</T></Glass>
+          ) : (
+            <Glass style={{ marginTop: S.md, paddingVertical: 6 }}>
+              {recs.map((r, i) => {
+                const gain = r.first && (r.kg ?? 0) > (r.first.kg ?? 0) ? `+${String((r.kg ?? 0) - (r.first.kg ?? 0)).replace('.', ',')} kg depuis ${r.first.date.slice(5).split('-').reverse().join('/')}` : r.first && r.reps > r.first.reps && !r.kg ? `+${r.reps - r.first.reps} rép.` : '';
+                return (
+                  <Pressable key={r.name} onPress={() => setRecOpen({ name: r.name })} style={[styles.rec, i > 0 && styles.sep]}>
+                    <View style={{ flex: 1 }}>
+                      <T v="label">{r.name}</T>
+                      <T v="small">{r.date.slice(5).split('-').reverse().join('/')}{gain ? ` · ${gain}` : ''}</T>
+                    </View>
+                    <Text style={styles.recVal}>{fmtRec(r)}</Text>
+                  </Pressable>
+                );
+              })}
+            </Glass>
+          )}
+          {manual.length > 0 && (
+            <>
+              <SectionTitle eyebrow="Ajoutés à la main" title="Mes records saisis" />
+              <Glass style={{ paddingVertical: 6 }}>
+                {manual.map((p, i) => (
+                  <Row key={p.id} style={[{ paddingVertical: 11, gap: 10 }, i > 0 && styles.sep]}>
+                    <T v="label" style={{ flex: 1 }}>{p.name}</T>
+                    <T v="small">{fmtRec(p)}</T>
+                    <IconBtn name="trash" size={14} color={C.ivory30} onPress={() => removePr(p.id)} />
+                  </Row>
+                ))}
+              </Glass>
+            </>
+          )}
+        </>
+      )}
+
+      <Tagline text="Ce que tu fais compte." sub="Ta boxe et tes défis s’adaptent à ce que tu notes ici." />
+
+      <LogWorkoutSheet visible={logOpen} day={dayKey} dayLabel={dayLabel} onClose={() => setLogOpen(false)} onSaved={(h) => { setFresh(h); if (h.length) setSeg('seances'); }} />
+      <RecordSheet visible={!!recOpen} name={recOpen?.name} onClose={() => setRecOpen(null)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  week: { flexDirection: 'row', gap: 6, marginTop: S.md },
-  dayCol: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: 999, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },
+  week: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  dayCol: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 999, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },
   dayOn: { backgroundColor: C.champagne, borderColor: C.champagne },
-  doneDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.sage, marginTop: 6 },
-  setsBadge: { width: 34, height: 28, borderRadius: 14, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  note: { gap: 8, marginTop: S.md, padding: 12, borderRadius: 14, backgroundColor: 'rgba(157,184,160,0.10)', alignItems: 'flex-start' },
-  pill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
-  pick: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, backgroundColor: C.ivory06 },
+  dash: { width: 10, height: 2, borderRadius: 1, backgroundColor: C.ivory30 },
+  badge: { minWidth: 48, height: 26, borderRadius: 13, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  rec: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
+  recVal: { fontFamily: F.bold, fontSize: 17, color: C.champagne, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
 });

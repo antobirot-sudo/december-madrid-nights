@@ -5,7 +5,7 @@ import { DEFAULT_FACE, DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_
 import { DEFAULT_REWARDS } from './data/advent';
 import { BOXING_DEFAULT_DATE } from './data/boxing';
 import { AppData, adventPoints, emptyLog } from './lib/logic';
-import { BoxingCheckin, BoxingLog, BoxingTest, DayLog, Exercise, GoalStatus, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
+import { PersonalRecord, BoxingCheckin, BoxingLog, BoxingTest, DayLog, Exercise, GoalStatus, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
 import { uid } from './lib/time';
 import { fetchSheet } from './lib/sheetSync';
 
@@ -28,9 +28,12 @@ export const initialData = (): AppData => ({
   face: clone(DEFAULT_FACE),
   boxing: { date: BOXING_DEFAULT_DATE, checkins: {}, sessions: [], tests: [] },
   adventOpened: {},
+  prs: [],
 });
 
 interface Actions {
+  addPr: (p: Omit<PersonalRecord, 'id'>) => void;
+  removePr: (id: string) => void;
   setCheckin: (day: string, p: Partial<BoxingCheckin>) => void;
   logBoxing: (e: BoxingLog) => void;
   removeBoxing: (day: string) => void;
@@ -214,6 +217,8 @@ export const useStore = create<Store>()(
       removeFacePhoto: (uri) => set((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })),
       setFaceReminder: (v) => set((s) => ({ face: { ...s.face, weeklyReminder: v } })),
 
+      addPr: (p) => set((s) => ({ prs: [{ ...p, id: uid() }, ...s.prs] })),
+      removePr: (id) => set((s) => ({ prs: s.prs.filter((x) => x.id !== id) })),
       setCheckin: (day, p) => set((s) => ({ boxing: { ...s.boxing, checkins: { ...s.boxing.checkins, [day]: { ...{ energy: 3, soreness: 2 }, ...(s.boxing.checkins[day] ?? {}), ...p } as BoxingCheckin } } })),
       logBoxing: (e) => set((s) => {
         const l = s.logs[e.date] ?? emptyLog();
@@ -231,7 +236,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'december-madrid-nights',
-      version: 7,
+      version: 8,
       storage: createJSONStorage(() => AsyncStorage),
       // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
@@ -308,6 +313,7 @@ export const useStore = create<Store>()(
           // v7 : les défis 1 à 7 rattrapés comptent plein tarif
           if (p.advent) p.advent = Object.fromEntries(Object.entries(p.advent).map(([d, e]) => [d, Number(d) <= 7 && e.late ? { ...e, points: adventPoints(Number(d), true) } : e]));
         }
+        if (version < 8) p.prs = p.prs ?? [];
         return p;
       },
       partialize: (s) => ({
@@ -327,6 +333,7 @@ export const useStore = create<Store>()(
         face: s.face,
         boxing: s.boxing,
         adventOpened: s.adventOpened,
+        prs: s.prs,
       }),
       // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
       merge: (persisted, current) => {
@@ -358,4 +365,5 @@ export const dataOf = (s: Store): AppData => ({
   face: s.face,
   boxing: s.boxing,
   adventOpened: s.adventOpened,
+  prs: s.prs,
 });

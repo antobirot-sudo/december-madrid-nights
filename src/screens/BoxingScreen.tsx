@@ -147,7 +147,7 @@ export default function BoxingScreen() {
         </Row>
       </Glass>
 
-      <Btn label="Programme muscu" icon="sport" kind="ghost" style={{ marginTop: S.md }} onPress={() => nav.navigate('Training')} />
+      <Btn label="Ma muscu" icon="sport" kind="ghost" style={{ marginTop: S.md }} onPress={() => nav.navigate('Training')} />
 
       <RoundTimer visible={!!timer} onClose={() => setTimer(null)} title={timer?.title ?? ''} rounds={timer?.rounds ?? null} themes={timer?.title.startsWith('Shadow') ? plan.themes : undefined} />
       <ReflexTest visible={reflex} onClose={() => setReflex(false)} day={key} />

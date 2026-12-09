@@ -1,6 +1,6 @@
 /* Moteur Road to Boxing : la séance du jour dépend du sommeil, de la forme ressentie,
    de la charge des jours précédents et de la séance muscu déjà prévue. */
-import { AppData, logFor, sportFor } from './logic';
+import { AppData, logFor } from './logic';
 import { addDays, dateKey, parseKey, sleepDuration, weekdayOf } from './time';
 import { BoxSession, Focus, GOALS, QUALITIES, Quality, SESSIONS, SHADOW_THEMES, TestId, TESTS } from '../data/boxing';
 import { BoxingTest } from '../types';
@@ -68,16 +68,18 @@ export interface DayPlan {
 
 export function boxingPlan(data: AppData, d: Date): DayPlan {
   const ready = readiness(data, d);
-  const sport = sportFor(data, d);
+  const todayKey = dateKey(d);
+  const doneToday = data.workouts.find((w) => w.date === todayKey && w.status !== 'rest');
+  const yMuscuHard = data.workouts.some((w) => w.date === dateKey(addDays(d, -1)) && w.status !== 'rest' && (w.rpe ?? 0) >= 7);
   const yFocus = focusOf(data, dateKey(addDays(d, -1)));
-  const yHard = effortOf(data, dateKey(addDays(d, -1))) >= 7;
+  const yHard = effortOf(data, dateKey(addDays(d, -1))) >= 7 || yMuscuHard;
   let focus: Focus;
   let why: string;
   if (weekdayOf(d) === 2) { focus = 'recup'; why = 'Mercredi, c’est ton jour de repos.'; }
   else if (ready.score < 35) { focus = 'recup'; why = 'Ton corps a besoin de récupérer aujourd’hui.'; }
-  else if (sport.session) {
+  else if (doneToday) {
     focus = ready.score < 50 ? 'recup' : 'complement';
-    why = ready.score < 50 ? `Forme moyenne : fais ta séance « ${sport.session.title} » légère, puis récupère.` : `Ta séance « ${sport.session.title} » est déjà prévue : la boxe vient en complément.`;
+    why = ready.score < 50 ? `Forme moyenne : tu as déjà fait « ${doneToday.title} », la boxe reste légère.` : `Tu as déjà fait « ${doneToday.title} » aujourd’hui : la boxe vient en complément.`;
   } else if (ready.score < 60 || yHard) {
     focus = 'technique';
     why = yHard ? 'Séance dure hier : on travaille la technique sans se cramer.' : 'Forme correcte : technique et agilité, intensité modérée.';

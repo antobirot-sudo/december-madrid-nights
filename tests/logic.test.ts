@@ -14,7 +14,7 @@ const fresh = (): AppData => ({
   settings: { ...clone(DEFAULT_SETTINGS), name: 'Antony', onboarded: true },
   modes: clone(DEFAULT_MODES), sessions: clone(DEFAULT_SESSIONS), habits: clone(DEFAULT_HABITS),
   logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [], sheetRows: [], sheetSync: {}, face: { goals: [], photos: [], weeklyReminder: true },
-  boxing: { date: '2026-12-22', checkins: {}, sessions: [], tests: [] }, adventOpened: {},
+  boxing: { date: '2026-12-22', checkins: {}, sessions: [], tests: [] }, adventOpened: {}, prs: [],
 });
 
 let passed = 0;
@@ -260,10 +260,11 @@ test('Boxe : mercredi = récupération', () => {
   assert.equal(boxingPlan(fresh(), WED).session.focus, 'recup');
 });
 
-test('Boxe : séance muscu prévue → complément boxe, nuit très courte → récup', () => {
+test('Boxe : muscu notée aujourd’hui → complément boxe, nuit très courte → récup', () => {
   const d = fresh();
+  d.workouts.push({ id: 'w1', date: '2026-12-07', sessionId: 'x', title: 'Pecs', status: 'done', durationSec: 2400, setsDone: 10, setsPlanned: 10 });
   d.logs['2026-12-07'] = { done: {}, postponed: {}, habits: {}, sleep: { bed: '23:00', wake: '07:00' } };
-  assert.equal(boxingPlan(d, MON).session.focus, 'complement'); // lundi : séance push prévue
+  assert.equal(boxingPlan(d, MON).session.focus, 'complement'); // séance notée ce jour
   d.logs['2026-12-07'].sleep = { bed: '02:30', wake: '07:00' };
   d.boxing.checkins['2026-12-07'] = { energy: 1, soreness: 4 };
   assert.equal(boxingPlan(d, MON).session.focus, 'recup');
@@ -272,7 +273,6 @@ test('Boxe : séance muscu prévue → complément boxe, nuit très courte → r
 test('Boxe : en forme sans muscu → séance intense, jamais le même thème que la veille', () => {
   const d = fresh();
   const THU = new Date(2026, 11, 10);
-  d.modes.intense.sport[3] = 'rest';
   d.logs['2026-12-10'] = { done: {}, postponed: {}, habits: {}, sleep: { bed: '22:30', wake: '07:15' } };
   d.boxing.checkins['2026-12-10'] = { energy: 5, soreness: 1 };
   d.boxing.sessions.push({ date: '2026-12-09', focus: 'cardio', minutes: 30, effort: 5 });
@@ -305,3 +305,13 @@ test('Défi « lever tôt » : rappel la veille à 20:00 avec heures de coucher 
 });
 
 console.log(`\n${passed} tests OK`);
+
+test('Records : meilleure charge par exercice, nouveau record détecté', async () => {
+  const { recordsOf, newRecords } = await import('../src/lib/records');
+  const d = fresh();
+  d.workouts.push({ id: 'w2', date: '2026-12-01', sessionId: 'x', title: 'Pecs', status: 'done', durationSec: 0, setsDone: 3, setsPlanned: 3, exercises: [{ name: 'Développé couché', sets: 3, reps: 8, kg: 60 }, { name: 'Pompes', sets: 3, reps: 20 }] });
+  d.prs.push({ id: 'p1', name: 'développé couché', kg: 70, reps: 3, date: '2026-11-20' });
+  const r = recordsOf(d).find((x) => x.name.toLowerCase() === 'développé couché')!;
+  assert.equal(r.kg, 70);
+  assert.equal(newRecords(d, [{ name: 'Développé couché', kg: 72.5, reps: 1 }, { name: 'Pompes', reps: 18 }]).length, 1);
+});

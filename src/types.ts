@@ -75,7 +75,13 @@ export interface DayLog {
   energy?: number;
 }
 
+export interface LoggedExercise { name: string; sets: number; reps: number; kg?: number }
+export interface PersonalRecord { id: string; name: string; kg?: number; reps: number; date: string }
+
 export interface WorkoutEntry {
+  /** Séances combinées dans cette entrée (ex. « Pecs » + « Abdos ») */
+  parts?: string[];
+  exercises?: LoggedExercise[];
   id: string;
   date: string;
   sessionId: string;
