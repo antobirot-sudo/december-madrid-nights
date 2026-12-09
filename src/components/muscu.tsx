@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F, S } from '../theme';
 import { Btn, Chip, Field, IconBtn, Row, Sheet, Stepper, T, success, tap } from './ui';
 import { Icon } from './Icon';
@@ -87,7 +87,7 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
             <T v="small" style={{ flex: 1 }}>{combo ? 'Combo : touche plusieurs séances, elles s’additionnent.' : 'Touche la séance que tu as faite.'}</T>
             <Chip label="Combo" icon="bolt" active={combo} onPress={() => { setCombo(!combo); if (combo) setSel((c) => c.slice(0, 1)); }} />
           </Row>
-          <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+          <View>
             <View style={{ gap: 8 }}>
               {templates.map((t) => {
                 const on = sel.includes(t.id);
@@ -105,7 +105,7 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
                 <T v="h3" style={{ flex: 1, color: custom ? C.ink : C.ivory }}>Personnaliser : ma propre séance</T>
               </Pressable>
             </View>
-          </ScrollView>
+          </View>
           {custom && <Field value={title} onChangeText={setTitle} placeholder="Nom (ex. Pecs lourds, Salle avec Léo…)" style={{ marginTop: 10 }} />}
           <T v="eyebrow" style={{ marginTop: S.md }}>Durée</T>
           <Row style={{ marginTop: 8 }}>
@@ -126,7 +126,7 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
         </>
       ) : (
         <>
-          <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator={false}>
+          <View>
             {rows.map((r, i) => (
               <View key={r.key} style={[styles.row, i > 0 && styles.sep]}>
                 <Row style={{ gap: 8 }}>
@@ -146,7 +146,7 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
                 <Chip key={n} label={n} onPress={() => { const last = lastLoad(data, n); setRows((x) => [...x, { key: nk(), name: n, sets: 3, reps: last?.reps ?? 10, kg: last?.kg }]); }} />
               ))}
             </Row>
-          </ScrollView>
+          </View>
           <Row style={{ gap: 10, marginTop: S.md, flexWrap: 'wrap' }}>
             <Stepper value={minutes} onChange={setMinutes} step={5} min={5} max={240} format={(n) => `${n} min`} />
             <Stepper value={rpe} onChange={setRpe} min={1} max={10} format={(n) => `effort ${n}/10`} />
