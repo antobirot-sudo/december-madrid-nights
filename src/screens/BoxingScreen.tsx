@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F, S } from '../theme';
 import { PosterTitle, Screen, useData } from '../components/layout';
 import { Btn, Glass, Row, SectionTitle, T, useNow } from '../components/ui';
-import { AnimRing, Rise } from '../components/anim';
+import { AnimRing, Press, Rise } from '../components/anim';
 import { Icon } from '../components/Icon';
 import { Dots, EffortSheet, ReflexTest, RoundTimer, TestSheet } from '../components/boxing';
 import { useStore } from '../store';
@@ -33,20 +33,10 @@ export default function BoxingScreen() {
   const r = plan.ready;
 
   return (
-    <Screen title="Road to Boxing" scene="night" heroHeight={360} hero={<PosterTitle top="Road to" gold="Boxing" sub={j > 0 ? `J-${j} avant le ring avec ton oncle` : 'C’est le moment. Garde haute.'} />}>
-      <Pressable onPress={() => nav.navigate('Training')} accessibilityLabel="Ma muscu">
-        <Glass style={{ marginBottom: S.md }}>
-          <Row style={{ gap: 12 }}>
-            <Icon name="sport" size={22} color={C.champagne} />
-            <View style={{ flex: 1 }}>
-              <T v="h3">Ma muscu</T>
-              <T v="small">Noter ma séance · mes records</T>
-            </View>
-            <Icon name="chevron" size={18} color={C.ivory50} />
-          </Row>
-        </Glass>
-      </Pressable>
-
+    <Screen title="Road to Boxing" scene="night" heroHeight={360} hero={<><PosterTitle top="Road to" gold="Boxing" sub={j > 0 ? `J-${j} avant le ring avec ton oncle` : 'C’est le moment. Garde haute.'} />
+      <Press onPress={() => nav.navigate('Training')} scaleTo={0.9} accessibilityLabel="Ma muscu" style={{ position: 'absolute', top: 58, right: 20, width: 44, height: 44, borderRadius: 22, backgroundColor: C.champagne, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="sport" size={22} color={C.ink} />
+      </Press></>}>
       {/* Forme du jour */}
       <Rise>
         <Glass blur strong>

@@ -31,6 +31,11 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
   const [custom, setCustom] = useState(false);
   const [title, setTitle] = useState('');
 
+  useEffect(() => {
+    const d = templates.filter((t) => sel.includes(t.id)).reduce((a, t) => a + t.durationMin, 0);
+    if (d > 0) setMinutes(d);
+  }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => { if (visible) { setStep('pick'); setCombo(false); setSel([]); setRows([]); setMinutes(45); setRpe(6); setCustom(false); setTitle(''); } }, [visible]);
 
   const toggle = (id: string) => {
@@ -49,7 +54,6 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
     }
     if (custom && list.length === 0) list.push({ key: nk(), name: '', sets: 3, reps: 10 });
     setRows(list);
-    setMinutes(Math.max(10, chosen.reduce((a, t) => a + t.durationMin, 0) || 45));
     setStep('edit');
   };
 
@@ -103,7 +107,22 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
             </View>
           </ScrollView>
           {custom && <Field value={title} onChangeText={setTitle} placeholder="Nom (ex. Pecs lourds, Salle avec Léo…)" style={{ marginTop: 10 }} />}
-          <Btn label={sel.length > 1 ? `Continuer · ${sel.length} séances` : 'Continuer'} icon="chevron" style={{ marginTop: S.md }} onPress={goEdit} disabled={sel.length === 0 && !custom} />
+          <T v="eyebrow" style={{ marginTop: S.md }}>Durée</T>
+          <Row style={{ marginTop: 8 }}>
+            <Stepper value={minutes} onChange={setMinutes} step={5} min={5} max={240} format={(n) => `${n} min`} />
+          </Row>
+          <T v="eyebrow" style={{ marginTop: S.md }}>Difficulté : {rpe}/10</T>
+          <Row style={{ gap: 4, marginTop: 8 }}>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+              <Pressable key={n} onPress={() => { tap(); setRpe(n); }} style={[styles.num, n === rpe && styles.numOn]}>
+                <T style={{ fontFamily: F.semi, fontSize: 14, color: n === rpe ? C.ink : C.ivory70 }}>{n}</T>
+              </Pressable>
+            ))}
+          </Row>
+          <Btn label="Enregistrer" icon="check" style={{ marginTop: S.lg }} onPress={save} disabled={sel.length === 0 && !custom} />
+          <Pressable onPress={goEdit} disabled={sel.length === 0 && !custom} style={{ alignSelf: 'center', marginTop: 12, opacity: sel.length === 0 && !custom ? 0.4 : 1 }}>
+            <T v="small" style={{ color: C.champagne }}>Ajouter les charges (facultatif, pour les records)</T>
+          </Pressable>
         </>
       ) : (
         <>
@@ -175,6 +194,8 @@ export function RecordSheet({ visible, name: initial, onClose }: { visible: bool
 const styles = StyleSheet.create({
   pick: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 999, borderWidth: 1, borderColor: C.ivory12, backgroundColor: C.ivory06 },
   pickOn: { borderColor: C.champagne, backgroundColor: C.champagne },
+  num: { flex: 1, height: 36, borderRadius: 18, backgroundColor: C.ivory06, alignItems: 'center', justifyContent: 'center' },
+  numOn: { backgroundColor: C.champagne },
   box: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.ivory30, alignItems: 'center', justifyContent: 'center' },
   row: { paddingVertical: 12 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.separator },
