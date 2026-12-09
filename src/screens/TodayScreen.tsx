@@ -272,6 +272,7 @@ export default function TodayScreen() {
         ) : (
           <Btn label="Voir la séance" icon="play" style={{ marginTop: S.md }} onPress={() => nav.navigate('Tabs', { screen: 'Sport' })} />
         )}
+        <Btn label="Ma muscu : noter ma séance" icon="sport" kind="ghost" style={{ marginTop: 8 }} onPress={() => nav.navigate('Training')} />
       </Glass>
 
       {/* 4 — Face Care */}

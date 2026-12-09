@@ -34,6 +34,19 @@ export default function BoxingScreen() {
 
   return (
     <Screen title="Road to Boxing" scene="night" heroHeight={360} hero={<PosterTitle top="Road to" gold="Boxing" sub={j > 0 ? `J-${j} avant le ring avec ton oncle` : 'C’est le moment. Garde haute.'} />}>
+      <Pressable onPress={() => nav.navigate('Training')} accessibilityLabel="Ma muscu">
+        <Glass style={{ marginBottom: S.md }}>
+          <Row style={{ gap: 12 }}>
+            <Icon name="sport" size={22} color={C.champagne} />
+            <View style={{ flex: 1 }}>
+              <T v="h3">Ma muscu</T>
+              <T v="small">Noter ma séance · mes records</T>
+            </View>
+            <Icon name="chevron" size={18} color={C.ivory50} />
+          </Row>
+        </Glass>
+      </Pressable>
+
       {/* Forme du jour */}
       <Rise>
         <Glass blur strong>
