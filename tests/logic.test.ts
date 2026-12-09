@@ -14,7 +14,7 @@ const fresh = (): AppData => ({
   settings: { ...clone(DEFAULT_SETTINGS), name: 'Antony', onboarded: true },
   modes: clone(DEFAULT_MODES), sessions: clone(DEFAULT_SESSIONS), habits: clone(DEFAULT_HABITS),
   logs: {}, workouts: [], shopping: clone(DEFAULT_SHOPPING), journal: {}, advent: {}, rewards: [], redemptions: [], sheetRows: [], sheetSync: {}, face: { goals: [], photos: [], weeklyReminder: true },
-  boxing: { date: '2026-12-22', checkins: {}, sessions: [], tests: [] }, adventOpened: {}, prs: [],
+  boxing: { date: '2026-12-22', checkins: {}, sessions: [], tests: [] }, adventOpened: {}, prs: [], disciplines: [],
 });
 
 let passed = 0;

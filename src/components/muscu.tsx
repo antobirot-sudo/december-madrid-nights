@@ -5,7 +5,7 @@ import { Btn, Chip, Field, IconBtn, Row, Sheet, Stepper, T, success, tap } from 
 import { Icon } from './Icon';
 import { useStore } from '../store';
 import { useData } from './layout';
-import { LoggedExercise } from '../types';
+import { LoggedExercise, Session } from '../types';
 import { allTemplates, firstNumber } from '../data/muscu';
 import { lastLoad, newRecords, recordsOf } from '../lib/records';
 
@@ -21,7 +21,13 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
   const addWorkout = useStore((s) => s.addWorkout);
   const updateLog = useStore((s) => s.updateLog);
   const modes = useStore((s) => s.modes);
-  const templates = useMemo(() => allTemplates(data.sessions), [data.sessions]);
+  const addDiscipline = useStore((s) => s.addDiscipline);
+  const removeDiscipline = useStore((s) => s.removeDiscipline);
+  const [newDisc, setNewDisc] = useState<string | null>(null);
+  const templates = useMemo(() => [
+    ...allTemplates(data.sessions),
+    ...data.disciplines.map((n): Session => ({ id: `disc-${n}`, title: n, type: 'strength', durationMin: 45, slot: 'flex', focus: 'Discipline', exercises: [] })),
+  ], [data.sessions, data.disciplines]);
   const [step, setStep] = useState<'pick' | 'edit'>('pick');
   const [combo, setCombo] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
@@ -92,14 +98,25 @@ export function LogWorkoutSheet({ visible, day, dayLabel, onClose, onSaved }: { 
               {templates.map((t) => {
                 const on = sel.includes(t.id);
                 return (
-                  <Pressable key={t.id} onPress={() => toggle(t.id)} style={[styles.pick, on && styles.pickOn]}>
+                  <Pressable key={t.id} onPress={() => toggle(t.id)} onLongPress={t.id.startsWith('disc-') ? () => { removeDiscipline(t.title); setSel((c) => c.filter((x) => x !== t.id)); } : undefined} style={[styles.pick, on && styles.pickOn]}>
                     <Icon name={TYPE_ICON[t.type] ?? 'sport'} size={18} color={on ? C.ink : C.champagne} />
                     <T v="h3" style={{ flex: 1, color: on ? C.ink : C.ivory }}>{t.title}</T>
                     {combo && <View style={[styles.box, on && { backgroundColor: C.ink, borderColor: C.ink }]}>{on && <Icon name="check" size={13} color={C.champagne} stroke={2.6} />}</View>}
-                    {!combo && <T v="small" style={{ color: on ? C.ink : C.ivory50 }}>{t.durationMin} min</T>}
+                    {!combo && <T v="small" style={{ color: on ? C.ink : C.ivory50 }}>{t.id.startsWith('disc-') ? 'ma discipline' : `${t.durationMin} min`}</T>}
                   </Pressable>
                 );
               })}
+              {newDisc === null ? (
+                <Pressable onPress={() => { tap(); setNewDisc(''); }} style={[styles.pick, { borderStyle: 'dashed' }]}>
+                  <Icon name="plus" size={18} color={C.champagne} />
+                  <T v="h3" style={{ flex: 1 }}>Ajouter une discipline</T>
+                </Pressable>
+              ) : (
+                <Row style={{ gap: 8 }}>
+                  <View style={{ flex: 1 }}><Field value={newDisc} onChangeText={setNewDisc} placeholder="Ex. Foot, Hand, Course à pied…" autoFocus /></View>
+                  <Btn small label="Ajouter" icon="check" disabled={!newDisc.trim()} onPress={() => { const n = newDisc.trim(); addDiscipline(n); setSel((c) => (combo ? [...c, `disc-${n}`] : [`disc-${n}`])); setNewDisc(null); success(); }} />
+                </Row>
+              )}
               <Pressable onPress={() => { tap(); setCustom(!custom); }} style={[styles.pick, custom && styles.pickOn, { borderStyle: 'dashed' }]}>
                 <Icon name="edit" size={18} color={custom ? C.ink : C.champagne} />
                 <T v="h3" style={{ flex: 1, color: custom ? C.ink : C.ivory }}>Personnaliser : ma propre séance</T>

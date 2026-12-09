@@ -29,9 +29,12 @@ export const initialData = (): AppData => ({
   boxing: { date: BOXING_DEFAULT_DATE, checkins: {}, sessions: [], tests: [] },
   adventOpened: {},
   prs: [],
+  disciplines: [],
 });
 
 interface Actions {
+  addDiscipline: (name: string) => void;
+  removeDiscipline: (name: string) => void;
   addPr: (p: Omit<PersonalRecord, 'id'>) => void;
   removePr: (id: string) => void;
   setCheckin: (day: string, p: Partial<BoxingCheckin>) => void;
@@ -217,6 +220,8 @@ export const useStore = create<Store>()(
       removeFacePhoto: (uri) => set((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })),
       setFaceReminder: (v) => set((s) => ({ face: { ...s.face, weeklyReminder: v } })),
 
+      addDiscipline: (name) => set((s) => (s.disciplines.some((d) => d.toLowerCase() === name.toLowerCase()) ? s : { disciplines: [...s.disciplines, name] })),
+      removeDiscipline: (name) => set((s) => ({ disciplines: s.disciplines.filter((d) => d !== name) })),
       addPr: (p) => set((s) => ({ prs: [{ ...p, id: uid() }, ...s.prs] })),
       removePr: (id) => set((s) => ({ prs: s.prs.filter((x) => x.id !== id) })),
       setCheckin: (day, p) => set((s) => ({ boxing: { ...s.boxing, checkins: { ...s.boxing.checkins, [day]: { ...{ energy: 3, soreness: 2 }, ...(s.boxing.checkins[day] ?? {}), ...p } as BoxingCheckin } } })),
@@ -236,7 +241,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'december-madrid-nights',
-      version: 8,
+      version: 9,
       storage: createJSONStorage(() => AsyncStorage),
       // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
@@ -314,6 +319,7 @@ export const useStore = create<Store>()(
           if (p.advent) p.advent = Object.fromEntries(Object.entries(p.advent).map(([d, e]) => [d, Number(d) <= 7 && e.late ? { ...e, points: adventPoints(Number(d), true) } : e]));
         }
         if (version < 8) p.prs = p.prs ?? [];
+        if (version < 9) p.disciplines = p.disciplines ?? [];
         return p;
       },
       partialize: (s) => ({
@@ -334,6 +340,7 @@ export const useStore = create<Store>()(
         boxing: s.boxing,
         adventOpened: s.adventOpened,
         prs: s.prs,
+        disciplines: s.disciplines,
       }),
       // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
       merge: (persisted, current) => {
@@ -366,4 +373,5 @@ export const dataOf = (s: Store): AppData => ({
   boxing: s.boxing,
   adventOpened: s.adventOpened,
   prs: s.prs,
+  disciplines: s.disciplines,
 });

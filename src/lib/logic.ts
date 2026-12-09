@@ -22,6 +22,7 @@ export interface AppData {
   boxing: BoxingState;
   adventOpened: Record<number, boolean>;
   prs: PersonalRecord[];
+  disciplines: string[];
 }
 
 export const emptyLog = (): DayLog => ({ done: {}, postponed: {}, habits: {} });
