@@ -22,15 +22,14 @@ export async function configureNotifications() {
   });
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Routines',
-      description: 'Rappels de tes routines DECEMBER',
+      name: 'Rappels',
+      description: 'Séance du jour et défis de l’Avent',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 180, 120, 180],
-      lightColor: '#D2BC90',
+      lightColor: '#8FB0CF',
     });
   }
   await Notifications.setNotificationCategoryAsync(CATEGORY, [
-    { identifier: 'done', buttonTitle: 'Fait ✓', options: { opensAppToForeground: true } },
     { identifier: 'snooze5', buttonTitle: '+5 min', options: { opensAppToForeground: true } },
     { identifier: 'snooze15', buttonTitle: '+15 min', options: { opensAppToForeground: true } },
     { identifier: 'snooze30', buttonTitle: '+30 min', options: { opensAppToForeground: true } },
@@ -118,7 +117,7 @@ export async function sendTest(name: string) {
   await Notifications.scheduleNotificationAsync({
     identifier: `test_${Date.now()}`,
     content: {
-      title: 'DECEMBER · Madrid Nights',
+      title: 'NIVAL',
       body: `Test réussi${name ? ', ' + name : ''}. Tes rappels arriveront comme celui-ci.`,
       categoryIdentifier: CATEGORY,
       data: { test: true },

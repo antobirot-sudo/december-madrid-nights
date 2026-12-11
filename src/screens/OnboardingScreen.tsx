@@ -1,77 +1,34 @@
-import React, { useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, S } from '../theme';
-import { Scene } from '../components/Scene';
-import { PosterTitle } from '../components/layout';
-import { Btn, Field, Glass, Row, SettingRow, T, TimePill, TimeSheet } from '../components/ui';
-import { ModePicker } from '../components/sheets';
+import { C, DISPLAY_SCALE, F, IS_DARK, S, photo } from '../theme';
+import { Btn, Field, Glass, T } from '../components/ui';
 import { useStore } from '../store';
 import { NOTIF_SUPPORTED, requestPermission } from '../lib/notifications';
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
-  const st = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
-  const [step, setStep] = useState(0);
-  const [pick, setPick] = useState<null | 'schoolStart' | 'schoolEnd'>(null);
-  const fade = useRef(new Animated.Value(1)).current;
-
-  const go = (n: number) => {
-    Animated.timing(fade, { toValue: 0, duration: 180, useNativeDriver: true, easing: Easing.out(Easing.quad) }).start(() => {
-      setStep(n);
-      Animated.timing(fade, { toValue: 1, duration: 360, useNativeDriver: true, easing: Easing.out(Easing.cubic) }).start();
-    });
-  };
-
-  const scenes = ['evening', 'dawn', 'night'] as const;
-
+  const [name, setName] = useState(useStore.getState().settings.name ?? '');
   return (
-    <View style={{ flex: 1, backgroundColor: C.night }}>
-      <View style={StyleSheet.absoluteFill}>
-        <Scene name={scenes[step]} height={1000} />
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Image source={photo(0).sharp} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <LinearGradient colors={IS_DARK ? ['rgba(14,23,33,0.2)', 'rgba(14,23,33,0.95)'] : ['rgba(242,236,228,0.1)', 'rgba(242,236,228,0.97)']} locations={[0.2, 0.75]} style={StyleSheet.absoluteFill} />
+      <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: S.lg, paddingBottom: insets.bottom + S.lg }}>
+        <Text style={styles.brand}>NIVAL</Text>
+        <T v="italic" style={{ marginBottom: S.lg }}>Train. Recover. Evolve.</T>
+        <Glass strong>
+          <T v="h3">Comment t’appelles-tu ?</T>
+          <Field value={name} onChangeText={setName} placeholder="Prénom" style={{ marginTop: 10 }} />
+          <Btn label="Entrer" style={{ marginTop: S.md }} disabled={!name.trim()} onPress={async () => { if (NOTIF_SUPPORTED) await requestPermission().catch(() => {}); setSettings({ onboarded: true, name: name.trim() }); }} />
+        </Glass>
       </View>
-      <Animated.View style={{ flex: 1, opacity: fade, paddingTop: insets.top + S.xl, paddingBottom: insets.bottom + S.lg, paddingHorizontal: S.lg, justifyContent: 'flex-end' }}>
-        {step === 0 && (
-          <>
-            <PosterTitle top="December" gold="Madrid Nights" sub="Ton mois de décembre" />
-            <T v="body" style={{ marginTop: S.md, maxWidth: 320 }}>Tes routines, ton sport, ton sommeil et tes journées, réunis pour un mois de décembre solide et lumineux.</T>
-            <Btn label="Commencer" style={{ marginTop: S.xl }} onPress={() => go(1)} />
-          </>
-        )}
-        {step === 1 && (
-          <Glass blur strong>
-            <T v="eyebrow">1 / 2 · Toi</T>
-            <T v="title" style={{ marginTop: 8 }}>Comment t’appelles-tu ?</T>
-            <Field value={st.name} onChangeText={(t) => setSettings({ name: t })} placeholder="Prénom" style={{ marginTop: S.md }} autoFocus />
-            <T v="eyebrow" style={{ marginTop: S.lg }}>Horaires du lycée</T>
-            <SettingRow label="Début des cours" right={<TimePill value={st.schoolStart} onPress={() => setPick('schoolStart')} />} />
-            <SettingRow label="Fin des cours" right={<TimePill value={st.schoolEnd} onPress={() => setPick('schoolEnd')} />} />
-            <T v="small">Aucune notification sur ce créneau.</T>
-            <Btn label="Continuer" disabled={!st.name.trim()} style={{ marginTop: S.lg }} onPress={() => go(2)} />
-          </Glass>
-        )}
-        {step === 2 && (
-          <Glass blur strong>
-            <T v="eyebrow">2 / 2 · Ton mois</T>
-            <T v="title" style={{ marginTop: 8, marginBottom: S.md }}>Quel rythme pour commencer ?</T>
-            <ModePicker />
-            <Row style={{ gap: 10, marginTop: S.lg }}>
-              <Btn
-                label={NOTIF_SUPPORTED ? 'Activer les rappels' : 'Entrer'}
-                icon={NOTIF_SUPPORTED ? 'bell' : undefined}
-                style={{ flex: 1 }}
-                onPress={async () => {
-                  if (NOTIF_SUPPORTED) await requestPermission();
-                  setSettings({ onboarded: true, name: st.name.trim() });
-                }}
-              />
-            </Row>
-            {NOTIF_SUPPORTED && <Btn small kind="ghost" label="Plus tard" style={{ marginTop: S.sm }} onPress={() => setSettings({ onboarded: true, name: st.name.trim() })} />}
-          </Glass>
-        )}
-      </Animated.View>
-      <TimeSheet visible={!!pick} value={pick ? st[pick] : '08:00'} onClose={() => setPick(null)} onPick={(t) => pick && setSettings({ [pick]: t })} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  brand: { fontFamily: F.display, fontSize: 64 * DISPLAY_SCALE, letterSpacing: 6, color: C.text },
+});

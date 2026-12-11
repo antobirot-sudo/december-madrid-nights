@@ -3,249 +3,189 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_FACE, DEFAULT_HABITS, DEFAULT_MODES, DEFAULT_SESSIONS, DEFAULT_SETTINGS, DEFAULT_SHOPPING, SPORT_WEEK } from './data/defaults';
 import { DEFAULT_REWARDS } from './data/advent';
-import { BOXING_DEFAULT_DATE } from './data/boxing';
+import { DEFAULT_PROGRAM } from './data/nival';
 import { AppData, adventPoints, emptyLog } from './lib/logic';
-import { PersonalRecord, BoxingCheckin, BoxingLog, BoxingTest, DayLog, Exercise, GoalStatus, Habit, JournalEntry, Mode, Session, Settings, Step, WorkoutEntry } from './types';
-import { uid } from './lib/time';
-import { fetchSheet } from './lib/sheetSync';
+import { toNival } from './lib/migrate';
+import { DayLog, DayOverride, Goal, Meal, Measure, Mode, PlanExercise, ProgramDay, RecordDef, RecordEntry, Recovery, Settings, SleepEntry, WorkoutEntry } from './types';
+import { dateKey, uid } from './lib/time';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+export const BACKUP_KEY = 'nival-backup-before-v10';
 
 export const initialData = (): AppData => ({
-  settings: clone(DEFAULT_SETTINGS),
+  settings: { ...clone(DEFAULT_SETTINGS), sheetAuto: false, sessionReminder: false, sessionReminderTime: '17:30', adventReminder: true },
+  program: clone(DEFAULT_PROGRAM),
+  groupEx: {},
+  overrides: {},
+  recordDefs: [],
+  recordEntries: [],
+  sleep: {},
+  goals: [],
+  measures: [],
+  meals: [],
+  recovery: {},
+  reports: {},
+  workouts: [],
+  advent: {},
+  adventOpened: {},
+  rewards: clone(DEFAULT_REWARDS),
+  redemptions: [],
+  face: clone(DEFAULT_FACE),
+  disciplines: [],
   modes: clone(DEFAULT_MODES),
   sessions: clone(DEFAULT_SESSIONS),
   habits: clone(DEFAULT_HABITS),
   logs: {},
-  workouts: [],
   shopping: clone(DEFAULT_SHOPPING),
   journal: {},
-  advent: {},
-  rewards: clone(DEFAULT_REWARDS),
-  redemptions: [],
   sheetRows: [],
   sheetSync: {},
-  face: clone(DEFAULT_FACE),
-  boxing: { date: BOXING_DEFAULT_DATE, checkins: {}, sessions: [], tests: [] },
-  adventOpened: {},
+  boxing: { date: '2026-12-22', checkins: {}, sessions: [], tests: [] },
   prs: [],
-  disciplines: [],
 });
 
+const KEYS: (keyof AppData)[] = ['settings', 'program', 'groupEx', 'overrides', 'recordDefs', 'recordEntries', 'sleep', 'goals', 'measures', 'meals', 'recovery', 'reports', 'workouts', 'advent', 'adventOpened', 'rewards', 'redemptions', 'face', 'disciplines', 'modes', 'sessions', 'habits', 'logs', 'shopping', 'journal', 'sheetRows', 'sheetSync', 'boxing', 'prs'];
+
 interface Actions {
+  setSettings: (p: Partial<Settings>) => void;
+  // programme
+  setProgramDay: (i: number, d: ProgramDay) => void;
+  setOverride: (date: string, o: DayOverride | null) => void;
+  saveGroupExercise: (group: string, e: PlanExercise) => void;
+  removeGroupExercise: (group: string, id: string) => void;
+  // séances
+  addWorkout: (w: Omit<WorkoutEntry, 'id'>) => string;
+  updateWorkout: (id: string, p: Partial<WorkoutEntry>) => void;
+  removeWorkout: (id: string) => void;
   addDiscipline: (name: string) => void;
   removeDiscipline: (name: string) => void;
-  addPr: (p: Omit<PersonalRecord, 'id'>) => void;
-  removePr: (id: string) => void;
-  setCheckin: (day: string, p: Partial<BoxingCheckin>) => void;
-  logBoxing: (e: BoxingLog) => void;
-  removeBoxing: (day: string) => void;
-  addTest: (t: BoxingTest) => void;
-  setBoxingDate: (d: string) => void;
-  openAdvent: (day: number) => void;
-  setSettings: (p: Partial<Settings>) => void;
-  updateLog: (day: string, fn: (l: DayLog) => DayLog) => void;
-  toggleStep: (day: string, stepId: string) => void;
-  postpone: (day: string, stepId: string, time: string | null) => void;
+  // records
+  addRecordDef: (d: Omit<RecordDef, 'id' | 'createdAt'>) => string;
+  updateRecordDef: (id: string, p: Partial<RecordDef>) => void;
+  removeRecordDef: (id: string) => void;
+  addRecordEntry: (e: Omit<RecordEntry, 'id'>) => void;
+  removeRecordEntry: (id: string) => void;
+  // santé
+  setSleep: (date: string, e: SleepEntry | null) => void;
+  setRecovery: (date: string, p: Partial<Recovery>) => void;
+  addMeal: (m: Omit<Meal, 'id'>) => void;
+  removeMeal: (id: string) => void;
   toggleHabit: (day: string, habitId: string) => void;
-  updateStep: (mode: Mode, stepId: string, p: Partial<Step>) => void;
-  addStep: (mode: Mode, step: Step) => void;
-  removeStep: (mode: Mode, stepId: string) => void;
-  setModeSport: (mode: Mode, weekday: number, sessionId: string) => void;
-  setModeHabits: (mode: Mode, ids: string[]) => void;
-  updateSession: (id: string, p: Partial<Session>) => void;
-  updateExercise: (sessionId: string, exId: string, p: Partial<Exercise>) => void;
-  addExercise: (sessionId: string) => void;
-  removeExercise: (sessionId: string, exId: string) => void;
-  addWorkout: (w: Omit<WorkoutEntry, 'id'>) => void;
-  removeWorkout: (id: string) => void;
-  upsertHabit: (h: Habit) => void;
-  removeHabit: (id: string) => void;
-  addShop: (label: string) => void;
-  toggleShop: (id: string) => void;
-  removeShop: (id: string) => void;
-  clearCheckedShop: () => void;
-  setRestInstead: (day: string, v: boolean, plannedTitle?: string) => void;
-  saveJournal: (day: string, j: JournalEntry) => void;
+  addFacePhoto: (date: string, uri: string) => void;
+  removeFacePhoto: (uri: string) => void;
+  // progression
+  saveGoal: (g: Goal) => void;
+  removeGoal: (id: string) => void;
+  addMeasure: (m: Omit<Measure, 'id'>) => void;
+  removeMeasure: (id: string) => void;
+  saveReport: (month: string, text: string) => void;
+  removeReport: (month: string) => void;
+  // avent
+  openAdvent: (day: number) => void;
   completeAdvent: (day: number, today: string, late: boolean) => void;
   undoAdvent: (day: number) => void;
   redeem: (rewardId: string, today: string) => void;
   cancelRedemption: (id: string) => void;
   addReward: (title: string, cost: number) => void;
   removeReward: (id: string) => void;
-  syncSheet: () => Promise<boolean>;
-  setGoalStatus: (id: string, status: GoalStatus) => void;
-  addFacePhoto: (date: string, uri: string) => void;
-  removeFacePhoto: (uri: string) => void;
-  setFaceReminder: (v: boolean) => void;
-  resetAll: () => void;
 }
 
 export type Store = AppData & Actions & { hydrated: boolean };
 
-const mapMode = (s: AppData, mode: Mode, fn: (steps: Step[]) => Step[]) => ({
-  modes: { ...s.modes, [mode]: { ...s.modes[mode], steps: fn(s.modes[mode].steps) } },
-});
-
 export const useStore = create<Store>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       ...initialData(),
       hydrated: false,
 
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
 
-      updateLog: (day, fn) => set((s) => ({ logs: { ...s.logs, [day]: fn(clone(s.logs[day] ?? emptyLog())) } })),
+      setProgramDay: (i, d) => set((s) => ({ program: s.program.map((x, j) => (j === i ? d : x)) })),
+      setOverride: (date, o) => set((s) => {
+        const overrides = { ...s.overrides };
+        if (o) overrides[date] = o; else delete overrides[date];
+        return { overrides };
+      }),
+      saveGroupExercise: (group, e) => set((s) => {
+        const list = s.groupEx[group] ?? [];
+        const next = list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e];
+        return { groupEx: { ...s.groupEx, [group]: next } };
+      }),
+      removeGroupExercise: (group, id) => set((s) => ({ groupEx: { ...s.groupEx, [group]: (s.groupEx[group] ?? []).filter((x) => x.id !== id) } })),
 
-      toggleStep: (day, stepId) =>
+      addWorkout: (w) => {
+        const id = uid();
         set((s) => {
-          const l = clone(s.logs[day] ?? emptyLog());
-          if (l.done[stepId]) delete l.done[stepId];
-          else l.done[stepId] = true;
-          return { logs: { ...s.logs, [day]: l } };
-        }),
+          const l = clone(s.logs[w.date] ?? emptyLog());
+          l.habits['h-train'] = true;
+          return { workouts: [{ ...w, id }, ...s.workouts], logs: { ...s.logs, [w.date]: l } };
+        });
+        return id;
+      },
+      updateWorkout: (id, p) => set((s) => ({ workouts: s.workouts.map((w) => (w.id === id ? { ...w, ...p } : w)) })),
+      removeWorkout: (id) => set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id), recordEntries: s.recordEntries.filter((e) => e.workoutId !== id) })),
+      addDiscipline: (name) => set((s) => (s.disciplines.some((d) => d.toLowerCase() === name.toLowerCase()) ? s : { disciplines: [...s.disciplines, name] })),
+      removeDiscipline: (name) => set((s) => ({ disciplines: s.disciplines.filter((d) => d !== name) })),
 
-      postpone: (day, stepId, time) =>
-        set((s) => {
-          const l = clone(s.logs[day] ?? emptyLog());
-          if (time) l.postponed[stepId] = time;
-          else delete l.postponed[stepId];
-          return { logs: { ...s.logs, [day]: l } };
-        }),
+      addRecordDef: (d) => {
+        const id = uid();
+        set((s) => ({ recordDefs: [...s.recordDefs, { ...d, id, createdAt: dateKey(new Date()) }] }));
+        return id;
+      },
+      updateRecordDef: (id, p) => set((s) => ({ recordDefs: s.recordDefs.map((d) => (d.id === id ? { ...d, ...p } : d)) })),
+      removeRecordDef: (id) => set((s) => ({ recordDefs: s.recordDefs.filter((d) => d.id !== id), recordEntries: s.recordEntries.filter((e) => e.recId !== id) })),
+      addRecordEntry: (e) => set((s) => ({ recordEntries: [...s.recordEntries, { ...e, id: uid() }] })),
+      removeRecordEntry: (id) => set((s) => ({ recordEntries: s.recordEntries.filter((e) => e.id !== id) })),
 
-      toggleHabit: (day, habitId) =>
-        set((s) => {
-          const l = clone(s.logs[day] ?? emptyLog());
-          if (l.habits[habitId]) delete l.habits[habitId];
-          else l.habits[habitId] = true;
-          return { logs: { ...s.logs, [day]: l } };
-        }),
+      setSleep: (date, e) => set((s) => {
+        const sleep = { ...s.sleep };
+        if (e) sleep[date] = e; else delete sleep[date];
+        return { sleep };
+      }),
+      setRecovery: (date, p) => set((s) => ({ recovery: { ...s.recovery, [date]: { ...(s.recovery[date] ?? {}), ...p } } })),
+      addMeal: (m) => set((s) => ({ meals: [{ ...m, id: uid() }, ...s.meals] })),
+      removeMeal: (id) => set((s) => ({ meals: s.meals.filter((m) => m.id !== id) })),
+      toggleHabit: (day, habitId) => set((s) => {
+        const l: DayLog = clone(s.logs[day] ?? emptyLog());
+        if (l.habits[habitId]) delete l.habits[habitId]; else l.habits[habitId] = true;
+        return { logs: { ...s.logs, [day]: l } };
+      }),
+      addFacePhoto: (date, uri) => set((s) => ({ face: { ...s.face, photos: [...s.face.photos, { date, uri }].sort((a, b) => a.date.localeCompare(b.date)) } })),
+      removeFacePhoto: (uri) => set((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })),
 
-      updateStep: (mode, stepId, p) => set((s) => mapMode(s, mode, (steps) => steps.map((x) => (x.id === stepId ? { ...x, ...p } : x)))),
-      addStep: (mode, step) => set((s) => mapMode(s, mode, (steps) => [...steps, step])),
-      removeStep: (mode, stepId) => set((s) => mapMode(s, mode, (steps) => steps.filter((x) => x.id !== stepId))),
+      saveGoal: (g) => set((s) => ({ goals: s.goals.some((x) => x.id === g.id) ? s.goals.map((x) => (x.id === g.id ? g : x)) : [...s.goals, g] })),
+      removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
+      addMeasure: (m) => set((s) => ({ measures: [...s.measures, { ...m, id: uid() }].sort((a, b) => a.date.localeCompare(b.date)) })),
+      removeMeasure: (id) => set((s) => ({ measures: s.measures.filter((m) => m.id !== id) })),
+      saveReport: (month, text) => set((s) => ({ reports: { ...s.reports, [month]: { text, savedAt: new Date().toISOString() } } })),
+      removeReport: (month) => set((s) => {
+        const reports = { ...s.reports };
+        delete reports[month];
+        return { reports };
+      }),
 
-      setModeSport: (mode, weekday, sessionId) =>
-        set((s) => {
-          const sport = [...s.modes[mode].sport];
-          sport[weekday] = sessionId;
-          return { modes: { ...s.modes, [mode]: { ...s.modes[mode], sport } } };
-        }),
-      setModeHabits: (mode, ids) => set((s) => ({ modes: { ...s.modes, [mode]: { ...s.modes[mode], habitIds: ids } } })),
-
-      updateSession: (id, p) => set((s) => ({ sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...p } : x)) })),
-      updateExercise: (sessionId, exId, p) =>
-        set((s) => ({
-          sessions: s.sessions.map((x) => (x.id === sessionId ? { ...x, exercises: x.exercises.map((e) => (e.id === exId ? { ...e, ...p } : e)) } : x)),
-        })),
-      addExercise: (sessionId) =>
-        set((s) => ({
-          sessions: s.sessions.map((x) =>
-            x.id === sessionId ? { ...x, exercises: [...x.exercises, { id: uid(), name: 'Nouvel exercice', sets: 3, reps: '10', restSec: 60, cue: '' }] } : x,
-          ),
-        })),
-      removeExercise: (sessionId, exId) =>
-        set((s) => ({ sessions: s.sessions.map((x) => (x.id === sessionId ? { ...x, exercises: x.exercises.filter((e) => e.id !== exId) } : x)) })),
-
-      addWorkout: (w) => set((s) => ({ workouts: [{ ...w, id: uid() }, ...s.workouts] })),
-      removeWorkout: (id) => set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) })),
-
-      upsertHabit: (h) =>
-        set((s) => {
-          const exists = s.habits.some((x) => x.id === h.id);
-          const habits = exists ? s.habits.map((x) => (x.id === h.id ? h : x)) : [...s.habits, h];
-          // une nouvelle habitude rejoint tous les modes
-          const modes = exists
-            ? s.modes
-            : (Object.fromEntries(Object.entries(s.modes).map(([k, m]) => [k, { ...m, habitIds: [...m.habitIds, h.id] }])) as AppData['modes']);
-          return { habits, modes };
-        }),
-      removeHabit: (id) =>
-        set((s) => ({
-          habits: s.habits.filter((h) => h.id !== id),
-          modes: Object.fromEntries(Object.entries(s.modes).map(([k, m]) => [k, { ...m, habitIds: m.habitIds.filter((x) => x !== id) }])) as AppData['modes'],
-        })),
-
-      addShop: (label) => set((s) => ({ shopping: [...s.shopping, { id: uid(), label, checked: false }] })),
-      toggleShop: (id) => set((s) => ({ shopping: s.shopping.map((x) => (x.id === id ? { ...x, checked: !x.checked } : x)) })),
-      removeShop: (id) => set((s) => ({ shopping: s.shopping.filter((x) => x.id !== id) })),
-      clearCheckedShop: () => set((s) => ({ shopping: s.shopping.filter((x) => !x.checked) })),
-
-      setRestInstead: (day, v, plannedTitle) =>
-        set((s) => {
-          const l = clone(s.logs[day] ?? emptyLog());
-          l.restInstead = v;
-          let workouts = s.workouts.filter((w) => !(w.date === day && w.status === 'rest'));
-          if (v) {
-            l.habits['h-train'] = true;
-            workouts = [{ id: uid(), date: day, sessionId: 'rest', title: plannedTitle ? `Repos à la place de : ${plannedTitle}` : 'Récupération', status: 'rest', durationSec: 0, setsDone: 0, setsPlanned: 0 }, ...workouts];
-          }
-          return { logs: { ...s.logs, [day]: l }, workouts };
-        }),
-
-      saveJournal: (day, j) =>
-        set((s) => ({ journal: { ...s.journal, [day]: j } })),
-
+      openAdvent: (day) => set((s) => ({ adventOpened: { ...s.adventOpened, [day]: true } })),
       completeAdvent: (day, today, late) => set((s) => ({ advent: { ...s.advent, [day]: { date: today, late, points: adventPoints(day, late) } } })),
-      undoAdvent: (day) =>
-        set((s) => {
-          const a = { ...s.advent };
-          delete a[day];
-          return { advent: a };
-        }),
-      redeem: (rewardId, today) =>
-        set((s) => {
-          const r = s.rewards.find((x) => x.id === rewardId);
-          if (!r) return {};
-          return { redemptions: [{ id: uid(), rewardId, title: r.title, cost: r.cost, date: today }, ...s.redemptions] };
-        }),
+      undoAdvent: (day) => set((s) => {
+        const a = { ...s.advent };
+        delete a[day];
+        return { advent: a };
+      }),
+      redeem: (rewardId, today) => set((s) => {
+        const r = s.rewards.find((x) => x.id === rewardId);
+        if (!r) return {};
+        return { redemptions: [{ id: uid(), rewardId, title: r.title, cost: r.cost, date: today }, ...s.redemptions] };
+      }),
       cancelRedemption: (id) => set((s) => ({ redemptions: s.redemptions.filter((r) => r.id !== id) })),
       addReward: (title, cost) => set((s) => ({ rewards: [...s.rewards, { id: uid(), title, cost }] })),
       removeReward: (id) => set((s) => ({ rewards: s.rewards.filter((r) => r.id !== id) })),
-
-      syncSheet: async () => {
-        const { sheetId, sheetTab } = get().settings;
-        try {
-          const rows = await fetchSheet(sheetId, sheetTab);
-          set({ sheetRows: rows, sheetSync: { lastAt: new Date().toISOString(), count: rows.length } });
-          return true;
-        } catch (e) {
-          set((s) => ({ sheetSync: { ...s.sheetSync, error: e instanceof Error ? e.message : 'Synchronisation impossible', lastAt: s.sheetSync.lastAt } }));
-          return false;
-        }
-      },
-
-      setGoalStatus: (id, status) => set((s) => ({ face: { ...s.face, goals: s.face.goals.map((g) => (g.id === id ? { ...g, status } : g)) } })),
-      addFacePhoto: (date, uri) => set((s) => ({ face: { ...s.face, photos: [...s.face.photos, { date, uri }].sort((a, b) => a.date.localeCompare(b.date)) } })),
-      removeFacePhoto: (uri) => set((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })),
-      setFaceReminder: (v) => set((s) => ({ face: { ...s.face, weeklyReminder: v } })),
-
-      addDiscipline: (name) => set((s) => (s.disciplines.some((d) => d.toLowerCase() === name.toLowerCase()) ? s : { disciplines: [...s.disciplines, name] })),
-      removeDiscipline: (name) => set((s) => ({ disciplines: s.disciplines.filter((d) => d !== name) })),
-      addPr: (p) => set((s) => ({ prs: [{ ...p, id: uid() }, ...s.prs] })),
-      removePr: (id) => set((s) => ({ prs: s.prs.filter((x) => x.id !== id) })),
-      setCheckin: (day, p) => set((s) => ({ boxing: { ...s.boxing, checkins: { ...s.boxing.checkins, [day]: { ...{ energy: 3, soreness: 2 }, ...(s.boxing.checkins[day] ?? {}), ...p } as BoxingCheckin } } })),
-      logBoxing: (e) => set((s) => {
-        const l = s.logs[e.date] ?? emptyLog();
-        return {
-          boxing: { ...s.boxing, sessions: [...s.boxing.sessions.filter((x) => x.date !== e.date), e] },
-          logs: { ...s.logs, [e.date]: { ...l, habits: { ...l.habits, 'h-train': true } } },
-        };
-      }),
-      removeBoxing: (day) => set((s) => ({ boxing: { ...s.boxing, sessions: s.boxing.sessions.filter((x) => x.date !== day) } })),
-      addTest: (t) => set((s) => ({ boxing: { ...s.boxing, tests: [...s.boxing.tests.filter((x) => !(x.date === t.date && x.id === t.id)), t] } })),
-      setBoxingDate: (d) => set((s) => ({ boxing: { ...s.boxing, date: d } })),
-      openAdvent: (day) => set((s) => ({ adventOpened: { ...s.adventOpened, [day]: true } })),
-
-      resetAll: () => set(() => ({ ...initialData() })),
     }),
     {
       name: 'december-madrid-nights',
-      version: 9,
+      version: 10,
       storage: createJSONStorage(() => AsyncStorage),
-      // v1 → v2 : séance du dimanche, mercredi seul repos, habitudes du Sheet, Avent, bilans du soir
       migrate: (persisted: unknown, version: number) => {
-        const p = (persisted ?? {}) as Partial<AppData>;
+        const p = (persisted ?? {}) as Partial<AppData> & Record<string, any>;
         if (version < 2) {
           const init = initialData();
           const sessions = p.sessions ?? init.sessions;
@@ -320,28 +260,14 @@ export const useStore = create<Store>()(
         }
         if (version < 8) p.prs = p.prs ?? [];
         if (version < 9) p.disciplines = p.disciplines ?? [];
+        if (version < 10) {
+          // NIVAL : copie intégrale des données avant conversion, puis conversion sans rien effacer
+          try { AsyncStorage.setItem(BACKUP_KEY, JSON.stringify(persisted)).catch(() => {}); } catch {}
+          toNival(p as Record<string, unknown>, dateKey(new Date()));
+        }
         return p;
       },
-      partialize: (s) => ({
-        settings: s.settings,
-        modes: s.modes,
-        sessions: s.sessions,
-        habits: s.habits,
-        logs: s.logs,
-        workouts: s.workouts,
-        shopping: s.shopping,
-        journal: s.journal,
-        advent: s.advent,
-        rewards: s.rewards,
-        redemptions: s.redemptions,
-        sheetRows: s.sheetRows,
-        sheetSync: s.sheetSync,
-        face: s.face,
-        boxing: s.boxing,
-        adventOpened: s.adventOpened,
-        prs: s.prs,
-        disciplines: s.disciplines,
-      }),
+      partialize: (s) => Object.fromEntries(KEYS.map((k) => [k, s[k]])) as unknown as Store,
       // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>;
@@ -355,23 +281,5 @@ export const useStore = create<Store>()(
 );
 
 /** Instantané des données (sans les actions) pour la logique pure. */
-export const dataOf = (s: Store): AppData => ({
-  settings: s.settings,
-  modes: s.modes,
-  sessions: s.sessions,
-  habits: s.habits,
-  logs: s.logs,
-  workouts: s.workouts,
-  shopping: s.shopping,
-  journal: s.journal,
-  advent: s.advent,
-  rewards: s.rewards,
-  redemptions: s.redemptions,
-  sheetRows: s.sheetRows,
-  sheetSync: s.sheetSync,
-  face: s.face,
-  boxing: s.boxing,
-  adventOpened: s.adventOpened,
-  prs: s.prs,
-  disciplines: s.disciplines,
-});
+export const dataOf = (s: Store): AppData => Object.fromEntries(KEYS.map((k) => [k, s[k]])) as unknown as AppData;
+export const DATA_KEYS = KEYS;

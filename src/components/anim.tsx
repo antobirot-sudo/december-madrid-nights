@@ -46,7 +46,7 @@ export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, d
 
 const ACircle = Animated.createAnimatedComponent(Circle);
 /* piste teintée, comme les anneaux d’Apple Forme */
-const TRACK = { gold: 'rgba(210,188,144,0.18)', garnet: 'rgba(217,84,95,0.2)', amber: 'rgba(229,154,85,0.2)', sage: 'rgba(157,184,160,0.2)' };
+const TRACK = { gold: C.track, garnet: C.track, amber: C.track, sage: C.track };
 
 /* Anneau de progression animé, avec dégradé doré (ou bordeaux). */
 export function AnimRing({ ratio, size = 64, stroke = 6, tone = 'gold', children, delay = 0 }: { ratio: number; size?: number; stroke?: number; tone?: 'gold' | 'garnet' | 'amber' | 'sage'; children?: React.ReactNode; delay?: number }) {
@@ -56,7 +56,7 @@ export function AnimRing({ ratio, size = 64, stroke = 6, tone = 'gold', children
   useEffect(() => {
     Animated.timing(a, { toValue: Math.max(0, Math.min(1, ratio)), duration: 900, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
   }, [ratio, a, delay]);
-  const grad = { gold: ['#F4DDAE', '#C9A86A'], garnet: ['#F07A82', '#9E2B3A'], amber: ['#FFC48A', '#D9823E'], sage: ['#C9E3CC', '#7FA585'] }[tone];
+  const grad = { gold: C.ring, garnet: C.ring, amber: C.ring, sage: C.ring }[tone];
   const id = `rg-${tone}`;
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -127,7 +127,7 @@ export function GlideSegmented<K extends string>({ value, options, onChange }: {
         const on = o.key === value;
         return (
           <Pressable key={o.key} onPress={() => onChange(o.key)} style={styles.item}>
-            <Text style={{ fontFamily: on ? F.semi : F.medium, fontSize: 14, color: C.ivory, letterSpacing: -0.15 }}>{o.label}</Text>
+            <Text style={{ fontFamily: on ? F.semi : F.medium, fontSize: 14, color: on ? C.onAccent : C.text2, letterSpacing: -0.15 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -163,7 +163,7 @@ export function Pulse({ size, color = C.berry }: { size: number; color?: string 
 
 const styles = StyleSheet.create({
   seg: { flexDirection: 'row', backgroundColor: C.fill, borderRadius: 999, padding: 3 },
-  pill: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 999, backgroundColor: '#636366', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  pill: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 999, backgroundColor: C.accent, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
   item: { flex: 1, paddingVertical: 8, alignItems: 'center' },
 });
 

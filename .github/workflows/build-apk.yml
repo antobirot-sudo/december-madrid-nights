@@ -45,12 +45,12 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
 
       - name: Renommer
-        run: cp android/app/build/outputs/apk/release/app-release.apk DECEMBER-Madrid-Nights.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk NIVAL.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DECEMBER-Madrid-Nights
-          path: DECEMBER-Madrid-Nights.apk
+          name: NIVAL
+          path: NIVAL.apk
 
   # Lance l'APK dans un téléphone Android virtuel : un plantage au démarrage bloque la publication.
   smoke:
@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: DECEMBER-Madrid-Nights
+          name: NIVAL
 
       - name: Activer KVM
         run: |
@@ -77,7 +77,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r DECEMBER-Madrid-Nights.apk
+            adb install -r NIVAL.apk
             adb logcat -c
             adb shell monkey -p com.antony.december -c android.intent.category.LAUNCHER 1
             sleep 40
@@ -101,15 +101,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: DECEMBER-Madrid-Nights
+          name: NIVAL
 
       - name: Publier dans « Releases »
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: DECEMBER · build ${{ github.run_number }}
+          name: NIVAL · build ${{ github.run_number }}
           body: |
-            APK à installer sur ton Samsung. Ouvre cette page depuis le téléphone et touche **DECEMBER-Madrid-Nights.apk**.
+            APK à installer sur ton Samsung. Ouvre cette page depuis le téléphone et touche **NIVAL.apk**.
             Les mises à jour s'installent par-dessus la version précédente : tes données sont conservées.
-          files: DECEMBER-Madrid-Nights.apk
+          files: NIVAL.apk
           make_latest: true

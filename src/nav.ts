@@ -1,23 +1,20 @@
 import { NavigationProp, NavigatorScreenParams, useNavigation } from '@react-navigation/native';
 
 export type TabParams = {
-  Today: undefined;
-  Routines: undefined;
-  Sport: undefined;
-  Habits: { segment?: 'habits' | 'visage' } | undefined;
-  Stats: undefined;
+  Home: undefined;
+  Sport: { tab?: 'week' | 'records' | 'history' } | undefined;
+  Progress: undefined;
+  Health: undefined;
+  Advent: undefined;
 };
 
 export type RootParams = {
   Tabs: NavigatorScreenParams<TabParams> | undefined;
-  Profile: undefined;
-  Advent: undefined;
-  Widgets: undefined;
-  Food: undefined;
-  Notifications: undefined;
-  Workout: { sessionId: string; day: string };
-  SessionEdit: { sessionId: string };
-  Training: undefined;
+  Session: { date: string };
+  Sleep: undefined;
+  Record: { id: string };
+  Report: { month: string };
+  Settings: undefined;
 };
 
 export const useNav = () => useNavigation<NavigationProp<RootParams>>();

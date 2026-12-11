@@ -79,6 +79,10 @@ export interface LoggedExercise { name: string; sets: number; reps: number; kg?:
 export interface PersonalRecord { id: string; name: string; kg?: number; reps: number; date: string }
 
 export interface WorkoutEntry {
+  /** NIVAL : sport pratiqué, muscles travaillés, sensations */
+  sport?: string;
+  muscles?: string[];
+  feeling?: string;
   /** Séances combinées dans cette entrée (ex. « Pecs » + « Abdos ») */
   parts?: string[];
   exercises?: LoggedExercise[];
@@ -120,6 +124,11 @@ export interface Settings {
   sheetId: string;
   sheetTab: string;
   sheetAuto: boolean;
+  /** NIVAL */
+  age?: number;
+  sessionReminder?: boolean;
+  sessionReminderTime?: string;
+  adventReminder?: boolean;
 }
 
 export type SceneName = 'dawn' | 'day' | 'evening' | 'night' | 'cafe';
@@ -175,3 +184,18 @@ export interface BoxingCheckin { energy: number; soreness: number }
 export interface BoxingLog { date: string; focus: string; minutes: number; effort: number }
 export interface BoxingTest { date: string; id: 'pushups' | 'burpees' | 'plank' | 'reflex'; value: number }
 export interface BoxingState { date: string; checkins: Record<string, BoxingCheckin>; sessions: BoxingLog[]; tests: BoxingTest[] }
+
+/* ───────── NIVAL ───────── */
+export interface PlanExercise { id: string; name: string; sets: number; reps: string; kg?: number; restSec: number; video?: string; note?: string }
+/** Programme d’un jour de la semaine : groupes musculaires dans l’ordre de priorité. */
+export interface ProgramDay { groups: string[]; extra?: string }
+/** Changement ponctuel pour une date : séance allégée, remplacée ou annulée. */
+export interface DayOverride { status: 'light' | 'replace' | 'cancel'; groups?: string[]; note?: string }
+export interface RecordDef { id: string; name: string; unit: string; better: 'up' | 'down'; createdAt: string }
+export interface RecordEntry { id: string; recId: string; value: number; date: string; note?: string; workoutId?: string }
+export interface SleepEntry { minutes: number; quality?: number; source?: 'app' | 'feel' }
+export interface Goal { id: string; title: string; description: string; date: string; createdAt: string; done?: boolean }
+export interface Measure { id: string; date: string; heightCm?: number; weightKg?: number }
+export interface Meal { id: string; date: string; time: string; text: string; tag?: string }
+export interface Recovery { energy?: number; fatigue?: number; soreness?: number; pain?: string; note?: string }
+export interface MonthReport { text: string; savedAt: string }

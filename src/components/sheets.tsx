@@ -1,266 +1,425 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F, S } from '../theme';
-import { Btn, Chip, DaysPicker, Divider, Field, Row, Sheet, T, TimePill, TimeSheet, Toggle, tap, success } from './ui';
+import { Btn, Chip, Field, IconBtn, Row, Sheet, Stepper, T, success, tap } from './ui';
+import { DatePick, Label, MultiChips, NumField, OneChip, Scale, Stars } from './forms';
 import { Icon } from './Icon';
 import { useStore } from '../store';
-import { MODE_DESC, MODE_LABEL } from '../data/defaults';
-import { Mode, Step, Weekday } from '../types';
-import { addMin, fmtDuration, sleepDuration, dateKey, addDays, longDate, parseKey, fromMin } from '../lib/time';
-import { plannedSleep, resolveMode } from '../lib/logic';
 import { useData } from './layout';
+import { FEELINGS, GROUP_SUGGESTIONS, MEAL_TAGS, SPORTS, UNIT_SUGGESTIONS } from '../data/nival';
+import { DayOverride, Goal, PlanExercise, RecordDef, WorkoutEntry } from '../types';
+import { beats, entriesOf, fmtVal } from '../lib/nival';
+import { DAY_NAME, dateKey, fmtDuration, nowMin, pad, uid } from '../lib/time';
 
-const toMinS = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-
-/* Ma nuit : s'ouvre seul à la première ouverture de la journée (après 4 h).
-   Coucher + réveil → durée calculée, habitude « Dormir suffisamment » cochée si l'objectif est atteint.
-   En dessous : les horaires prévus de ce soir et de demain, modifiables. */
-export function SleepSheet({ visible, onClose, day, plannedBed, plannedWake, morning }: { visible: boolean; onClose: () => void; day: string; plannedBed: string; plannedWake: string; morning?: boolean }) {
-  const log = useStore((s) => s.logs[day]);
-  const updateLog = useStore((s) => s.updateLog);
-  const updateStep = useStore((s) => s.updateStep);
+/* ───────── Sommeil du matin ───────── */
+export function SleepSheet({ visible, onClose, date, morning }: { visible: boolean; onClose: () => void; date: string; morning?: boolean }) {
   const data = useData();
-  const target = data.settings.sleepTargetH * 60;
-  const [bed, setBed] = useState(plannedBed);
-  const [wake, setWake] = useState(plannedWake);
-  const [pick, setPick] = useState<'bed' | 'wake' | 'tonight' | 'tomorrow' | null>(null);
+  const setSleep = useStore((s) => s.setSleep);
+  const setSettings = useStore((s) => s.setSettings);
+  const cur = data.sleep[date];
+  const [min, setMin] = useState(cur?.minutes ?? 465);
+  const [q, setQ] = useState<number | undefined>(cur?.quality);
+  const [src, setSrc] = useState<'app' | 'feel'>(cur?.source ?? 'feel');
+  useEffect(() => { if (visible) { setMin(data.sleep[date]?.minutes ?? 465); setQ(data.sleep[date]?.quality); setSrc(data.sleep[date]?.source ?? 'feel'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => { if (morning) setSettings({ lastMorning: dateKey(new Date()) }); onClose(); };
+  return (
+    <Sheet visible={visible} onClose={close} title={morning ? 'Bonjour. Ta nuit ?' : 'Ta nuit'}>
+      <Label first>Combien de temps as-tu dormi ?</Label>
+      <Row style={{ justifyContent: 'space-between', backgroundColor: C.fill, borderRadius: 24, padding: 8 }}>
+        <IconBtn name="minus" size={20} onPress={() => setMin((m) => Math.max(60, m - 15))} style={styles.round} />
+        <Text style={styles.big}>{fmtDuration(min)}</Text>
+        <IconBtn name="plus" size={20} onPress={() => setMin((m) => Math.min(960, m + 15))} style={styles.round} />
+      </Row>
+      <Row style={{ gap: 8, justifyContent: 'center', marginTop: 10 }}>
+        {[360, 420, 480, 540].map((m) => <Chip key={m} label={fmtDuration(m)} active={min === m} onPress={() => setMin(m)} />)}
+      </Row>
+      <Label>Qualité du sommeil</Label>
+      <Stars value={q} onChange={setQ} />
+      <Row style={{ gap: 8, justifyContent: 'center', marginTop: 14 }}>
+        <Chip label="Selon mon appli de suivi" active={src === 'app'} onPress={() => setSrc('app')} />
+        <Chip label="Mon ressenti" active={src === 'feel'} onPress={() => setSrc('feel')} />
+      </Row>
+      <T v="small" style={{ textAlign: 'center', marginTop: 10, color: C.text3 }}>Une estimation, pas une mesure médicale.</T>
+      <Btn label="Enregistrer" icon="check" style={{ marginTop: S.lg }} onPress={() => { setSleep(date, { minutes: min, quality: q, source: src }); success(); close(); }} />
+    </Sheet>
+  );
+}
+
+/* ───────── Enregistrer une séance (rapide : seule la durée est préremplie) ───────── */
+type Perf = { key: string; recId?: string; name: string; unit: string; value?: number };
+
+export function LogSheet({ visible, onClose, date, groups, editing, onSaved }: {
+  visible: boolean; onClose: () => void; date: string; groups?: string[]; editing?: WorkoutEntry | null;
+  onSaved: (r: { newRecords: string[] }) => void;
+}) {
+  const data = useData();
+  const addWorkout = useStore((s) => s.addWorkout);
+  const updateWorkout = useStore((s) => s.updateWorkout);
+  const addRecordDef = useStore((s) => s.addRecordDef);
+  const addRecordEntry = useStore((s) => s.addRecordEntry);
+  const addDiscipline = useStore((s) => s.addDiscipline);
+  const [sport, setSport] = useState('Musculation');
+  const [muscles, setMuscles] = useState<string[]>([]);
+  const [minutes, setMinutes] = useState(45);
+  const [rpe, setRpe] = useState<number | undefined>();
+  const [feeling, setFeeling] = useState<string | undefined>();
+  const [note, setNote] = useState('');
+  const [perfs, setPerfs] = useState<Perf[]>([]);
+  const [day, setDay] = useState(date);
+  const sports = useMemo(() => [...SPORTS, ...data.disciplines.filter((d) => !SPORTS.includes(d))], [data.disciplines]);
+
   useEffect(() => {
-    if (visible) {
-      setBed(log?.sleep?.bed ?? plannedBed);
-      // Le matin, le réveil proposé est l'heure actuelle (arrondie à 5 min) si elle est plausible.
-      const n = new Date();
-      const nm = n.getHours() * 60 + n.getMinutes();
-      const guess = dateKey(n) === day && nm >= 4 * 60 && nm <= 13 * 60 ? fromMin(Math.floor(nm / 5) * 5) : plannedWake;
-      setWake(log?.sleep?.wake ?? guess);
+    if (!visible) return;
+    if (editing) {
+      setSport(editing.sport ?? 'Musculation'); setMuscles(editing.muscles ?? editing.parts ?? []); setMinutes(Math.max(5, Math.round(editing.durationSec / 60)) || 45);
+      setRpe(editing.rpe); setFeeling(editing.feeling); setNote(editing.notes ?? ''); setDay(editing.date); setPerfs([]);
+    } else {
+      setSport('Musculation'); setMuscles(groups ?? []); setMinutes(45); setRpe(undefined); setFeeling(undefined); setNote(''); setPerfs([]); setDay(date);
     }
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Horaires prévus : coucher de ce soir (mode du jour), réveil de demain (mode de demain).
-  const d = parseKey(day);
-  const modeToday = resolveMode(data.settings, d);
-  const modeTomorrow = resolveMode(data.settings, addDays(d, 1));
-  const bedStep = data.modes[modeToday].steps.find((x) => x.kind === 'sleep');
-  const wakeStep = data.modes[modeTomorrow].steps.find((x) => x.kind === 'wake');
-  const tonight = plannedSleep(data, addDays(d, 1));
-
-  const dur = sleepDuration(bed, wake);
-  const verdict = dur >= target ? { c: C.sage, t: 'Objectif atteint. « Dormir suffisamment » sera coché.' }
-    : dur >= 420 ? { c: C.champagne, t: `${fmtDuration(target - dur)} sous ton objectif. Vise un coucher plus tôt ce soir.` }
-    : { c: C.berry, t: 'Nuit courte : l’appli te proposera du repos au lieu du sport.' };
-  const early = toMinS(bed) >= 18 * 60 && toMinS(bed) <= 22 * 60 + 30;
   const save = () => {
-    updateLog(day, (l) => ({ ...l, sleep: { bed, wake }, habits: { ...l.habits, 'h-sleep': dur >= target, 'h-early': toMinS(bed) >= 18 * 60 && toMinS(bed) <= 22 * 60 + 30 } }));
+    const title = muscles.length ? `${sport === 'Musculation' ? '' : sport + ' · '}${muscles.slice(0, 3).join(' · ')}` : sport;
+    const base = { date: day, sport, muscles, durationSec: minutes * 60, rpe, feeling, notes: note.trim() || undefined, title };
+    let id = editing?.id;
+    if (editing) updateWorkout(editing.id, base);
+    else id = addWorkout({ ...base, sessionId: 'nival', status: 'done', setsDone: 0, setsPlanned: 0 });
+    if (!SPORTS.includes(sport)) addDiscipline(sport);
+    const newRecords: string[] = [];
+    for (const p of perfs) {
+      if (!p.value || !p.name.trim()) continue;
+      let def: RecordDef | undefined = p.recId ? data.recordDefs.find((d) => d.id === p.recId) : undefined;
+      let recId = def?.id;
+      if (!recId) { recId = addRecordDef({ name: p.name.trim(), unit: p.unit, better: 'up' }); def = { id: recId, name: p.name.trim(), unit: p.unit, better: 'up', createdAt: day }; }
+      const had = entriesOf(data, recId);
+      if (had.length && beats(def!, had, p.value)) newRecords.push(`${def!.name} : ${fmtVal(p.value, def!.unit)}`);
+      addRecordEntry({ recId, value: p.value, date: day, workoutId: id });
+    }
     success();
+    onSaved({ newRecords });
     onClose();
   };
-  const tile = (label: string, value: string, onPress: () => void, small?: boolean) => (
-    <Pressable style={{ flex: 1 }} onPress={() => { tap(); onPress(); }}>
-      <View style={{ backgroundColor: C.fill, borderRadius: 18, padding: small ? 12 : S.md }}>
-        <T v="eyebrow">{label}</T>
-        <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
-          <T v={small ? 'h3' : 'title'}>{value}</T>
-          <Icon name="edit" size={14} color={C.ivory50} />
-        </Row>
-      </View>
-    </Pressable>
-  );
+
   return (
-    <Sheet visible={visible} onClose={onClose} title={morning ? 'Bonjour. Ta nuit ?' : 'Ma nuit'}>
-      <Row style={{ gap: S.sm }}>
-        {tile('Couché à', bed, () => setPick('bed'))}
-        {tile('Réveillé à', wake, () => setPick('wake'))}
+    <Sheet visible={visible} onClose={onClose} title={editing ? 'Modifier la séance' : 'Enregistrer ma séance'}>
+      <Label first>Sport</Label>
+      <OneChip value={sport} options={sports} onChange={setSport} />
+      <Label>Muscles travaillés</Label>
+      <MultiChips value={muscles} options={groups?.length ? [...groups, ...GROUP_SUGGESTIONS.filter((g) => !groups.includes(g)).slice(0, 6)] : GROUP_SUGGESTIONS.slice(0, 10)} onChange={setMuscles} />
+      <Label>Durée</Label>
+      <Row style={{ gap: 10, flexWrap: 'wrap' }}>
+        <Stepper value={minutes} onChange={setMinutes} step={5} min={5} max={300} format={(n) => fmtDuration(n)} />
+        {[30, 45, 60, 90].map((m) => <Chip key={m} label={`${m}`} active={minutes === m} onPress={() => setMinutes(m)} />)}
       </Row>
-      <T v="display" style={{ marginTop: S.md, textAlign: 'center', fontSize: 34, lineHeight: 38 }}>{fmtDuration(dur)}</T>
-      <T v="small" style={{ textAlign: 'center', color: verdict.c, marginTop: 4 }}>{verdict.t}</T>
-      <T v="small" style={{ textAlign: 'center', color: early ? C.sage : C.ivory50, marginTop: 2 }}>{early ? 'Couché avant 22:30 : « Au lit entre 22:00 et 22:30 » sera coché.' : 'Couché après 22:30 : vise 22:00–22:30 ce soir.'}</T>
-      <Btn label="Enregistrer ma nuit" icon="check" style={{ marginTop: S.md }} onPress={save} />
-      {morning && <Btn label="Plus tard" kind="ghost" small style={{ marginTop: S.sm }} onPress={onClose} />}
-      {!morning && log?.sleep && <Btn label="Effacer" kind="ghost" small style={{ marginTop: S.sm }} onPress={() => { updateLog(day, (l) => ({ ...l, sleep: undefined })); onClose(); }} />}
+      <Label>Difficulté ressentie</Label>
+      <Scale value={rpe} onChange={setRpe} labels={['Facile', 'Maximale']} />
+      <Label>Sensations</Label>
+      <OneChip value={feeling} options={FEELINGS} onChange={(f) => setFeeling(f === feeling ? undefined : f)} />
 
-      <Divider />
-      <T v="eyebrow">Prévu ce soir · {fmtDuration(tonight.inBedMin)} au lit</T>
-      <Row style={{ gap: S.sm, marginTop: 8 }}>
-        {tile(`Coucher · ${MODE_LABEL[modeToday]}`, bedStep?.time ?? tonight.bed, () => setPick('tonight'), true)}
-        {tile(`Réveil demain · ${MODE_LABEL[modeTomorrow]}`, wakeStep?.time ?? tonight.wake, () => setPick('tomorrow'), true)}
-      </Row>
-      <T v="small" style={{ marginTop: 10 }}>Ces heures viennent de tes routines : les changer ici les change pour tous les jours du même mode. Ton objectif de sommeil ({String(data.settings.sleepTargetH).replace('.', ',')} h) se règle dans Profil.</T>
-
-      <TimeSheet
-        visible={pick !== null}
-        value={pick === 'bed' ? bed : pick === 'wake' ? wake : pick === 'tonight' ? bedStep?.time ?? '23:00' : wakeStep?.time ?? '07:00'}
-        title={pick === 'bed' ? 'Heure de coucher' : pick === 'wake' ? 'Heure de réveil' : pick === 'tonight' ? `Coucher prévu · ${MODE_LABEL[modeToday]}` : `Réveil prévu · ${MODE_LABEL[modeTomorrow]}`}
-        onClose={() => setPick(null)}
-        onPick={(t) => {
-          if (pick === 'bed') setBed(t);
-          else if (pick === 'wake') setWake(t);
-          else if (pick === 'tonight' && bedStep) updateStep(modeToday, bedStep.id, { time: t });
-          else if (pick === 'tomorrow' && wakeStep) updateStep(modeTomorrow, wakeStep.id, { time: t });
-        }}
-      />
-    </Sheet>
-  );
-}
-
-/* Reporter une étape */
-export function PostponeSheet({ visible, onClose, day, step }: { visible: boolean; onClose: () => void; day: string; step: { id: string; title: string; time: string; originalTime: string; postponed: boolean } | null }) {
-  const postpone = useStore((s) => s.postpone);
-  const [custom, setCustom] = useState(false);
-  if (!step) return null;
-  const apply = (t: string | null) => {
-    postpone(day, step.id, t);
-    success();
-    onClose();
-  };
-  return (
-    <Sheet visible={visible} onClose={onClose} title="Reporter">
-      <T v="body" style={{ marginBottom: S.md }}>
-        {step.title} · prévu à {step.originalTime}
-        {step.postponed ? ` (reporté à ${step.time})` : ''}
-      </T>
-      <Row style={{ gap: 8, flexWrap: 'wrap' }}>
-        {[15, 30, 60].map((m) => (
-          <Btn key={m} kind="soft" label={`+${m} min`} onPress={() => apply(addMin(step.time, m))} />
+      <Label>Performances (facultatif)</Label>
+      {perfs.map((p) => (
+        <View key={p.key} style={styles.perf}>
+          <Row style={{ gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              {p.recId ? <T v="label">{p.name}</T> : <Field value={p.name} onChangeText={(t) => setPerfs((x) => x.map((y) => (y.key === p.key ? { ...y, name: t } : y)))} placeholder="Ex. Tractions, Développé couché" />}
+            </View>
+            <IconBtn name="trash" size={15} color={C.text3} onPress={() => setPerfs((x) => x.filter((y) => y.key !== p.key))} />
+          </Row>
+          {!p.recId && <View style={{ marginTop: 8 }}><OneChip value={p.unit} options={UNIT_SUGGESTIONS} onChange={(u) => setPerfs((x) => x.map((y) => (y.key === p.key ? { ...y, unit: u } : y)))} /></View>}
+          <View style={{ marginTop: 8 }}><NumField value={p.value} onChange={(v) => setPerfs((x) => x.map((y) => (y.key === p.key ? { ...y, value: v } : y)))} placeholder="Valeur" suffix={p.unit} /></View>
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {data.recordDefs.filter((d) => !perfs.some((p) => p.recId === d.id)).slice(0, 8).map((d) => (
+          <Chip key={d.id} label={d.name} icon="trophy" onPress={() => setPerfs((x) => [...x, { key: uid(), recId: d.id, name: d.name, unit: d.unit }])} />
         ))}
-        <Btn kind="ghost" label="Autre heure" icon="clock" onPress={() => setCustom(true)} />
-      </Row>
-      {step.postponed && <Btn kind="ghost" label="Revenir à l’heure prévue" style={{ marginTop: S.md }} onPress={() => apply(null)} />}
-      <T v="small" style={{ marginTop: S.md }}>Le rappel est reprogrammé automatiquement.</T>
-      <TimeSheet visible={custom} value={step.time} onClose={() => setCustom(false)} onPick={(t) => apply(t)} />
+        <Chip label="Nouvelle perf" icon="plus" onPress={() => setPerfs((x) => [...x, { key: uid(), name: '', unit: 'rép.' }])} />
+      </View>
+
+      <Label>Note (facultatif)</Label>
+      <Field value={note} onChangeText={setNote} placeholder="Ce que tu veux retenir" multiline />
+      <Label>Date</Label>
+      <DatePick value={day} onChange={setDay} />
+      <Btn label={editing ? 'Enregistrer les modifications' : 'Enregistrer'} icon="check" style={{ marginTop: S.lg }} onPress={save} />
     </Sheet>
   );
 }
 
-/* Choisir le mode en un clic */
-export function ModeSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const settings = useStore((s) => s.settings);
-  const setSettings = useStore((s) => s.setSettings);
+/* ───────── Nouveau record (définition) ───────── */
+export function RecordDefSheet({ visible, onClose, onCreated, def }: { visible: boolean; onClose: () => void; onCreated?: (id: string) => void; def?: RecordDef | null }) {
+  const add = useStore((s) => s.addRecordDef);
+  const update = useStore((s) => s.updateRecordDef);
+  const [name, setName] = useState('');
+  const [unit, setUnit] = useState('rép.');
+  const [better, setBetter] = useState<'up' | 'down'>('up');
+  useEffect(() => { if (visible) { setName(def?.name ?? ''); setUnit(def?.unit ?? 'rép.'); setBetter(def?.better ?? 'up'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Sheet visible={visible} onClose={onClose} title="Mode">
-      <ModePicker />
-      <Divider />
-      <Row style={{ justifyContent: 'space-between', paddingVertical: 8 }}>
-        <View style={{ flex: 1, paddingRight: 12 }}>
-          <T v="label">Week-end automatique</T>
-          <T v="small">Samedi et dimanche passent en mode Week-end.</T>
-        </View>
-        <Toggle value={settings.autoWeekend} onChange={(v) => setSettings({ autoWeekend: v })} />
+    <Sheet visible={visible} onClose={onClose} title={def ? 'Modifier le record' : 'Nouveau record'}>
+      <Label first>Nom</Label>
+      <Field value={name} onChangeText={setName} placeholder="Ex. Pompes, 5 km, Tractions, Squat" autoFocus={!def} />
+      <Row style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+        {['Pompes', 'Burpees en 1 min', 'Gainage', 'Tractions', 'Course 5 km', 'Vélo 20 km', 'Natation 50 m'].map((n) => <Chip key={n} label={n} onPress={() => { setName(n); setUnit(n === 'Gainage' ? 's' : /km|50 m/.test(n) ? 'min' : 'rép.'); setBetter(/km|50 m/.test(n) ? 'down' : 'up'); }} />)}
       </Row>
+      <Label>Unité</Label>
+      <OneChip value={unit} options={UNIT_SUGGESTIONS} onChange={setUnit} />
+      <Field value={unit} onChangeText={setUnit} placeholder="Ou tape ton unité" style={{ marginTop: 8 }} />
+      <Label>Le record, c’est</Label>
+      <Row style={{ gap: 8 }}>
+        <Chip label="Plus c’est haut, mieux c’est" active={better === 'up'} onPress={() => setBetter('up')} />
+        <Chip label="Plus c’est bas" active={better === 'down'} onPress={() => setBetter('down')} />
+      </Row>
+      <Btn label="Enregistrer" icon="check" disabled={!name.trim() || !unit.trim()} style={{ marginTop: S.lg }} onPress={() => {
+        if (def) update(def.id, { name: name.trim(), unit: unit.trim(), better });
+        else { const id = add({ name: name.trim(), unit: unit.trim(), better }); onCreated?.(id); }
+        success(); onClose();
+      }} />
     </Sheet>
   );
 }
 
-export function ModePicker() {
-  const settings = useStore((s) => s.settings);
-  const setSettings = useStore((s) => s.setSettings);
-  const today = new Date();
-  const until = settings.intenseUntil ?? dateKey(addDays(today, 13));
+/* ───────── Nouvelle valeur pour un record ───────── */
+export function RecordEntrySheet({ visible, onClose, def, onRecord }: { visible: boolean; onClose: () => void; def: RecordDef | null; onRecord: (isBest: boolean) => void }) {
+  const data = useData();
+  const addEntry = useStore((s) => s.addRecordEntry);
+  const [value, setValue] = useState<number | undefined>();
+  const [date, setDate] = useState(dateKey(new Date()));
+  const [note, setNote] = useState('');
+  useEffect(() => { if (visible) { setValue(undefined); setDate(dateKey(new Date())); setNote(''); } }, [visible]);
+  if (!def) return null;
   return (
-    <View style={{ gap: 10 }}>
-      {(['normal', 'intense', 'weekend'] as Mode[]).map((m) => {
-        const on = settings.activeMode === m;
-        return (
-          <Pressable
-            key={m}
-            onPress={() => {
-              tap();
-              setSettings({ activeMode: m, ...(m === 'intense' && !settings.intenseUntil ? { intenseUntil: until } : {}) });
-            }}
-            style={{ borderRadius: 20, padding: S.md, borderWidth: 1, borderColor: on ? C.champagne : C.ivory12, backgroundColor: on ? C.champagneSoft : C.ivory06 }}
-          >
-            <Row style={{ justifyContent: 'space-between' }}>
-              <T v="h2" style={{ fontSize: 21 }}>{MODE_LABEL[m]}</T>
-              {on && <Icon name="check" size={18} color={C.champagne} stroke={2.2} />}
-            </Row>
-            <T v="small" style={{ marginTop: 3 }}>{MODE_DESC[m]}</T>
-          </Pressable>
-        );
-      })}
-      {settings.activeMode === 'intense' && (
-        <View style={{ backgroundColor: C.ivory06, borderRadius: 18, padding: S.md }}>
-          <T v="eyebrow">Durée de la période intense</T>
-          <Row style={{ justifyContent: 'space-between', marginTop: 8 }}>
-            <T v="label" style={{ flex: 1 }}>{settings.intenseUntil ? `Jusqu’au ${longDate(parseKey(settings.intenseUntil)).toLowerCase()} inclus` : 'Sans date de fin'}</T>
-            <Row style={{ gap: 6 }}>
-              <Chip label="−1 j" onPress={() => setSettings({ intenseUntil: dateKey(addDays(parseKey(until), -1)) })} />
-              <Chip label="+1 j" onPress={() => setSettings({ intenseUntil: dateKey(addDays(parseKey(until), 1)) })} />
-            </Row>
-          </Row>
-          <Row style={{ gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-            <Chip label="1 semaine" onPress={() => setSettings({ intenseUntil: dateKey(addDays(today, 6)) })} />
-            <Chip label="2 semaines" onPress={() => setSettings({ intenseUntil: dateKey(addDays(today, 13)) })} />
-            <Chip label="Sans fin" active={!settings.intenseUntil} onPress={() => setSettings({ intenseUntil: undefined })} />
-          </Row>
-          <T v="small" style={{ marginTop: 8 }}>Ensuite, retour automatique au mode Normal.</T>
-        </View>
+    <Sheet visible={visible} onClose={onClose} title={def.name}>
+      <Label first>{`Valeur (${def.unit})`}</Label>
+      <NumField key={String(visible)} value={value} onChange={setValue} placeholder="Ta performance" suffix={def.unit} />
+      <Label>Date</Label>
+      <DatePick value={date} onChange={setDate} />
+      <Label>Note (facultatif)</Label>
+      <Field value={note} onChangeText={setNote} placeholder="Conditions, ressenti…" />
+      <Btn label="Ajouter" icon="check" disabled={!value} style={{ marginTop: S.lg }} onPress={() => {
+        const es = entriesOf(data, def.id);
+        const isBest = es.length > 0 && beats(def, es, value!);
+        addEntry({ recId: def.id, value: value!, date, note: note.trim() || undefined });
+        onRecord(isBest); onClose();
+      }} />
+    </Sheet>
+  );
+}
+
+/* ───────── Objectif sportif ───────── */
+export function GoalSheet({ visible, onClose, goal }: { visible: boolean; onClose: () => void; goal?: Goal | null }) {
+  const save = useStore((s) => s.saveGoal);
+  const remove = useStore((s) => s.removeGoal);
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
+  const [date, setDate] = useState(dateKey(new Date()));
+  useEffect(() => { if (visible) { setTitle(goal?.title ?? ''); setDesc(goal?.description ?? ''); setDate(goal?.date ?? dateKey(new Date(Date.now() + 30 * 86400000))); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Sheet visible={visible} onClose={onClose} title={goal ? 'Modifier l’objectif' : 'Nouvel objectif'}>
+      <Label first>Nom</Label>
+      <Field value={title} onChangeText={setTitle} placeholder="Ex. Road to HYROX" />
+      <Row style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+        {['Road to HYROX', 'Sélections multisports du lycée', 'Première compétition', 'Défi cycliste'].map((n) => <Chip key={n} label={n} onPress={() => setTitle(n)} />)}
+      </Row>
+      <Label>Description</Label>
+      <Field value={desc} onChangeText={setDesc} placeholder="Pourquoi, et à quoi ressemble la réussite" multiline />
+      <Label>Date</Label>
+      <DatePick value={date} onChange={setDate} />
+      <Btn label="Enregistrer" icon="check" disabled={!title.trim()} style={{ marginTop: S.lg }} onPress={() => { save({ id: goal?.id ?? uid(), title: title.trim(), description: desc.trim(), date, createdAt: goal?.createdAt ?? dateKey(new Date()), done: goal?.done }); success(); onClose(); }} />
+      {goal && (
+        <Row style={{ gap: 10, marginTop: 10 }}>
+          <Btn label={goal.done ? 'Remettre en cours' : 'Marquer atteint'} kind="soft" style={{ flex: 1 }} onPress={() => { save({ ...goal, done: !goal.done }); onClose(); }} />
+          <Btn label="Supprimer" kind="danger" style={{ flex: 1 }} onPress={() => { remove(goal.id); onClose(); }} />
+        </Row>
       )}
-    </View>
+    </Sheet>
   );
 }
 
-/* Éditeur d’étape de routine */
-export function StepSheet({ visible, onClose, mode, step, isNew }: { visible: boolean; onClose: () => void; mode: Mode; step: Step | null; isNew?: boolean }) {
-  const updateStep = useStore((s) => s.updateStep);
-  const addStep = useStore((s) => s.addStep);
-  const removeStep = useStore((s) => s.removeStep);
-  const [d, setD] = useState<Step | null>(step);
-  const [pick, setPick] = useState(false);
-  useEffect(() => {
-    if (visible) setD(step);
-  }, [visible, step]);
-  if (!d) return null;
-  const set = (p: Partial<Step>) => setD({ ...d, ...p });
+/* ───────── Mesures (facultatives, sans jugement) ───────── */
+export function MeasureSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const data = useData();
+  const add = useStore((s) => s.addMeasure);
+  const last = data.measures[data.measures.length - 1];
+  const [h, setH] = useState<number | undefined>();
+  const [w, setW] = useState<number | undefined>();
+  const [date, setDate] = useState(dateKey(new Date()));
+  useEffect(() => { if (visible) { setH(last?.heightCm); setW(last?.weightKg); setDate(dateKey(new Date())); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Sheet visible={visible} onClose={onClose} title={isNew ? 'Nouvelle étape' : 'Modifier l’étape'}>
-      <T v="eyebrow" style={{ marginBottom: 6 }}>Horaire · mode {MODE_LABEL[mode]}</T>
-      <Pressable onPress={() => setPick(true)}>
-        <T v="display" style={{ fontSize: 46 }}>{d.time}</T>
-      </Pressable>
-      <T v="eyebrow" style={{ marginTop: S.md, marginBottom: 6 }}>Nom</T>
-      <Field value={d.title} onChangeText={(t) => set({ title: t })} />
-      <T v="eyebrow" style={{ marginTop: S.md, marginBottom: 6 }}>Description</T>
-      <Field value={d.desc} onChangeText={(t) => set({ desc: t })} multiline />
-      <T v="eyebrow" style={{ marginTop: S.md, marginBottom: 8 }}>Jours</T>
-      <DaysPicker value={d.days} onChange={(days: Weekday[]) => set({ days })} />
-      <Row style={{ justifyContent: 'space-between', marginTop: S.lg }}>
-        <View style={{ flex: 1 }}>
-          <T v="label">Notification</T>
-          <T v="small">Rappel programmé sur le téléphone</T>
+    <Sheet visible={visible} onClose={onClose} title="Mes mesures">
+      <Label first>Taille</Label>
+      <NumField key={`h${visible}`} value={h} onChange={setH} placeholder="Ex. 178" suffix="cm" />
+      <Label>Poids</Label>
+      <NumField key={`w${visible}`} value={w} onChange={setW} placeholder="Ex. 68,4" suffix="kg" />
+      <Label>Date</Label>
+      <DatePick value={date} onChange={setDate} />
+      <T v="small" style={{ marginTop: 10, color: C.text3 }}>Juste un suivi. Aucun objectif de poids, aucune note.</T>
+      <Btn label="Enregistrer" icon="check" disabled={!h && !w} style={{ marginTop: S.lg }} onPress={() => { add({ date, heightCm: h, weightKg: w }); success(); onClose(); }} />
+    </Sheet>
+  );
+}
+
+/* ───────── Repas (simple, sans calories) ───────── */
+export function MealSheet({ visible, onClose, date }: { visible: boolean; onClose: () => void; date: string }) {
+  const add = useStore((s) => s.addMeal);
+  const [tag, setTag] = useState<string | undefined>();
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (!visible) return;
+    setText('');
+    const m = nowMin();
+    setTag(m < 630 ? 'Petit-déjeuner' : m < 900 ? 'Déjeuner' : m < 1110 ? 'Goûter' : 'Dîner');
+  }, [visible]);
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Noter un repas">
+      <OneChip value={tag} options={MEAL_TAGS} onChange={setTag} />
+      <Label>Ce que tu as mangé, ou une observation</Label>
+      <Field value={text} onChangeText={setText} placeholder="Ex. pâtes, poulet, une pomme. Bien rassasié." multiline autoFocus />
+      <Btn label="Enregistrer" icon="check" disabled={!text.trim()} style={{ marginTop: S.lg }} onPress={() => { const d = new Date(); add({ date, time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, text: text.trim(), tag }); success(); onClose(); }} />
+    </Sheet>
+  );
+}
+
+/* ───────── Récupération du jour ───────── */
+export function RecoverySheet({ visible, onClose, date }: { visible: boolean; onClose: () => void; date: string }) {
+  const data = useData();
+  const setRec = useStore((s) => s.setRecovery);
+  const r = data.recovery[date] ?? {};
+  const [pain, setPain] = useState(r.pain ?? '');
+  useEffect(() => { if (visible) setPain(data.recovery[date]?.pain ?? ''); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Récupération">
+      <Label first>Énergie</Label>
+      <Scale max={5} value={r.energy} onChange={(n) => setRec(date, { energy: n })} labels={['Vide', 'À fond']} />
+      <Label>Fatigue</Label>
+      <Scale max={5} value={r.fatigue} onChange={(n) => setRec(date, { fatigue: n })} labels={['Aucune', 'Épuisé']} />
+      <Label>Courbatures</Label>
+      <Scale max={5} value={r.soreness} onChange={(n) => setRec(date, { soreness: n })} labels={['Aucune', 'Fortes']} />
+      <Label>Douleur éventuelle</Label>
+      <Field value={pain} onChangeText={setPain} placeholder="Ex. genou droit en descendant les escaliers" />
+      <T v="small" style={{ marginTop: 8, color: C.text3 }}>Une douleur qui dure ou qui augmente : parles-en à un médecin ou un kiné.</T>
+      <Btn label="Fermer" icon="check" style={{ marginTop: S.lg }} onPress={() => { setRec(date, { pain: pain.trim() || undefined }); success(); onClose(); }} />
+    </Sheet>
+  );
+}
+
+/* ───────── Programme d’un jour de la semaine ───────── */
+export function ProgramDaySheet({ visible, onClose, weekday }: { visible: boolean; onClose: () => void; weekday: number }) {
+  const data = useData();
+  const setDay = useStore((s) => s.setProgramDay);
+  const day = data.program[weekday] ?? { groups: [] };
+  const [groups, setGroups] = useState<string[]>([]);
+  const [extra, setExtra] = useState('');
+  useEffect(() => { if (visible) { setGroups([...day.groups]); setExtra(day.extra ?? ''); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const move = (i: number, d: number) => setGroups((g) => { const x = [...g]; const j = i + d; if (j < 0 || j >= x.length) return x; [x[i], x[j]] = [x[j], x[i]]; return x; });
+  return (
+    <Sheet visible={visible} onClose={onClose} title={DAY_NAME[weekday]}>
+      <Label first>Groupes, par ordre de priorité</Label>
+      {groups.length === 0 && <T v="body">Jour de repos.</T>}
+      {groups.map((g, i) => (
+        <Row key={g + i} style={styles.line}>
+          <Text style={styles.idx}>{i + 1}</Text>
+          <T v="label" style={{ flex: 1 }}>{g}</T>
+          <IconBtn name="back" size={14} color={C.text3} onPress={() => move(i, -1)} style={{ transform: [{ rotate: '90deg' }] }} />
+          <IconBtn name="back" size={14} color={C.text3} onPress={() => move(i, 1)} style={{ transform: [{ rotate: '-90deg' }] }} />
+          <IconBtn name="close" size={14} color={C.text3} onPress={() => setGroups((x) => x.filter((_, j) => j !== i))} />
+        </Row>
+      ))}
+      <Label>Ajouter</Label>
+      <MultiChips value={[]} options={GROUP_SUGGESTIONS.filter((g) => !groups.includes(g))} onChange={(v) => setGroups((x) => [...x, ...v.filter((n) => !x.includes(n))])} addLabel="Autre groupe" />
+      <Label>Précision (facultatif)</Label>
+      <Field value={extra} onChangeText={setExtra} placeholder="Ex. Piscine l’après-midi" />
+      <Btn label="Enregistrer" icon="check" style={{ marginTop: S.lg }} onPress={() => { setDay(weekday, { groups, extra: extra.trim() || undefined }); success(); onClose(); }} />
+    </Sheet>
+  );
+}
+
+/* ───────── Adapter la séance d’un jour ───────── */
+export function AdaptSheet({ visible, onClose, date, groups }: { visible: boolean; onClose: () => void; date: string; groups: string[] }) {
+  const data = useData();
+  const setOverride = useStore((s) => s.setOverride);
+  const cur = data.overrides[date];
+  const [replace, setReplace] = useState<string[] | null>(null);
+  useEffect(() => { if (visible) setReplace(null); }, [visible]);
+  const apply = (o: DayOverride | null) => { setOverride(date, o); tap(); onClose(); };
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Adapter la séance">
+      {replace === null ? (
+        <View style={{ gap: 10 }}>
+          <Option icon="leaf" title="Alléger" sub="Moins de séries, intensité modérée. Récupération ou sport à l’école." on={cur?.status === 'light'} onPress={() => apply({ status: 'light' })} />
+          <Option icon="edit" title="Remplacer" sub="Choisir d’autres groupes pour aujourd’hui." on={cur?.status === 'replace'} onPress={() => setReplace(cur?.groups ?? [])} />
+          <Option icon="moon" title="Annuler" sub="Repos aujourd’hui. Le programme reprend demain." on={cur?.status === 'cancel'} onPress={() => apply({ status: 'cancel' })} />
+          {cur && <Btn label="Revenir au programme" kind="ghost" style={{ marginTop: 6 }} onPress={() => apply(null)} />}
         </View>
-        <Toggle value={d.notify} onChange={(v) => set({ notify: v })} />
-      </Row>
-      {d.notify && (
+      ) : (
         <>
-          <T v="eyebrow" style={{ marginTop: S.md, marginBottom: 6 }}>Message du rappel</T>
-          <Field value={d.message ?? ''} onChangeText={(t) => set({ message: t })} placeholder={d.desc} />
-          <T v="small" style={{ marginTop: 4 }}>{'{name}'} est remplacé par ton prénom.</T>
+          <Label first>Groupes du jour</Label>
+          <MultiChips value={replace} options={[...groups, ...GROUP_SUGGESTIONS.filter((g) => !groups.includes(g))]} onChange={setReplace} />
+          <Btn label="Valider" icon="check" disabled={!replace.length} style={{ marginTop: S.lg }} onPress={() => apply({ status: 'replace', groups: replace })} />
         </>
       )}
-      <Btn
-        label="Enregistrer"
-        icon="check"
-        style={{ marginTop: S.lg }}
-        onPress={() => {
-          if (isNew) addStep(mode, d);
-          else updateStep(mode, d.id, d);
-          success();
-          onClose();
-        }}
-      />
-      {!isNew && (
-        <Btn label="Supprimer l’étape" kind="danger" icon="trash" small style={{ marginTop: S.sm }} onPress={() => { removeStep(mode, d.id); onClose(); }} />
-      )}
-      <TimeSheet visible={pick} value={d.time} onClose={() => setPick(false)} onPick={(t) => set({ time: t })} />
     </Sheet>
   );
 }
 
-export function SmallStat({ label, value }: { label: string; value: string }) {
+function Option({ icon, title, sub, on, onPress }: { icon: string; title: string; sub: string; on?: boolean; onPress: () => void }) {
   return (
-    <View style={{ flex: 1, backgroundColor: C.ivory06, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: C.ivory12 }}>
-      <T v="eyebrow" style={{ fontSize: 9.5 }}>{label}</T>
-      <T style={{ fontFamily: F.display, fontSize: 26, color: C.ivory, marginTop: 4 }}>{value}</T>
-    </View>
+    <Pressable onPress={onPress} style={[styles.opt, on && { borderColor: C.accent }]}>
+      <View style={styles.optIc}><Icon name={icon} size={18} color={C.accent} /></View>
+      <View style={{ flex: 1 }}>
+        <T v="h3">{title}</T>
+        <T v="small">{sub}</T>
+      </View>
+      {on && <Icon name="check" size={18} color={C.accent} stroke={2.2} />}
+    </Pressable>
   );
 }
 
-export { TimePill };
+/* ───────── Exercice personnel ───────── */
+export function ExerciseSheet({ visible, onClose, group, ex }: { visible: boolean; onClose: () => void; group: string; ex?: PlanExercise | null }) {
+  const save = useStore((s) => s.saveGroupExercise);
+  const remove = useStore((s) => s.removeGroupExercise);
+  const [name, setName] = useState('');
+  const [sets, setSets] = useState(3);
+  const [reps, setReps] = useState('10');
+  const [kg, setKg] = useState<number | undefined>();
+  const [rest, setRest] = useState(90);
+  const [video, setVideo] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!visible) return;
+    setName(ex?.name ?? ''); setSets(ex?.sets ?? 3); setReps(ex?.reps ?? '10'); setKg(ex?.kg); setRest(ex?.restSec ?? 90); setVideo(ex?.video ?? ''); setNote(ex?.note ?? '');
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Sheet visible={visible} onClose={onClose} title={ex ? 'Modifier l’exercice' : `Exercice · ${group}`}>
+      <Label first>Nom</Label>
+      <Field value={name} onChangeText={setName} placeholder="Ex. Curl incliné haltères" autoFocus={!ex} />
+      <Label>Séries et répétitions</Label>
+      <Row style={{ gap: 10 }}>
+        <Stepper value={sets} onChange={setSets} min={1} max={15} format={(n) => `${n} séries`} />
+        <View style={{ flex: 1 }}><Field value={reps} onChangeText={setReps} placeholder="10 ou 8-12 ou 45 s" /></View>
+      </Row>
+      <Label>Charge (facultatif)</Label>
+      <NumField key={`kg${visible}`} value={kg} onChange={setKg} placeholder="Poids du corps si vide" suffix="kg" />
+      <Label>Repos entre les séries</Label>
+      <Row style={{ gap: 8, flexWrap: 'wrap' }}>
+        <Stepper value={rest} onChange={setRest} step={15} min={0} max={600} format={(n) => (n >= 60 ? `${Math.floor(n / 60)} min${n % 60 ? ` ${n % 60}` : ''}` : `${n} s`)} />
+        {[60, 90, 120].map((s) => <Chip key={s} label={`${s} s`} active={rest === s} onPress={() => setRest(s)} />)}
+      </Row>
+      <Label>Vidéo de référence (facultatif)</Label>
+      <Field value={video} onChangeText={setVideo} placeholder="Lien YouTube, Instagram…" keyboardType="url" />
+      <Label>Consigne (facultatif)</Label>
+      <Field value={note} onChangeText={setNote} placeholder="Ex. coudes fixes, descente lente" />
+      <Btn label="Enregistrer" icon="check" disabled={!name.trim()} style={{ marginTop: S.lg }} onPress={() => { save(group, { id: ex?.id ?? uid(), name: name.trim(), sets, reps: reps.trim() || '10', kg, restSec: rest, video: video.trim() || undefined, note: note.trim() || undefined }); success(); onClose(); }} />
+      {ex && <Btn label="Supprimer l’exercice" kind="danger" style={{ marginTop: 10 }} onPress={() => { remove(group, ex.id); onClose(); }} />}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  round: { backgroundColor: C.cardStrong, padding: 12 },
+  big: { fontFamily: F.display, fontSize: 40, color: C.text, fontVariant: ['tabular-nums'] },
+  perf: { backgroundColor: C.fill, borderRadius: 18, padding: 12, marginBottom: 10 },
+  line: { gap: 8, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.sep },
+  idx: { fontFamily: F.semi, fontSize: 13, color: C.accent, width: 18 },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: C.fill, borderWidth: 1, borderColor: 'transparent' },
+  optIc: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center' },
+});

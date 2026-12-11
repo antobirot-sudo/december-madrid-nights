@@ -37,23 +37,24 @@ export function LineChart({ values, labels, height = 170, min = 40, max = 100, t
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height }}>
       {w > 0 && (
         <>
+          <Animated.View style={{ opacity: reveal, transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>
           <Svg width={w} height={height}>
             <Defs>
               <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#D2BC90" stopOpacity="0.35" />
-                <Stop offset="1" stopColor="#8E2433" stopOpacity="0" />
+                <Stop offset="0" stopColor={C.accent2} stopOpacity="0.32" />
+                <Stop offset="1" stopColor={C.accent2} stopOpacity="0" />
               </LinearGradient>
               <LinearGradient id="stroke" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor="#D9545F" />
-                <Stop offset="1" stopColor="#F4DDAE" />
+                <Stop offset="0" stopColor={C.accent2} />
+                <Stop offset="1" stopColor={C.accent} />
               </LinearGradient>
             </Defs>
             {ty !== null && <Line x1={0} x2={w} y1={ty} y2={ty} stroke={C.ivory30} strokeDasharray="3 6" strokeLinecap="round" />}
             {area ? <Path d={area} fill="url(#area)" /> : null}
             {line ? <Path d={line} stroke="url(#stroke)" strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
-            {last && <Circle cx={last.x} cy={last.y} r={5} fill={C.ivory} stroke={C.night} strokeWidth={2} />}
+            {pts.map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r={i === pts.length - 1 ? 5 : 2.6} fill={i === pts.length - 1 ? C.accent : C.cardStrong} stroke={C.accent} strokeWidth={i === pts.length - 1 ? 0 : 1.6} />)}
           </Svg>
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.night, left: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, w + 10] }) }]} />
+          </Animated.View>
           {labels && (
             <View style={styles.labels}>
               {labels.map((l, i) => (
@@ -73,20 +74,20 @@ export function Bars({ values, labels, max, highlight, height = 120, tone = C.ch
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: height + 24 }}>
       {values.map((v, i) => (
         <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-          <Bar h={Math.max(6, (v / max) * height)} color={i === highlight ? C.berry : tone} delay={i * 50} />
-          <Text style={[styles.label, { marginTop: 6, color: i === highlight ? C.berry : C.ivory50 }]}>{labels[i]}</Text>
+          <Bar h={v > 0 ? Math.max(6, (v / max) * height) : 2} w={values.length > 20 ? 5 : values.length > 10 ? 9 : 14} color={v > 0 ? (i === highlight ? C.accent : tone) : C.track} delay={i * (values.length > 20 ? 15 : 50)} />
+          <Text style={[styles.label, { marginTop: 6, color: i === highlight ? C.text : C.text3, width: 34, textAlign: 'center' }]}>{labels[i]}</Text>
         </View>
       ))}
     </View>
   );
 }
 
-function Bar({ h, color, delay }: { h: number; color: string; delay: number }) {
+function Bar({ h, w = 14, color, delay }: { h: number; w?: number; color: string; delay: number }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.spring(a, { toValue: 1, delay, damping: 14, stiffness: 120, useNativeDriver: false }).start();
   }, [a, delay, h]);
-  return <Animated.View style={{ width: 14, borderRadius: 7, backgroundColor: color, height: a.interpolate({ inputRange: [0, 1], outputRange: [4, h] }) }} />;
+  return <Animated.View style={{ width: w, borderRadius: w / 2, backgroundColor: color, height: a.interpolate({ inputRange: [0, 1], outputRange: [4, h] }) }} />;
 }
 
 /* Barre horizontale arrondie */

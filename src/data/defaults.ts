@@ -1,4 +1,5 @@
-import { DEFAULT_SHEET_ID, DEFAULT_SHEET_TAB } from '../lib/sheetSync';
+const DEFAULT_SHEET_ID = '1EEBbNvox9_lnUJ0rvIwWfR5Nb_DZhsm_wlal8exJW3A';
+const DEFAULT_SHEET_TAB = 'tableau prod. 1/2 heure';
 import { FaceState, Habit, Mode, ModeConfig, Session, Settings, ShopItem, Step, Weekday } from '../types';
 
 const WEEK: Weekday[] = [0, 1, 2, 3, 4];

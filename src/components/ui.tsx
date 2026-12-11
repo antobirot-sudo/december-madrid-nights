@@ -4,7 +4,7 @@ import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, F, R, S } from '../theme';
+import { C, DISPLAY_SCALE, F, IS_DARK, R, S, THEME } from '../theme';
 import { Icon } from './Icon';
 import { Press, GlideSegmented, Rise } from './anim';
 import { DAY_SHORT, pad } from '../lib/time';
@@ -20,12 +20,12 @@ export const success = () => {
 /* ───────── Typographie ───────── */
 type V = 'display' | 'title' | 'h2' | 'h3' | 'eyebrow' | 'body' | 'small' | 'time' | 'italic' | 'label';
 const TS: Record<V, TextStyle> = {
-  display: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.ivory, letterSpacing: -0.3 },
-  italic: { fontFamily: F.displayItalic, fontSize: 22, lineHeight: 28, color: C.ivory70 },
-  title: { fontFamily: F.bold, fontSize: 28, lineHeight: 33, color: C.ivory, letterSpacing: -0.6 },
-  h2: { fontFamily: F.bold, fontSize: 22, lineHeight: 27, color: C.ivory, letterSpacing: -0.45 },
+  display: { fontFamily: F.display, fontSize: 36 * DISPLAY_SCALE, lineHeight: 42 * DISPLAY_SCALE, color: C.text, letterSpacing: THEME === 'A' ? -0.2 : -0.9 },
+  italic: { fontFamily: F.displayItalic, fontSize: THEME === 'A' ? 21 : 15, lineHeight: THEME === 'A' ? 26 : 20, color: C.text2 },
+  title: { fontFamily: THEME === 'A' ? F.display : F.semi, fontSize: THEME === 'A' ? 29 : 24, lineHeight: THEME === 'A' ? 33 : 29, color: C.text, letterSpacing: THEME === 'A' ? -0.1 : -0.6 },
+  h2: { fontFamily: THEME === 'A' ? F.display : F.semi, fontSize: THEME === 'A' ? 24 : 19, lineHeight: THEME === 'A' ? 28 : 24, color: C.text, letterSpacing: THEME === 'A' ? 0 : -0.4 },
   h3: { fontFamily: F.semi, fontSize: 16, lineHeight: 21, color: C.ivory, letterSpacing: -0.25 },
-  eyebrow: { fontFamily: F.semi, fontSize: 12, letterSpacing: 0.5, textTransform: 'uppercase', color: C.label2 },
+  eyebrow: { fontFamily: F.semi, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: C.label2 },
   body: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.label2, letterSpacing: -0.15 },
   small: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: C.label2, letterSpacing: -0.05 },
   label: { fontFamily: F.semi, fontSize: 15, color: C.ivory, letterSpacing: -0.2 },
@@ -37,9 +37,9 @@ export function T({ v = 'body', style, ...p }: TextProps & { v?: V; style?: Styl
 
 /* ───────── Verre fumé ───────── */
 export function Glass({ children, style, strong, blur, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; blur?: boolean; onPress?: () => void }) {
-  const useBlur = blur && Platform.OS !== 'android';
+  const useBlur = blur && IS_DARK && Platform.OS === 'ios';
   const inner = (
-    <View style={[styles.glass, { backgroundColor: useBlur ? 'rgba(30,30,36,0.55)' : strong ? C.glassStrong : C.glass }, style]}>
+    <View style={[styles.glass, { backgroundColor: strong ? C.cardStrong : C.card }, style]}>
       {useBlur && <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />}
       <View style={styles.glassSheen} pointerEvents="none" />
       {children}
@@ -55,8 +55,8 @@ export function Glass({ children, style, strong, blur, onPress }: { children: Re
 
 /* ───────── Boutons ───────── */
 export function Btn({ label, onPress, kind = 'primary', icon, small, style, disabled }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'soft' | 'danger'; icon?: string; small?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
-  const bg = kind === 'primary' ? C.champagne : kind === 'soft' ? C.champagneSoft : kind === 'danger' ? 'rgba(255,69,58,0.16)' : C.fill;
-  const fg = kind === 'primary' ? C.ink : kind === 'danger' ? C.rose : C.ivory;
+  const bg = kind === 'primary' ? C.accent : kind === 'soft' ? C.accentSoft : kind === 'danger' ? C.fill : C.fill;
+  const fg = kind === 'primary' ? C.onAccent : kind === 'danger' ? C.bad : kind === 'soft' ? C.accent : C.text;
   return (
     <Press
       disabled={disabled}
@@ -175,9 +175,10 @@ export function DaysPicker({ value, onChange }: { value: Weekday[]; onChange: (d
   );
 }
 
-export function Field({ value, onChangeText, placeholder, multiline, style, autoFocus }: { value: string; onChangeText: (t: string) => void; placeholder?: string; multiline?: boolean; style?: StyleProp<TextStyle>; autoFocus?: boolean }) {
+export function Field({ value, onChangeText, placeholder, multiline, style, autoFocus, keyboardType }: { value: string; onChangeText: (t: string) => void; placeholder?: string; multiline?: boolean; style?: StyleProp<TextStyle>; autoFocus?: boolean; keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'url' }) {
   return (
     <TextInput
+      keyboardType={keyboardType}
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
@@ -284,13 +285,13 @@ export function useNow(ms = 30000) {
 }
 
 const styles = StyleSheet.create({
-  glass: { borderRadius: R.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.glassBorder, padding: S.md + 2, overflow: 'hidden' },
-  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.10)' },
+  glass: { borderRadius: R.lg, borderWidth: IS_DARK ? StyleSheet.hairlineWidth : 1, borderColor: C.border, padding: S.md + 2, overflow: 'hidden' },
+  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: IS_DARK ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.9)' },
   btn: { borderRadius: 999, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   iconBtn: { padding: 7, borderRadius: 999 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: C.fill },
   chipOn: { backgroundColor: C.champagne, borderColor: C.champagne },
-  seg: { flexDirection: 'row', backgroundColor: 'rgba(7,10,22,0.7)', borderRadius: 999, padding: 4, borderWidth: 1, borderColor: C.glassBorder },
+  seg: { flexDirection: 'row', backgroundColor: C.fill, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: C.glassBorder },
   segItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
   segOn: { backgroundColor: C.champagne },
   toggle: { width: 51, height: 31, borderRadius: 16, justifyContent: 'center' },
@@ -300,9 +301,9 @@ const styles = StyleSheet.create({
   dayOn: { backgroundColor: C.champagne, borderColor: C.champagne },
   field: { fontFamily: F.body, fontSize: 16, color: C.ivory, backgroundColor: C.fill, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
   stepper: { backgroundColor: C.fill, borderRadius: 999, paddingHorizontal: 4 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { backgroundColor: '#1C1C1E', borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: S.lg, paddingTop: 8, maxHeight: '90%' },
-  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: 'rgba(235,235,245,0.3)', marginBottom: S.md },
+  backdrop: { flex: 1, backgroundColor: C.overlay },
+  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: S.lg, paddingTop: 8, maxHeight: '90%' },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: C.fillStrong, marginBottom: S.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   cell: { width: '14.6%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
   cellOn: { backgroundColor: C.champagne },

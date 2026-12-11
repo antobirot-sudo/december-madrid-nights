@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "DECEMBER",
+    "name": "NIVAL",
     "slug": "december-madrid-nights",
-    "version": "1.6.7",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#060913",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0E1721",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#060913"
+      "backgroundColor": "#0E1721"
     },
     "ios": {
       "supportsTablet": false,
@@ -18,9 +18,9 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
-        "backgroundColor": "#060913",
+        "backgroundColor": "#0E1721",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -60,117 +60,6 @@
           "android": {
             "extraProguardRules": "# WorkManager / Room (tâche de fond de synchro du Google Sheet)\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-dontwarn androidx.work.**\n# Widgets de l’écran d’accueil\n-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.antony.december.widget.** { *; }"
           }
-        }
-      ],
-      [
-        "react-native-android-widget",
-        {
-          "fonts": [
-            "./node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
-            "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
-            "./node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf",
-            "./node_modules/@expo-google-fonts/cormorant-garamond/600SemiBold/CormorantGaramond_600SemiBold.ttf"
-          ],
-          "widgets": [
-            {
-              "name": "Noel",
-              "label": "DECEMBER · Noël",
-              "description": "Compte à rebours jusqu’au 25 décembre",
-              "minWidth": "40dp",
-              "minHeight": "40dp",
-              "targetCellWidth": 1,
-              "targetCellHeight": 1,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "320dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/noel.png"
-            },
-            {
-              "name": "Maintenant",
-              "label": "DECEMBER · Maintenant",
-              "description": "Ta prochaine étape",
-              "minWidth": "110dp",
-              "minHeight": "40dp",
-              "targetCellWidth": 2,
-              "targetCellHeight": 1,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "180dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/maintenant.png"
-            },
-            {
-              "name": "Journee",
-              "label": "DECEMBER · Ma journée",
-              "description": "Routine, habitudes et note en anneaux",
-              "minWidth": "110dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 2,
-              "targetCellHeight": 2,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "320dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/journee.png"
-            },
-            {
-              "name": "Avent",
-              "label": "DECEMBER · Avent",
-              "description": "Le défi du jour et tes points",
-              "minWidth": "110dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 2,
-              "targetCellHeight": 2,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "180dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/avent.png"
-            },
-            {
-              "name": "Habitudes",
-              "label": "DECEMBER · Habitudes",
-              "description": "Coche tes habitudes depuis l’écran d’accueil",
-              "minWidth": "250dp",
-              "minHeight": "40dp",
-              "targetCellWidth": 4,
-              "targetCellHeight": 1,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "180dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/habitudes.png"
-            },
-            {
-              "name": "Planning",
-              "label": "DECEMBER · Planning",
-              "description": "Les prochaines étapes de ta journée",
-              "minWidth": "180dp",
-              "minHeight": "180dp",
-              "targetCellWidth": 3,
-              "targetCellHeight": 3,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "320dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/planning.png"
-            },
-            {
-              "name": "Madrid",
-              "label": "DECEMBER · Madrid",
-              "description": "Ta photo du moment et ton message",
-              "minWidth": "110dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 2,
-              "targetCellHeight": 2,
-              "maxResizeWidth": "320dp",
-              "maxResizeHeight": "320dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/madrid.png"
-            }
-          ]
         }
       ]
     ]

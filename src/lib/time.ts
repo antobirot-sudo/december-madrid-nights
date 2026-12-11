@@ -56,6 +56,8 @@ export const DAY_SHORT = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 export const DAY_NAME = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 export const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
+export const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
 export function longDate(d: Date): string {
   return `${DAY_NAME[weekdayOf(d)]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
