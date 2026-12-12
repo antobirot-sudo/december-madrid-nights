@@ -13,7 +13,7 @@ import { useStore } from '../store';
 import { useNav } from '../nav';
 import { FACE_TIPS, SKIN_LABEL, skinTipOfDay } from '../data/visage';
 import { SkinType } from '../types';
-import { sleepAverage, sleepOf } from '../lib/nival';
+import { fmtLiters, sleepAverage, sleepOf, waterGoal, waterOf } from '../lib/nival';
 import { MONTHS, MONTHS_SHORT, dateKey, fmtDuration, parseKey } from '../lib/time';
 
 export default function HealthScreen() {
@@ -30,6 +30,10 @@ export default function HealthScreen() {
   const target = (data.settings.sleepTargetH || 8) * 60;
   const rec = data.recovery[today];
   const meals = data.meals.filter((m) => m.date === today);
+  const water = waterOf(data, today);
+  const goalMl = waterGoal(data);
+  const addWater = useStore((st) => st.addWater);
+  const pct = Math.round((water / goalMl) * 100);
   const recentMeals = data.meals.filter((m) => m.date !== today).slice(0, 3);
 
   return (
@@ -55,6 +59,36 @@ export default function HealthScreen() {
           </Row>
         </Glass>
       </Rise>
+
+      {/* Hydratation */}
+      <Head eyebrow="Aujourd’hui" title="Hydratation" />
+      <Glass strong>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <Row style={{ alignItems: 'baseline', gap: 6 }}>
+              <Text style={styles.waterBig}>{fmtLiters(water)}</Text>
+              <Text style={styles.waterGoal}>/ {fmtLiters(goalMl)}</Text>
+            </Row>
+            <View style={styles.waterTrack}><View style={[styles.waterFill, { width: `${Math.min(100, pct)}%` }]} /></View>
+          </View>
+          <AnimRing ratio={water / goalMl} size={86} stroke={9}>
+            <Text style={styles.waterPct}>{pct} %</Text>
+          </AnimRing>
+        </Row>
+        <View style={styles.waterNote}>
+          <Icon name="target" size={20} color={C.accent} />
+          <View style={styles.waterBar} />
+          <View>
+            <T v="label" style={{ fontSize: 14 }}>Objectif du jour</T>
+            <T v="italic" style={{ fontSize: 15, lineHeight: 19 }}>{pct >= 100 ? 'Objectif atteint' : `${pct} % atteint`}</T>
+          </View>
+        </View>
+        <Row style={{ gap: 8, marginTop: 14 }}>
+          <Btn label="+ 250 ml" kind="primary" small style={{ flex: 1 }} onPress={() => addWater(today, 250)} />
+          <Btn label="+ 500 ml" kind="soft" small style={{ flex: 1 }} onPress={() => addWater(today, 500)} />
+          <Btn label="− 250" kind="ghost" small disabled={water <= 0} onPress={() => addWater(today, -250)} />
+        </Row>
+      </Glass>
 
       {/* Récupération */}
       <Head eyebrow="Aujourd’hui" title="Récupération" />
@@ -228,11 +262,18 @@ function FaceCare() {
 }
 
 const styles = StyleSheet.create({
-  ringBig: { fontFamily: F.display, fontSize: THEME === 'A' ? 46 : 40, color: C.text, letterSpacing: THEME === 'A' ? 0 : -1.2, marginTop: 4 },
+  waterBig: { fontFamily: F.display, fontSize: 38, color: C.text, letterSpacing: -0.5 },
+  waterGoal: { fontFamily: F.display, fontSize: 20, color: C.text3 },
+  waterTrack: { height: 10, borderRadius: 5, backgroundColor: C.track, marginTop: 12, marginRight: 14, overflow: 'hidden' },
+  waterFill: { height: 10, borderRadius: 5, backgroundColor: C.accent },
+  waterPct: { fontFamily: F.display, fontSize: 20, color: C.text },
+  waterNote: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.sep },
+  waterBar: { width: 1, height: 30, backgroundColor: C.sep },
+  ringBig: { fontFamily: F.display, fontSize: 42, color: C.text, letterSpacing: -0.3, marginTop: 4 },
   qual: { marginTop: 8, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: C.accentSoft },
   qualTxt: { fontFamily: F.semi, fontSize: 12, color: C.accent },
   tile: { flex: 1, padding: 12, borderRadius: 18, backgroundColor: C.fill },
-  tileVal: { fontFamily: F.display, fontSize: THEME === 'A' ? 24 : 20, color: C.text, marginTop: 2, letterSpacing: THEME === 'A' ? 0 : -0.4 },
+  tileVal: { fontFamily: F.display, fontSize: 22, color: C.text, marginTop: 2, letterSpacing: -0.3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.sep },
   bar: { flex: 1, height: 6, borderRadius: 3 },

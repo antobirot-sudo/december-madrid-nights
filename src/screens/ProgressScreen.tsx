@@ -35,6 +35,7 @@ export default function ProgressScreen() {
   const weights = data.measures.filter((m) => m.weightKg);
   const lastH = [...data.measures].reverse().find((m) => m.heightCm);
   const lastW = weights[weights.length - 1];
+  const lastF = [...data.measures].reverse().find((m) => m.fatPct);
 
   return (
     <Screen title="Progress" subtitle="Ton évolution, mois après mois" k={2} heroHeight={250}>
@@ -119,28 +120,45 @@ export default function ProgressScreen() {
       </Glass>
 
       {/* Mesures facultatives */}
-      <Head eyebrow="Facultatif" title="Mes mesures" action={<IconBtn name="plus" color={C.accent} onPress={() => setMeasure(true)} />} />
-      <Glass>
-        <Row style={{ gap: 10 }}>
-          <Mini label="Taille" value={lastH?.heightCm ? `${String(lastH.heightCm).replace('.', ',')} cm` : '—'} />
-          <Mini label="Poids" value={lastW?.weightKg ? `${String(lastW.weightKg).replace('.', ',')} kg` : '—'} />
-        </Row>
-        {weights.length >= 2 && (
-          <View style={{ marginTop: S.md }}>
-            <LineChart values={weights.slice(-12).map((m) => m.weightKg!)} min={Math.min(...weights.map((m) => m.weightKg!)) - 1} max={Math.max(...weights.map((m) => m.weightKg!)) + 1} height={120} labels={[fmtShort(weights[Math.max(0, weights.length - 12)].date), fmtShort(weights[weights.length - 1].date)]} />
-          </View>
-        )}
-        <T v="small" style={{ marginTop: 10, color: C.text3 }}>Un suivi de croissance, sans objectif ni jugement.</T>
-        {data.measures.length > 0 && (
-          <Pressable onPress={() => setShowMeasures((v) => !v)} style={{ marginTop: 8 }}><T v="small" style={{ color: C.accent }}>{showMeasures ? 'Masquer' : 'Voir'} l’historique ({data.measures.length})</T></Pressable>
-        )}
-        {showMeasures && [...data.measures].reverse().map((m) => (
-          <Row key={m.id} style={{ paddingVertical: 6, gap: 8 }}>
-            <T v="small" style={{ flex: 1 }}>{fmtShort(m.date)} · {[m.heightCm ? `${m.heightCm} cm` : '', m.weightKg ? `${String(m.weightKg).replace('.', ',')} kg` : ''].filter(Boolean).join(' · ')}</T>
-            <IconBtn name="trash" size={13} color={C.text3} onPress={() => removeMeasure(m.id)} />
+      <Head eyebrow="Facultatif" title="Mes records corporels" action={<IconBtn name="plus" color={C.accent} onPress={() => setMeasure(true)} />} />
+      {[
+        { icon: 'scale', label: 'Poids', value: lastW?.weightKg ? `${String(lastW.weightKg).replace('.', ',')} kg` : '—' },
+        { icon: 'ruler', label: 'Taille', value: lastH?.heightCm ? `${String(lastH.heightCm).replace('.', ',')} cm` : '—' },
+        { icon: 'drop', label: 'Masse grasse', value: lastF?.fatPct ? `${String(lastF.fatPct).replace('.', ',')} %` : '—' },
+      ].map((r) => (
+        <Glass key={r.label} onPress={() => setMeasure(true)} style={{ marginBottom: 8, paddingVertical: 14 }}>
+          <Row style={{ gap: 14 }}>
+            <Icon name={r.icon} size={26} color={C.accent} stroke={1.6} />
+            <View style={styles.vbar} />
+            <T v="label" style={{ flex: 1, fontFamily: F.display, fontSize: 19 }}>{r.label}</T>
+            <View style={styles.valPill}><Text style={styles.valTxt}>{r.value}</Text></View>
           </Row>
-        ))}
-      </Glass>
+        </Glass>
+      ))}
+      {weights.length >= 2 && (
+        <Glass style={{ marginTop: 4 }}>
+          <Row style={{ gap: 10, marginBottom: 6 }}>
+            <Icon name="progress" size={22} color={C.accent} stroke={1.8} />
+            <T v="h2" style={{ fontSize: 21 }}>Évolution</T>
+            <T v="small" style={{ flex: 1, textAlign: 'right' }}>Poids</T>
+          </Row>
+          <LineChart values={weights.slice(-12).map((m) => m.weightKg!)} min={Math.min(...weights.map((m) => m.weightKg!)) - 1} max={Math.max(...weights.map((m) => m.weightKg!)) + 1} height={140} labels={[fmtShort(weights[Math.max(0, weights.length - 12)].date), fmtShort(weights[weights.length - 1].date)]} />
+        </Glass>
+      )}
+      <T v="small" style={{ marginTop: 10, paddingHorizontal: 6, color: C.text3 }}>Un suivi, sans objectif ni jugement.</T>
+      {data.measures.length > 0 && (
+        <Pressable onPress={() => setShowMeasures((v) => !v)} style={{ marginTop: 8, paddingHorizontal: 6 }}><T v="small" style={{ color: C.accent }}>{showMeasures ? 'Masquer' : 'Voir'} l’historique ({data.measures.length})</T></Pressable>
+      )}
+      {showMeasures && (
+        <Glass style={{ marginTop: 8 }}>
+          {[...data.measures].reverse().map((m) => (
+            <Row key={m.id} style={{ paddingVertical: 6, gap: 8 }}>
+              <T v="small" style={{ flex: 1 }}>{fmtShort(m.date)} · {[m.heightCm ? `${m.heightCm} cm` : '', m.weightKg ? `${String(m.weightKg).replace('.', ',')} kg` : '', m.fatPct ? `${String(m.fatPct).replace('.', ',')} %` : ''].filter(Boolean).join(' · ')}</T>
+              <IconBtn name="trash" size={13} color={C.text3} onPress={() => removeMeasure(m.id)} />
+            </Row>
+          ))}
+        </Glass>
+      )}
 
       <GoalSheet visible={goal !== null} goal={goal === 'new' ? null : goal} onClose={() => setGoal(null)} />
       <MeasureSheet visible={measure} onClose={() => setMeasure(false)} />
@@ -162,10 +180,13 @@ export function Mini({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  count: { fontFamily: F.display, fontSize: THEME === 'A' ? 26 : 21, color: C.accent, letterSpacing: THEME === 'A' ? 0 : -0.5 },
+  vbar: { width: 1, height: 28, backgroundColor: C.sep },
+  valPill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: C.accentSoft },
+  valTxt: { fontFamily: F.display, fontSize: 20, color: C.text, letterSpacing: -0.2 },
+  count: { fontFamily: F.display, fontSize: 24, color: C.accent, letterSpacing: -0.3 },
   track: { height: 5, borderRadius: 3, backgroundColor: C.track, marginTop: 10, overflow: 'hidden' },
   fill: { height: 5, borderRadius: 3, backgroundColor: C.accent },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.sep },
-  mini: { fontFamily: F.display, fontSize: THEME === 'A' ? 24 : 20, color: C.text, marginTop: 2, letterSpacing: THEME === 'A' ? 0 : -0.4 },
+  mini: { fontFamily: F.display, fontSize: 22, color: C.text, marginTop: 2, letterSpacing: -0.3 },
 });

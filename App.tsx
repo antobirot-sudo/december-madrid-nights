@@ -6,7 +6,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
-import { useFonts, CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold } from '@expo-google-fonts/cormorant-garamond';
+import { updateAllWidgets } from './src/widgets/handler';
+import { useFonts, Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_500Medium } from '@expo-google-fonts/newsreader';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 
 import { C, IS_DARK } from './src/theme';
@@ -76,11 +77,28 @@ function useNotificationEngine(enabled: boolean) {
   }, [enabled]);
 }
 
+/* Garde les widgets de l’écran d’accueil à jour (anti-rebond) et au retour dans l’appli. */
+function useWidgetSync(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || Platform.OS !== 'android') return;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const run = () => updateAllWidgets();
+    run();
+    const unsub = useStore.subscribe(() => {
+      if (t) clearTimeout(t);
+      t = setTimeout(run, 1500);
+    });
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && run());
+    return () => { unsub(); sub.remove(); if (t) clearTimeout(t); };
+  }, [enabled]);
+}
+
 function Root() {
-  const [fonts] = useFonts({ CormorantGaramond_400Regular, CormorantGaramond_500Medium_Italic, CormorantGaramond_600SemiBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const [fonts] = useFonts({ Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_500Medium, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const hydrated = useStore((s) => s.hydrated);
   const onboarded = useStore((s) => s.settings.onboarded);
   useNotificationEngine(hydrated && onboarded);
+  useWidgetSync(hydrated);
 
   if (!fonts || !hydrated) {
     return (

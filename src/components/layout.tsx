@@ -121,8 +121,8 @@ export function Head({ eyebrow, title, action }: { eyebrow?: string; title: stri
 }
 
 const styles = StyleSheet.create({
-  big: { fontFamily: F.display, fontSize: 40 * DISPLAY_SCALE, lineHeight: 44 * DISPLAY_SCALE, color: C.heroText, letterSpacing: THEME === 'A' ? -0.4 : -1.2 },
-  sub: { fontFamily: THEME === 'A' ? F.displayItalic : F.body, fontSize: THEME === 'A' ? 19 : 15, color: C.text2, marginTop: 4 },
+  big: { fontFamily: F.display, fontSize: 40, lineHeight: 44, color: C.heroText, letterSpacing: -0.6 },
+  sub: { fontFamily: F.displayItalic, fontSize: 18, color: C.text2, marginTop: 4 },
   back: { backgroundColor: C.card, borderRadius: 999, padding: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, justifyContent: 'center', alignItems: 'center' },
   barLine: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: C.sep },

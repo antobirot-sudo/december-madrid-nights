@@ -272,7 +272,7 @@ export function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: F.display, fontSize: THEME === 'A' ? 30 : 24, lineHeight: THEME === 'A' ? 34 : 29, color: C.text, marginTop: 6, letterSpacing: THEME === 'A' ? 0 : -0.5 },
+  title: { fontFamily: F.display, fontSize: 28, lineHeight: 31, color: C.text, marginTop: 6, letterSpacing: -0.3 },
   badge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: C.accentSoft },
   badgeTxt: { fontFamily: F.semi, fontSize: 11.5, color: C.accent },
   progRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
@@ -283,6 +283,6 @@ const styles = StyleSheet.create({
   rpe: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: C.accentSoft },
   rpeTxt: { fontFamily: F.semi, fontSize: 12, color: C.accent },
   trophy: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  best: { fontFamily: F.display, fontSize: THEME === 'A' ? 24 : 19, color: C.text, letterSpacing: THEME === 'A' ? 0 : -0.4 },
-  stat: { fontFamily: F.display, fontSize: THEME === 'A' ? 26 : 21, color: C.text, marginTop: 4, letterSpacing: THEME === 'A' ? 0 : -0.4 },
+  best: { fontFamily: F.display, fontSize: 22, color: C.text, letterSpacing: -0.3 },
+  stat: { fontFamily: F.display, fontSize: 24, color: C.text, marginTop: 4, letterSpacing: -0.3 },
 });

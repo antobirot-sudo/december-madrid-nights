@@ -111,9 +111,9 @@ export const C = {
 };
 
 export const F = {
-  display: THEME === 'A' ? 'CormorantGaramond_600SemiBold' : 'Inter_500Medium',
-  displayLight: THEME === 'A' ? 'CormorantGaramond_400Regular' : 'Inter_400Regular',
-  displayItalic: THEME === 'A' ? 'CormorantGaramond_500Medium_Italic' : 'Inter_400Regular',
+  display: 'Newsreader_500Medium',
+  displayLight: 'Newsreader_400Regular',
+  displayItalic: 'Newsreader_400Regular_Italic',
   body: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semi: 'Inter_600SemiBold',
@@ -121,7 +121,7 @@ export const F = {
 };
 
 /* Taille des titres : le serif de A est plus petit à l’œil, on le grossit. */
-export const DISPLAY_SCALE = THEME === 'A' ? 1.16 : 1;
+export const DISPLAY_SCALE = 1;
 
 export const R = { sm: 14, md: 20, lg: 24, xl: 32 };
 export const S = { xs: 6, sm: 10, md: 16, lg: 22, xl: 30 };

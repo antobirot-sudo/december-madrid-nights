@@ -102,7 +102,7 @@ export default function RecordScreen() {
 }
 
 const styles = StyleSheet.create({
-  best: { fontFamily: F.display, fontSize: THEME === 'A' ? 46 : 38, color: C.text, letterSpacing: THEME === 'A' ? 0 : -1, marginTop: 4 },
+  best: { fontFamily: F.display, fontSize: 42, color: C.text, letterSpacing: -0.3, marginTop: 4 },
   delta: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: C.accentSoft, maxWidth: 170 },
   deltaTxt: { fontFamily: F.semi, fontSize: 12, color: C.accent, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },

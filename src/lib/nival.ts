@@ -149,6 +149,8 @@ export interface MonthSummary {
   recovery: { energy: number | null; fatigue: number | null; soreness: number | null; pains: string[] };
   planned: number;
   done: number;
+  /** Part moyenne de l’objectif d’eau sur les jours renseignés (%), null si aucun */
+  water: number | null;
 }
 
 const MONTHS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -193,6 +195,7 @@ export function monthSummary(data: AppData, month: string, now = new Date()): Mo
     recovery: { energy: avg(recs.map((r) => r.energy)), fatigue: avg(recs.map((r) => r.fatigue)), soreness: avg(recs.map((r) => r.soreness)), pains: recs.map((r) => r.pain).filter((x): x is string => !!x && !!x.trim()) },
     planned,
     done,
+    water: waterMonth(data, month),
   };
 }
 
@@ -203,4 +206,28 @@ export function daysUntil(key: string, now = new Date()) {
   const t = parseKey(key).getTime();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   return Math.round((t - today) / 86400000);
+}
+
+/* ───────── Hydratation ───────── */
+export const WATER_DEFAULT_ML = 2500;
+export const waterGoal = (data: AppData) => data.settings.waterGoalMl || WATER_DEFAULT_ML;
+export const waterOf = (data: AppData, key: string) => data.hydration?.[key] ?? 0;
+export const fmtLiters = (ml: number) => `${(ml / 1000).toFixed(1).replace('.', ',')} L`;
+
+/** Part de l’objectif atteinte en moyenne sur les jours renseignés d’un mois (null si aucun jour). */
+export function waterMonth(data: AppData, month: string): number | null {
+  const goal = waterGoal(data);
+  const days = Object.entries(data.hydration ?? {}).filter(([k]) => k.startsWith(month));
+  if (!days.length) return null;
+  return Math.round((days.reduce((a, [, v]) => a + Math.min(1, v / goal), 0) / days.length) * 100);
+}
+
+/** Évolution du temps de sport du mois vs le mois précédent, en % (null s’il n’y a pas de base de comparaison). */
+export function sportTrend(data: AppData, now = new Date()): number | null {
+  const key = monthKey(now);
+  const prev = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const cur = monthSummary(data, key, now).minutes;
+  const before = monthSummary(data, prev, now).minutes;
+  if (!before) return null;
+  return Math.round(((cur - before) / before) * 100);
 }

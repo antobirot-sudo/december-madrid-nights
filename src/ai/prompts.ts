@@ -34,6 +34,7 @@ export function monthlyReportText(s: MonthSummary, ctx: { age?: number; goals: {
   lines.push(`Répartition des activités : ${s.share.length ? s.share.map((a) => `${a.label} ${a.count} séance${a.count > 1 ? 's' : ''} (${a.minutes} min)`).join(', ') : 'aucune'}`);
   lines.push(`Muscles travaillés : ${s.muscles.length ? s.muscles.map((m) => `${m.label} ×${m.count}`).join(', ') : 'non renseignés'}`);
   lines.push(`Nouveaux records : ${s.records.length ? s.records.map((r) => `${r.name} ${r.value} (${r.date})`).join(', ') : 'aucun'}`);
+  lines.push(`Hydratation : ${s.water !== null ? `${s.water} % de l’objectif en moyenne sur les jours renseignés` : 'non renseignée'}`);
   lines.push(`Sommeil moyen : ${s.sleep ? `${fmtDuration(s.sleep.minutes)} sur ${s.sleep.count} nuits notées${s.sleep.quality ? `, qualité estimée ${s.sleep.quality}/5` : ''}` : 'non renseigné'}`);
   lines.push(`Sensations après les séances : ${s.feelings.length ? s.feelings.map((f) => `${f.label} ×${f.count}`).join(', ') : 'non renseignées'}`);
   const r = s.recovery;

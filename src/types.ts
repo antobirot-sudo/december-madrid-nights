@@ -126,6 +126,8 @@ export interface Settings {
   sheetAuto: boolean;
   /** NIVAL */
   age?: number;
+  /** Objectif d’eau par jour, en ml (2500 par défaut) */
+  waterGoalMl?: number;
   sessionReminder?: boolean;
   sessionReminderTime?: string;
   adventReminder?: boolean;
@@ -195,7 +197,7 @@ export interface RecordDef { id: string; name: string; unit: string; better: 'up
 export interface RecordEntry { id: string; recId: string; value: number; date: string; note?: string; workoutId?: string }
 export interface SleepEntry { minutes: number; quality?: number; source?: 'app' | 'feel' }
 export interface Goal { id: string; title: string; description: string; date: string; createdAt: string; done?: boolean }
-export interface Measure { id: string; date: string; heightCm?: number; weightKg?: number }
+export interface Measure { id: string; date: string; heightCm?: number; weightKg?: number; fatPct?: number }
 export interface Meal { id: string; date: string; time: string; text: string; tag?: string }
 export interface Recovery { energy?: number; fatigue?: number; soreness?: number; pain?: string; note?: string }
 export interface MonthReport { text: string; savedAt: string }

@@ -48,6 +48,7 @@ export default function ReportScreen() {
               <Line icon="dumbbell" text={`${s.sessions} séance${s.sessions > 1 ? 's' : ''} · ${fmtDuration(s.minutes)}`} />
               <Line icon="calendar" text={`${s.activeDays} jour${s.activeDays > 1 ? 's' : ''} actifs`} />
               <Line icon="moon" text={s.sleep ? `${fmtDuration(s.sleep.minutes)} de sommeil en moyenne` : 'Sommeil non renseigné'} />
+              <Line icon="drop" text={s.water !== null ? `${s.water} % de l’objectif d’eau` : 'Hydratation non renseignée'} />
               <Line icon="pulse" text={s.avgRpe !== null ? `Difficulté moyenne ${String(s.avgRpe).replace('.', ',')}/10` : 'Difficulté non renseignée'} />
             </View>
           </Row>
@@ -143,7 +144,7 @@ function Step({ n, text }: { n: number; text: string }) {
 }
 
 const styles = StyleSheet.create({
-  ringNum: { fontFamily: F.display, fontSize: THEME === 'A' ? 26 : 21, color: C.text, letterSpacing: THEME === 'A' ? 0 : -0.5 },
+  ringNum: { fontFamily: F.display, fontSize: 24, color: C.text, letterSpacing: -0.3 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.sep },
   step: { width: 22, height: 22, borderRadius: 11, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   stepTxt: { fontFamily: F.semi, fontSize: 12, color: C.onAccent },

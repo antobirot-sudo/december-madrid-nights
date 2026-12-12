@@ -22,6 +22,7 @@ export const initialData = (): AppData => ({
   sleep: {},
   goals: [],
   measures: [],
+  hydration: {},
   meals: [],
   recovery: {},
   reports: {},
@@ -44,7 +45,7 @@ export const initialData = (): AppData => ({
   prs: [],
 });
 
-const KEYS: (keyof AppData)[] = ['settings', 'program', 'groupEx', 'overrides', 'recordDefs', 'recordEntries', 'sleep', 'goals', 'measures', 'meals', 'recovery', 'reports', 'workouts', 'advent', 'adventOpened', 'rewards', 'redemptions', 'face', 'disciplines', 'modes', 'sessions', 'habits', 'logs', 'shopping', 'journal', 'sheetRows', 'sheetSync', 'boxing', 'prs'];
+const KEYS: (keyof AppData)[] = ['settings', 'program', 'groupEx', 'overrides', 'recordDefs', 'recordEntries', 'sleep', 'goals', 'measures', 'hydration', 'meals', 'recovery', 'reports', 'workouts', 'advent', 'adventOpened', 'rewards', 'redemptions', 'face', 'disciplines', 'modes', 'sessions', 'habits', 'logs', 'shopping', 'journal', 'sheetRows', 'sheetSync', 'boxing', 'prs'];
 
 interface Actions {
   setSettings: (p: Partial<Settings>) => void;
@@ -78,6 +79,7 @@ interface Actions {
   removeGoal: (id: string) => void;
   addMeasure: (m: Omit<Measure, 'id'>) => void;
   removeMeasure: (id: string) => void;
+  addWater: (date: string, ml: number) => void;
   saveReport: (month: string, text: string) => void;
   removeReport: (month: string) => void;
   // avent
@@ -157,6 +159,12 @@ export const useStore = create<Store>()(
       removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
       addMeasure: (m) => set((s) => ({ measures: [...s.measures, { ...m, id: uid() }].sort((a, b) => a.date.localeCompare(b.date)) })),
       removeMeasure: (id) => set((s) => ({ measures: s.measures.filter((m) => m.id !== id) })),
+      addWater: (date, ml) => set((s) => {
+        const next = Math.max(0, Math.round((s.hydration[date] ?? 0) + ml));
+        const hydration = { ...s.hydration };
+        if (next > 0) hydration[date] = next; else delete hydration[date];
+        return { hydration };
+      }),
       saveReport: (month, text) => set((s) => ({ reports: { ...s.reports, [month]: { text, savedAt: new Date().toISOString() } } })),
       removeReport: (month) => set((s) => {
         const reports = { ...s.reports };

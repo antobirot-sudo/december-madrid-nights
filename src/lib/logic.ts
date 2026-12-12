@@ -14,6 +14,8 @@ export interface AppData {
   sleep: Record<string, SleepEntry>;
   goals: Goal[];
   measures: Measure[];
+  /** Eau bue par jour (ml) */
+  hydration: Record<string, number>;
   meals: Meal[];
   recovery: Record<string, Recovery>;
   reports: Record<string, MonthReport>;

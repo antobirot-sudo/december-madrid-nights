@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { toNival } from '../src/lib/migrate';
 import { DEFAULT_PROGRAM } from '../src/data/nival';
-import { activityShare, beats, bestOf, entriesOf, monthSummary, planFor, recordsSince, sleepAverage, sleepOf, weeklyMinutes, workoutsOn } from '../src/lib/nival';
+import { waterGoal, waterMonth, waterOf, fmtLiters, sportTrend, activityShare, beats, bestOf, entriesOf, monthSummary, planFor, recordsSince, sleepAverage, sleepOf, weeklyMinutes, workoutsOn } from '../src/lib/nival';
 import { buildPlan } from '../src/lib/notifPlan';
 import { monthlyReportText } from '../src/ai/prompts';
 import { adventPoints, adventState, AppData } from '../src/lib/logic';
@@ -152,6 +152,17 @@ test('Rappels : séance du jour (si rien noté) et défi de la veille', () => {
   assert.ok(plan.some((n) => n.key === '2026-12-11_advent-next'));
   p.workouts.push({ id: 'w9', date: '2026-12-11', sessionId: 'nival', title: 'Pecs', status: 'done', durationSec: 1800, setsDone: 0, setsPlanned: 0 });
   assert.ok(!buildPlan(p, new Date(2026, 11, 11, 9, 0), 1).some((n) => n.key === '2026-12-11_session'));
+});
+
+test('Hydratation : objectif, moyenne mensuelle, migration sans clé', () => {
+  const p = migrated();
+  assert.equal(waterGoal(p), 2500);
+  assert.equal(waterOf(p, '2026-12-11'), 0); // données migrées sans hydratation
+  p.hydration = { '2026-12-10': 2500, '2026-12-11': 1250 };
+  assert.equal(waterMonth(p, '2026-12'), 75);
+  assert.equal(waterMonth(p, '2026-11'), null);
+  assert.equal(fmtLiters(1900), '1,9 L');
+  assert.equal(sportTrend(p, new Date(2026, 11, 11)), null); // pas de mois précédent : aucun pourcentage inventé
 });
 
 console.log(`\n${passed} tests OK`);

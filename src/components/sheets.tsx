@@ -241,18 +241,21 @@ export function MeasureSheet({ visible, onClose }: { visible: boolean; onClose: 
   const last = data.measures[data.measures.length - 1];
   const [h, setH] = useState<number | undefined>();
   const [w, setW] = useState<number | undefined>();
+  const [fat, setFat] = useState<number | undefined>();
   const [date, setDate] = useState(dateKey(new Date()));
-  useEffect(() => { if (visible) { setH(last?.heightCm); setW(last?.weightKg); setDate(dateKey(new Date())); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setH(last?.heightCm); setW(last?.weightKg); setFat(last?.fatPct); setDate(dateKey(new Date())); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet visible={visible} onClose={onClose} title="Mes mesures">
       <Label first>Taille</Label>
       <NumField key={`h${visible}`} value={h} onChange={setH} placeholder="Ex. 178" suffix="cm" />
       <Label>Poids</Label>
       <NumField key={`w${visible}`} value={w} onChange={setW} placeholder="Ex. 68,4" suffix="kg" />
+      <Label>Masse grasse (facultatif)</Label>
+      <NumField key={`f${visible}`} value={fat} onChange={setFat} placeholder="Ex. 14,8" suffix="%" />
       <Label>Date</Label>
       <DatePick value={date} onChange={setDate} />
       <T v="small" style={{ marginTop: 10, color: C.text3 }}>Juste un suivi. Aucun objectif de poids, aucune note.</T>
-      <Btn label="Enregistrer" icon="check" disabled={!h && !w} style={{ marginTop: S.lg }} onPress={() => { add({ date, heightCm: h, weightKg: w }); success(); onClose(); }} />
+      <Btn label="Enregistrer" icon="check" disabled={!h && !w && !fat} style={{ marginTop: S.lg }} onPress={() => { add({ date, heightCm: h, weightKg: w, fatPct: fat }); success(); onClose(); }} />
     </Sheet>
   );
 }

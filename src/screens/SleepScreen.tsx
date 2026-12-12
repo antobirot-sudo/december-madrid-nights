@@ -71,7 +71,7 @@ export default function SleepScreen() {
 }
 
 const styles = StyleSheet.create({
-  big: { fontFamily: F.display, fontSize: THEME === 'A' ? 30 : 25, color: C.text, marginTop: 4, letterSpacing: THEME === 'A' ? 0 : -0.6 },
+  big: { fontFamily: F.display, fontSize: 28, color: C.text, marginTop: 4, letterSpacing: -0.3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.sep },
 });

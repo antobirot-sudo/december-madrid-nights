@@ -133,7 +133,7 @@ function RestTimer({ t, onClose }: { t: { name: string; sec: number } | null; on
     <Sheet visible onClose={onClose} title="Repos">
       <View style={{ alignItems: 'center', paddingVertical: S.md }}>
         <AnimRing ratio={t.sec ? left / t.sec : 0} size={200} stroke={12}>
-          <Text style={{ fontFamily: F.display, fontSize: THEME === 'A' ? 56 : 48, color: C.text, fontVariant: ['tabular-nums'] }}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</Text>
+          <Text style={{ fontFamily: F.display, fontSize: 52, color: C.text, fontVariant: ['tabular-nums'] }}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</Text>
         </AnimRing>
         <T v="small" style={{ marginTop: S.md }}>{left === 0 ? 'C’est reparti.' : t.name}</T>
       </View>

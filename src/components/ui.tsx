@@ -20,10 +20,10 @@ export const success = () => {
 /* ───────── Typographie ───────── */
 type V = 'display' | 'title' | 'h2' | 'h3' | 'eyebrow' | 'body' | 'small' | 'time' | 'italic' | 'label';
 const TS: Record<V, TextStyle> = {
-  display: { fontFamily: F.display, fontSize: 36 * DISPLAY_SCALE, lineHeight: 42 * DISPLAY_SCALE, color: C.text, letterSpacing: THEME === 'A' ? -0.2 : -0.9 },
-  italic: { fontFamily: F.displayItalic, fontSize: THEME === 'A' ? 21 : 15, lineHeight: THEME === 'A' ? 26 : 20, color: C.text2 },
-  title: { fontFamily: THEME === 'A' ? F.display : F.semi, fontSize: THEME === 'A' ? 29 : 24, lineHeight: THEME === 'A' ? 33 : 29, color: C.text, letterSpacing: THEME === 'A' ? -0.1 : -0.6 },
-  h2: { fontFamily: THEME === 'A' ? F.display : F.semi, fontSize: THEME === 'A' ? 24 : 19, lineHeight: THEME === 'A' ? 28 : 24, color: C.text, letterSpacing: THEME === 'A' ? 0 : -0.4 },
+  display: { fontFamily: F.display, fontSize: 36, lineHeight: 42, color: C.text, letterSpacing: -0.4 },
+  italic: { fontFamily: F.displayItalic, fontSize: 19, lineHeight: 24, color: C.text2 },
+  title: { fontFamily: F.display, fontSize: 28, lineHeight: 32, color: C.text, letterSpacing: -0.3 },
+  h2: { fontFamily: F.display, fontSize: 23, lineHeight: 28, color: C.text, letterSpacing: -0.2 },
   h3: { fontFamily: F.semi, fontSize: 16, lineHeight: 21, color: C.ivory, letterSpacing: -0.25 },
   eyebrow: { fontFamily: F.semi, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: C.label2 },
   body: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.label2, letterSpacing: -0.15 },

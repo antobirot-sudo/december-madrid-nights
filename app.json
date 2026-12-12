@@ -2,7 +2,7 @@
   "expo": {
     "name": "NIVAL",
     "slug": "december-madrid-nights",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
         "backgroundColor": "#0E1721",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -60,6 +60,89 @@
           "android": {
             "extraProguardRules": "# WorkManager / Room (tâche de fond de synchro du Google Sheet)\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-dontwarn androidx.work.**\n# Widgets de l’écran d’accueil\n-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.antony.december.widget.** { *; }"
           }
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/newsreader/500Medium/Newsreader_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/newsreader/400Regular_Italic/Newsreader_400Regular_Italic.ttf",
+            "./node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "Sommeil",
+              "label": "NIVAL · Sommeil",
+              "description": "Ta nuit en un anneau",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "220dp",
+              "maxResizeHeight": "220dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/preview_sommeil.png"
+            },
+            {
+              "name": "Seance",
+              "label": "NIVAL · Séance du jour",
+              "description": "Ta séance et le bouton pour l’ouvrir",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "340dp",
+              "maxResizeHeight": "220dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/preview_seance.png"
+            },
+            {
+              "name": "Hydratation",
+              "label": "NIVAL · Hydratation",
+              "description": "Ton eau du jour, +250 ml d’un geste",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "220dp",
+              "maxResizeHeight": "220dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/preview_hydratation.png"
+            },
+            {
+              "name": "Bilan",
+              "label": "NIVAL · Bilan du mois",
+              "description": "Séances, sommeil et hydratation du mois",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "340dp",
+              "maxResizeHeight": "220dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/preview_bilan.png"
+            },
+            {
+              "name": "Records",
+              "label": "NIVAL · Records",
+              "description": "Poids, taille, masse grasse et courbe",
+              "minWidth": "180dp",
+              "minHeight": "250dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 4,
+              "maxResizeWidth": "260dp",
+              "maxResizeHeight": "420dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/preview_records.png"
+            }
+          ]
         }
       ]
     ]
