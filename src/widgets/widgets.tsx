@@ -103,46 +103,42 @@ export function SessionWidget({ d, w, h }: Props) {
   );
 }
 
-/* ───────── Hydratation (carré, bouton +250 ml) ───────── */
+/* ───────── Hydratation (verre liquide : fond transparent, l’eau monte) ───────── */
+const GLASS_WATER = [
+  require('../../assets/widgets/glass_water_0.png'),
+  require('../../assets/widgets/glass_water_1.png'),
+  require('../../assets/widgets/glass_water_2.png'),
+  require('../../assets/widgets/glass_water_3.png'),
+  require('../../assets/widgets/glass_water_4.png'),
+  require('../../assets/widgets/glass_water_5.png'),
+  require('../../assets/widgets/glass_water_6.png'),
+  require('../../assets/widgets/glass_water_7.png'),
+  require('../../assets/widgets/glass_water_8.png'),
+];
+
 export function WaterWidget({ d, w, h }: Props) {
-  const p = PAL[d.theme];
-  const k = Math.max(0.75, Math.min(1.5, Math.min(w, h) / 160));
-  const ring = Math.round(Math.min(w * 0.34, 84 * k));
-  const barW = Math.max(40, Math.round(w - 28 * k - ring - 10));
-  const fill = Math.max(4, Math.round(barW * Math.min(1, d.water.ml / d.water.goal)));
+  const side = Math.round(Math.min(w, h));
+  const k = Math.max(0.65, Math.min(1.5, side / 160));
+  const ratio = Math.min(1, d.water.ml / d.water.goal);
+  const level = d.water.ml > 0 ? Math.max(1, Math.round(ratio * 8)) : 0;
+  const btn = Math.round(40 * k);
   return (
-    <Shell t={d.theme} shape="sq" w={w} h={h} pad={Math.round(14 * k)}>
-      <SvgWidget svg={icon('drop', p.accent, Math.round(22 * k))} style={{ width: Math.round(22 * k), height: Math.round(22 * k) }} />
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', justifyContent: 'space-between', marginTop: 2 }}>
-        <FlexWidget style={{ width: barW }}>
-          <Txt text="Hydratation" size={Math.round(19 * k)} font={F.serif} color={p.text} />
-          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
-            <Txt text={d.water.liters} size={Math.round(24 * k)} font={F.serif} color={p.text} />
-            <Txt text={`/ ${d.water.goalLiters}`} size={Math.round(12 * k)} font={F.serif} color={p.text2} />
-          </FlexWidget>
-          <FlexWidget style={{ width: barW, height: 7, borderRadius: 4, backgroundColor: p.track as ColorProp, marginTop: 4 }}>
-            <FlexWidget style={{ width: fill, height: 7, borderRadius: 4, backgroundColor: p.accent as ColorProp }} />
+    <FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center' }}>
+      <OverlapWidget clickAction="OPEN_APP" style={{ width: side, height: side }}>
+        <ImageWidget image={GLASS_WATER[level]} imageWidth={side} imageHeight={side} />
+        <FlexWidget style={{ width: side, height: side, padding: Math.round(14 * k) }}>
+          <Txt text="Eau" size={Math.round(13 * k)} font={F.semi} color="#FFFFFF" />
+          <Txt text={d.water.liters} size={Math.round(30 * k)} font={F.semi} color="#FFFFFF" />
+          <Txt text={ratio >= 1 ? 'Objectif atteint' : `sur ${d.water.goalLiters}`} size={Math.round(11 * k)} color="rgba(255,255,255,0.82)" />
+          <FlexWidget style={{ flex: 1 }} />
+          <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <FlexWidget clickAction="ADD_WATER" style={{ width: btn, height: btn, borderRadius: btn / 2, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+              <SvgWidget svg={icon('plus', '#143C78', Math.round(22 * k), 2.4)} style={{ width: Math.round(22 * k), height: Math.round(22 * k) }} />
+            </FlexWidget>
           </FlexWidget>
         </FlexWidget>
-        <OverlapWidget style={{ width: ring, height: ring }}>
-          <SvgWidget svg={ringSvg(ring, Math.round(ring * 0.13), d.water.ml / d.water.goal, p.accent2, p.accent, p.track)} style={{ width: ring, height: ring }} />
-          <FlexWidget style={{ width: ring, height: ring, alignItems: 'center', justifyContent: 'center' }}>
-            <Txt text={`${d.water.pct} %`} size={Math.round(ring * 0.24)} font={F.serif} color={p.text} />
-          </FlexWidget>
-        </OverlapWidget>
-      </FlexWidget>
-      <FlexWidget style={{ flex: 1 }} />
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', backgroundColor: p.glass as ColorProp, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, flexGap: 8 }}>
-        <SvgWidget svg={icon('target', p.accent, Math.round(20 * k))} style={{ width: Math.round(20 * k), height: Math.round(20 * k) }} />
-        <FlexWidget style={{ flex: 1 }}>
-          <Txt text="Objectif du jour" size={Math.round(11.5 * k)} font={F.semi} color={p.text} />
-          <Txt text={d.water.pct >= 100 ? 'Objectif atteint' : `${d.water.pct} % atteint`} size={Math.round(11.5 * k)} font={F.italic} color={p.text2} />
-        </FlexWidget>
-        <FlexWidget clickAction="ADD_WATER" style={{ backgroundColor: p.accent as ColorProp, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5 }}>
-          <Txt text="+ 250" size={Math.round(12 * k)} font={F.semi} color={p.onBtn} />
-        </FlexWidget>
-      </FlexWidget>
-    </Shell>
+      </OverlapWidget>
+    </FlexWidget>
   );
 }
 
