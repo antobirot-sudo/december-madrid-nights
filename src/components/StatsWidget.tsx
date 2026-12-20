@@ -321,7 +321,9 @@ export function StatsWidget({ data, now, open, onToggle }: { data: AppData; now:
           </Animated.View>
 
           {/* jour sélectionné */}
-          <Animated.View style={[styles.dayCard, stage(p, 0.5, 0.9), { opacity: Animated.multiply(p.interpolate({ inputRange: [0.5, 0.9], outputRange: [0, 1], extrapolate: 'clamp' }), swapDay.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] })) }]}>
+          {/* un driver par nœud : p (JS) sur l'enveloppe, swapDay (natif) sur le contenu */}
+          <Animated.View style={[styles.dayCard, stage(p, 0.5, 0.9)]}>
+            <Animated.View style={{ opacity: swapDay.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }}>
             <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
               <T v="label">{dayLabel(day.date)}</T>
               {isToday && <View style={styles.today}><Text style={styles.todayTxt}>Aujourd’hui</Text></View>}
@@ -344,6 +346,7 @@ export function StatsWidget({ data, now, open, onToggle }: { data: AppData; now:
             ) : (
               <T v="small" style={{ marginTop: 8, color: C.text3 }}>{day.sleepMin || day.waterMl ? 'Pas de séance ce jour-là.' : 'Rien d’enregistré ce jour-là.'}</T>
             )}
+                      </Animated.View>
           </Animated.View>
 
           {/* statistiques de la période */}

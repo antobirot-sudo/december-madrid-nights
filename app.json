@@ -2,7 +2,7 @@
   "expo": {
     "name": "NIVAL",
     "slug": "december-madrid-nights",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 21,
+      "versionCode": 22,
       "adaptiveIcon": {
         "backgroundColor": "#0E1721",
         "foregroundImage": "./assets/android-icon-foreground.png",
