@@ -49,6 +49,7 @@ const A = {
   overlay: 'rgba(42,31,23,0.35)',
   sheet: '#FAF6F0',
   tabBar: 'rgba(250,246,240,0.96)',
+  orb: 'rgba(252,248,243,0.95)',
   heroText: '#2A1F17',
 };
 
@@ -77,6 +78,7 @@ const B = {
   overlay: 'rgba(4,8,14,0.55)',
   sheet: '#16212D',
   tabBar: Platform.OS === 'android' ? 'rgba(22,33,45,0.97)' : 'rgba(22,33,45,0.78)',
+  orb: Platform.OS === 'android' ? 'rgba(40,56,76,0.92)' : 'rgba(44,60,80,0.55)',
   heroText: '#F4F8FC',
 };
 
@@ -132,7 +134,7 @@ export const shadow = Platform.select({
   default: {},
 });
 
-export const TAB_BAR_SPACE = 100;
+export const TAB_BAR_SPACE = 116;
 
 /* Photographies de montagne du jour (3 par direction artistique). */
 const PHOTOS_A = [require('../assets/nival/a1.jpg'), require('../assets/nival/a2.jpg'), require('../assets/nival/a3.jpg')];

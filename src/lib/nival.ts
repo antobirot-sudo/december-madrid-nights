@@ -231,3 +231,67 @@ export function sportTrend(data: AppData, now = new Date()): number | null {
   if (!before) return null;
   return Math.round(((cur - before) / before) * 100);
 }
+
+/* ───────── Statistiques par période (widget interactif) ───────── */
+export interface DayStat {
+  key: string;
+  date: Date;
+  minutes: number;
+  sessions: WorkoutEntry[];
+  sleepMin: number | null;
+  sleepQuality: number | null;
+  waterMl: number;
+}
+
+/** Les `days` derniers jours, du plus ancien au plus récent (aujourd’hui en dernier). */
+export function periodSeries(data: AppData, now: Date, days: number): DayStat[] {
+  const out: DayStat[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const key = dateKey(date);
+    const sessions = workoutsOn(data, key);
+    const sl = sleepOf(data, key);
+    out.push({ key, date, minutes: minutesOf(sessions), sessions, sleepMin: sl ? sl.minutes : null, sleepQuality: sl?.quality ?? null, waterMl: waterOf(data, key) });
+  }
+  return out;
+}
+
+export interface PeriodStats {
+  sessions: number;
+  minutes: number;
+  activeDays: number;
+  avgPerSession: number | null;
+  sleepAvg: number | null;
+  sleepBest: number | null;
+  sleepNights: number;
+  sleepQuality: number | null;
+  waterAvg: number | null;
+  waterDays: number;
+  waterBest: number | null;
+  waterTotal: number;
+  loggedWaterDays: number;
+}
+
+export function periodStats(series: DayStat[], waterGoalMl: number): PeriodStats {
+  const sessions = series.reduce((a, d) => a + d.sessions.length, 0);
+  const minutes = series.reduce((a, d) => a + d.minutes, 0);
+  const sleeps = series.filter((d) => d.sleepMin !== null).map((d) => d.sleepMin as number);
+  const quals = series.filter((d) => d.sleepQuality).map((d) => d.sleepQuality as number);
+  const waters = series.filter((d) => d.waterMl > 0).map((d) => d.waterMl);
+  const avg = (a: number[]) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
+  return {
+    sessions,
+    minutes,
+    activeDays: series.filter((d) => d.sessions.length > 0).length,
+    avgPerSession: sessions ? Math.round(minutes / sessions) : null,
+    sleepAvg: avg(sleeps),
+    sleepBest: sleeps.length ? Math.max(...sleeps) : null,
+    sleepNights: sleeps.length,
+    sleepQuality: quals.length ? Math.round((quals.reduce((x, y) => x + y, 0) / quals.length) * 10) / 10 : null,
+    waterAvg: avg(waters),
+    waterDays: waters.filter((v) => v >= waterGoalMl).length,
+    waterBest: waters.length ? Math.max(...waters) : null,
+    waterTotal: waters.reduce((x, y) => x + y, 0),
+    loggedWaterDays: waters.length,
+  };
+}

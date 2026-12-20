@@ -8,6 +8,7 @@ import { Btn, Glass, Row, T, useNow } from '../components/ui';
 import { AnimRing, Press, Rise } from '../components/anim';
 import { Icon } from '../components/Icon';
 import { WeekDots } from '../components/week';
+import { StatsWidget } from '../components/StatsWidget';
 import { LogSheet, SleepSheet } from '../components/sheets';
 import { Celebrate } from '../components/celebrate';
 import { useStore } from '../store';
@@ -27,6 +28,7 @@ export default function HomeScreen() {
   const hydrated = useStore((s) => s.hydrated);
   const [sleepOpen, setSleepOpen] = useState<null | 'morning' | 'edit'>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [party, setParty] = useState<{ title: string; sub?: string; icon: string } | null>(null);
 
   // Premier passage de la journée (à partir de 4 h) : on demande la nuit, une seule fois.
@@ -58,11 +60,22 @@ export default function HomeScreen() {
         subtitle={`${DAY_NAME[(now.getDay() + 6) % 7]} ${now.getDate()} ${MONTHS[now.getMonth()]}`}
         heroHeight={330}
         right={
-          <Press onPress={() => nav.navigate('Settings')} scaleTo={0.9} style={styles.avatar} accessibilityLabel="Réglages">
-            {name ? <Text style={styles.initial}>{name[0].toUpperCase()}</Text> : <Icon name="gear" size={18} color={C.text} />}
-          </Press>
+          <Row style={{ gap: 10 }}>
+            <Press onPress={() => setStatsOpen((v) => !v)} scaleTo={0.88} style={[styles.avatar, statsOpen && { backgroundColor: C.accent, borderColor: C.accent }]} accessibilityLabel="Statistiques">
+              <Icon name="progress" size={19} color={statsOpen ? C.onAccent : C.text} stroke={1.8} />
+            </Press>
+            <Press onPress={() => nav.navigate('Settings')} scaleTo={0.9} style={styles.avatar} accessibilityLabel="Réglages">
+              {name ? <Text style={styles.initial}>{name[0].toUpperCase()}</Text> : <Icon name="gear" size={18} color={C.text} />}
+            </Press>
+          </Row>
         }
       >
+        {/* Statistiques : s’agrandit sur place */}
+        <Rise>
+          <StatsWidget data={data} now={now} open={statsOpen} onToggle={() => setStatsOpen((v) => !v)} />
+        </Rise>
+        <View style={{ height: 12 }} />
+
         {/* Séance du jour */}
         <Rise>
           <View style={styles.hero}>

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { toNival } from '../src/lib/migrate';
 import { DEFAULT_PROGRAM } from '../src/data/nival';
-import { waterGoal, waterMonth, waterOf, fmtLiters, sportTrend, activityShare, beats, bestOf, entriesOf, monthSummary, planFor, recordsSince, sleepAverage, sleepOf, weeklyMinutes, workoutsOn } from '../src/lib/nival';
+import { periodSeries, periodStats, waterGoal, waterMonth, waterOf, fmtLiters, sportTrend, activityShare, beats, bestOf, entriesOf, monthSummary, planFor, recordsSince, sleepAverage, sleepOf, weeklyMinutes, workoutsOn } from '../src/lib/nival';
 import { buildPlan } from '../src/lib/notifPlan';
 import { monthlyReportText } from '../src/ai/prompts';
 import { adventPoints, adventState, AppData } from '../src/lib/logic';
@@ -163,6 +163,28 @@ test('Hydratation : objectif, moyenne mensuelle, migration sans clé', () => {
   assert.equal(waterMonth(p, '2026-11'), null);
   assert.equal(fmtLiters(1900), '1,9 L');
   assert.equal(sportTrend(p, new Date(2026, 11, 11)), null); // pas de mois précédent : aucun pourcentage inventé
+});
+
+test('Statistiques 7 j / 30 j : séries et agrégats sans valeur inventée', () => {
+  const p = migrated();
+  p.hydration = { '2026-12-10': 2500, '2026-12-11': 1250 };
+  const now = new Date(2026, 11, 11);
+  const s7 = periodSeries(p, now, 7);
+  const s30 = periodSeries(p, now, 30);
+  assert.equal(s7.length, 7);
+  assert.equal(s30.length, 30);
+  assert.equal(s7[6].key, '2026-12-11');
+  assert.equal(s7[0].key, '2026-12-05');
+  const st = periodStats(s7, 2500);
+  assert.equal(st.waterDays, 1);
+  assert.equal(st.waterAvg, 1875);
+  assert.equal(st.waterBest, 2500);
+  assert.equal(st.sessions, s7.reduce((a, d) => a + d.sessions.length, 0));
+  const empty = periodStats(periodSeries(p, new Date(2025, 0, 10), 7), 2500);
+  assert.equal(empty.sessions, 0);
+  assert.equal(empty.sleepAvg, null);
+  assert.equal(empty.waterAvg, null);
+  assert.equal(empty.avgPerSession, null);
 });
 
 console.log(`\n${passed} tests OK`);
