@@ -58,7 +58,7 @@
         "expo-build-properties",
         {
           "android": {
-            "extraProguardRules": "# WorkManager / Room (tâche de fond de synchro du Google Sheet)\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-dontwarn androidx.work.**\n# Widgets de l’écran d’accueil\n-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.antony.december.widget.** { *; }"
+            "extraProguardRules": "# WorkManager / Room (tâche de fond de synchro du Google Sheet)\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-dontwarn androidx.work.**\n# Widgets de l’écran d’accueil\n-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.antony.december.widget.** { *; }\n# Moteur graphique : GLView est créée par réflexion et appelée depuis le C++\n-keep class expo.modules.gl.** { *; }"
           }
         }
       ],

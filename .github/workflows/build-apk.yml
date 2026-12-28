@@ -89,6 +89,16 @@ jobs:
             shots/
             logcat.txt
 
+      # Captures de la version (installation neuve, aucune donnée personnelle), sur une branche séparée.
+      - name: Déposer les captures
+        if: always()
+        continue-on-error: true
+        run: |
+          cd shots && git init -q -b captures
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Captures du build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" captures
+
   release:
     needs: smoke
     runs-on: ubuntu-latest
