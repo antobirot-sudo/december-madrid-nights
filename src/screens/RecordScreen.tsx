@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
-import { C, F, S, THEME } from '../theme';
+import { C, F, S } from '../theme';
 import { Head, Screen, useData } from '../components/layout';
 import { Btn, Glass, IconBtn, Row, T } from '../components/ui';
 import { Rise } from '../components/anim';

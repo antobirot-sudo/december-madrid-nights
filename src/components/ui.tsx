@@ -1,31 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextProps, TextStyle, View, ViewStyle } from 'react-native';
-import { BlurView } from 'expo-blur';
-import * as Haptics from 'expo-haptics';
+import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextProps, TextStyle, View, ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { haptic } from '../lib/haptics';
+import { useTone } from '../signal/tone';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, DISPLAY_SCALE, F, IS_DARK, R, S, THEME } from '../theme';
+import { C, F, R, S } from '../theme';
 import { Icon } from './Icon';
 import { Press, GlideSegmented, Rise } from './anim';
 import { DAY_SHORT, pad } from '../lib/time';
 import { Weekday } from '../types';
 
-export const tap = () => {
-  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-};
-export const success = () => {
-  if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-};
+export const tap = () => haptic.value();
+export const success = () => haptic.confirm();
 
 /* ───────── Typographie ───────── */
 type V = 'display' | 'title' | 'h2' | 'h3' | 'eyebrow' | 'body' | 'small' | 'time' | 'italic' | 'label';
 const TS: Record<V, TextStyle> = {
-  display: { fontFamily: F.display, fontSize: 36, lineHeight: 42, color: C.text, letterSpacing: -0.4 },
+  display: { fontFamily: F.display, fontSize: 34, lineHeight: 39, color: C.text, letterSpacing: -0.4 },
   italic: { fontFamily: F.displayItalic, fontSize: 19, lineHeight: 24, color: C.text2 },
   title: { fontFamily: F.display, fontSize: 28, lineHeight: 32, color: C.text, letterSpacing: -0.3 },
   h2: { fontFamily: F.display, fontSize: 23, lineHeight: 28, color: C.text, letterSpacing: -0.2 },
   h3: { fontFamily: F.semi, fontSize: 16, lineHeight: 21, color: C.ivory, letterSpacing: -0.25 },
-  eyebrow: { fontFamily: F.semi, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: C.label2 },
+  eyebrow: { fontFamily: F.semi, fontSize: 11.5, letterSpacing: 1.3, textTransform: 'uppercase', color: C.label2 },
   body: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.label2, letterSpacing: -0.15 },
   small: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: C.label2, letterSpacing: -0.05 },
   label: { fontFamily: F.semi, fontSize: 15, color: C.ivory, letterSpacing: -0.2 },
@@ -35,40 +32,37 @@ export function T({ v = 'body', style, ...p }: TextProps & { v?: V; style?: Styl
   return <Text {...p} style={[TS[v], style]} />;
 }
 
+const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'width', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical'];
 /* ───────── Verre fumé ───────── */
-export function Glass({ children, style, strong, blur, onPress }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; blur?: boolean; onPress?: () => void }) {
-  const useBlur = blur && IS_DARK && Platform.OS === 'ios';
+export function Glass({ children, style, strong, onPress, onLongPress, label }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean; blur?: boolean; onPress?: () => void; onLongPress?: () => void; label?: string }) {
+  const tappable = !!onPress || !!onLongPress;
+  // la place dans la mise en page va au bouton, l’apparence reste à la carte
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>, outer: Record<string, unknown> = {}, own: Record<string, unknown> = { ...flat };
+  if (tappable) { for (const k of OUTER) if (flat[k] !== undefined) { outer[k] = flat[k]; delete own[k]; } if (Object.keys(outer).some((k) => !k.startsWith('margin'))) own.flexGrow = 1; }
   const inner = (
-    <View style={[styles.glass, { backgroundColor: strong ? C.cardStrong : C.card }, style]}>
-      {useBlur && <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />}
-      <View style={styles.glassSheen} pointerEvents="none" />
+    <View style={[styles.glass, { backgroundColor: strong ? 'rgba(17,15,25,0.80)' : 'rgba(17,15,25,0.66)' }, own as ViewStyle]}>
+      <LinearGradient colors={['rgba(255,255,255,0.075)', 'rgba(255,255,255,0.012)', 'rgba(255,255,255,0.03)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
       {children}
     </View>
   );
-  if (!onPress) return inner;
-  return (
-    <Press scaleTo={0.975} onPress={() => { tap(); onPress(); }}>
-      {inner}
-    </Press>
-  );
+  if (!tappable) return inner;
+  return <Press scaleTo={0.975} style={outer as ViewStyle} accessibilityLabel={label} onLongPress={onLongPress && (() => { haptic.long(); onLongPress(); })} onPress={() => { tap(); onPress?.(); }}>{inner}</Press>;
 }
 
-/* ───────── Boutons ───────── */
-export function Btn({ label, onPress, kind = 'primary', icon, small, style, disabled }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'soft' | 'danger'; icon?: string; small?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
-  const bg = kind === 'primary' ? C.accent : kind === 'soft' ? C.accentSoft : kind === 'danger' ? C.fill : C.fill;
-  const fg = kind === 'primary' ? C.onAccent : kind === 'danger' ? C.bad : kind === 'soft' ? C.accent : C.text;
+/* ───────── Boutons : verre teinté par l’onglet, liseré lumineux ───────── */
+export function Btn({ label, onPress, kind = 'primary', icon, small, style, disabled, trailing, busy }: { label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'soft' | 'danger'; icon?: string; small?: boolean; style?: StyleProp<ViewStyle>; disabled?: boolean; trailing?: string; busy?: boolean }) {
+  const t = useTone(), prim = kind === 'primary';
+  const fg = kind === 'danger' ? C.bad : C.text;
   return (
-    <Press
-      disabled={disabled}
-      onPress={() => { tap(); onPress(); }}
-      style={[
-        styles.btn,
-        { backgroundColor: bg, borderColor: 'transparent', paddingVertical: small ? 10 : 14, paddingHorizontal: small ? 16 : 22, opacity: disabled ? 0.4 : 1 },
-        style,
-      ]}
-    >
-      {icon && <Icon name={icon} size={small ? 15 : 17} color={fg} stroke={1.9} />}
-      <Text style={{ fontFamily: F.semi, fontSize: small ? 14 : 16, color: fg, letterSpacing: -0.2 }}>{label}</Text>
+    <Press disabled={disabled || busy} accessibilityLabel={label} onPress={() => { tap(); onPress(); }}
+      style={[styles.btn, { minHeight: small ? 42 : 56, paddingHorizontal: small ? 16 : 22, opacity: disabled ? 0.4 : 1, borderColor: prim ? t.rim : kind === 'soft' ? t.line : C.border, backgroundColor: kind === 'soft' ? t.soft : prim ? 'rgba(12,9,16,0.7)' : C.fill }, style]}>
+      {prim && <LinearGradient colors={t.grad} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+      {prim && <LinearGradient colors={['rgba(255,255,255,0.20)', 'rgba(255,255,255,0)']} style={styles.btnSheen} pointerEvents="none" />}
+      {busy ? <ActivityIndicator color={fg} /> : <>
+        {icon && <Icon name={icon} size={small ? 15 : 18} color={fg} stroke={1.9} />}
+        <Text numberOfLines={1} style={{ fontFamily: F.semi, fontSize: small ? 14 : 17, color: fg, letterSpacing: -0.2, flexShrink: 1 }}>{label}</Text>
+        {trailing && <View style={styles.trail}><Icon name={trailing} size={20} color={fg} stroke={1.8} /></View>}
+      </>}
     </Press>
   );
 }
@@ -81,11 +75,13 @@ export function IconBtn({ name, onPress, color = C.ivory, size = 20, style, labe
   );
 }
 
-export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress?: () => void; icon?: string }) {
+export function Chip({ label, active, onPress, icon, onLongPress }: { label: string; active?: boolean; onPress?: () => void; icon?: string; onLongPress?: () => void }) {
+  const t = useTone();
   return (
-    <Press scaleTo={0.92} onPress={() => { tap(); onPress?.(); }} style={[styles.chip, active && styles.chipOn]}>
-      {icon && <Icon name={icon} size={14} color={active ? C.ink : C.ivory70} stroke={1.8} />}
-      <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: active ? C.ink : C.ivory, letterSpacing: -0.1 }}>{label}</Text>
+    <Press scaleTo={0.94} selected={active} accessibilityLabel={label} onLongPress={onLongPress && (() => { haptic.long(); onLongPress(); })} onPress={() => { tap(); onPress?.(); }} style={[styles.chip, { borderColor: active ? t.rim : 'transparent', backgroundColor: active ? t.soft : C.fill }]}>
+      {active && <LinearGradient colors={t.grad} style={StyleSheet.absoluteFill} pointerEvents="none" />}
+      {icon && <Icon name={icon} size={14} color={active ? C.text : C.text2} stroke={1.8} />}
+      <Text style={{ fontFamily: F.semi, fontSize: 13.5, color: active ? C.text : C.text2, letterSpacing: -0.1 }}>{label}</Text>
     </Press>
   );
 }
@@ -95,13 +91,14 @@ export function Segmented<K extends string>(p: { value: K; options: { key: K; la
 }
 
 export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  const tn = useTone();
   const a = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
     Animated.spring(a, { toValue: value ? 1 : 0, damping: 16, stiffness: 240, mass: 0.7, useNativeDriver: false }).start();
   }, [value, a]);
   return (
-    <Pressable hitSlop={8} onPress={() => { tap(); onChange(!value); }}>
-      <Animated.View style={[styles.toggle, { backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: [C.fillStrong, C.champagne] }) }]}>
+    <Pressable hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => { tap(); onChange(!value); }}>
+      <Animated.View style={[styles.toggle, { backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(214,205,245,0.15)', tn.b] }) }]}>
         <Animated.View style={[styles.knob, { transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [2, 22] }) }] }]} />
       </Animated.View>
     </Pressable>
@@ -175,10 +172,13 @@ export function DaysPicker({ value, onChange }: { value: Weekday[]; onChange: (d
   );
 }
 
-export function Field({ value, onChangeText, placeholder, multiline, style, autoFocus, keyboardType }: { value: string; onChangeText: (t: string) => void; placeholder?: string; multiline?: boolean; style?: StyleProp<TextStyle>; autoFocus?: boolean; keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'url' }) {
+export function Field({ value, onChangeText, placeholder, multiline, style, autoFocus, keyboardType, secure }: { value: string; onChangeText: (t: string) => void; placeholder?: string; multiline?: boolean; style?: StyleProp<TextStyle>; autoFocus?: boolean; keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'url' | 'email-address'; secure?: boolean }) {
   return (
     <TextInput
       keyboardType={keyboardType}
+      secureTextEntry={secure}
+      autoCapitalize={secure || keyboardType === 'url' || keyboardType === 'email-address' ? 'none' : undefined}
+      autoCorrect={secure || keyboardType === 'url' || keyboardType === 'email-address' ? false : undefined}
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
@@ -200,23 +200,37 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 999, format 
   );
 }
 
-/* ───────── Feuille modale ───────── */
+/* ───────── Feuille modale : suit le doigt, se referme d’un glissement ───────── */
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
+  const t = useTone();
+  const [shown, setShown] = useState(visible);
+  const y = useRef(new Animated.Value(900)).current;
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    if (visible) { setShown(true); y.setValue(900); Animated.spring(y, { toValue: 0, damping: 26, stiffness: 240, mass: 0.85, useNativeDriver: true }).start(); }
+    else Animated.timing(y, { toValue: 900, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => finished && setShown(false));
+  }, [visible, y]);
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+    onPanResponderMove: (_, g) => y.setValue(g.dy > 0 ? g.dy : g.dy * 0.12),
+    onPanResponderRelease: (_, g) => { if (g.dy > 110 || g.vy > 0.9) close.current(); else Animated.spring(y, { toValue: 0, damping: 22, stiffness: 260, mass: 0.7, useNativeDriver: true }).start(); },
+    onPanResponderTerminate: () => Animated.spring(y, { toValue: 0, damping: 22, stiffness: 260, mass: 0.7, useNativeDriver: true }).start(),
+  })).current;
+  if (!shown) return null;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.grabber} />
-          {title && (
-            <Row style={{ justifyContent: 'space-between', marginBottom: S.md }}>
-              <T v="h2" style={{ flex: 1 }}>{title}</T>
-              <IconBtn name="close" onPress={onClose} color={C.ivory50} />
-            </Row>
-          )}
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-        </View>
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.overlay, opacity: y.interpolate({ inputRange: [0, 700], outputRange: [1, 0], extrapolate: 'clamp' }) }]}><Pressable accessibilityLabel="Fermer" style={{ flex: 1 }} onPress={onClose} /></Animated.View>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
+        <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + S.md, borderColor: t.line, transform: [{ translateY: y }] }]}>
+          <LinearGradient colors={[t.soft, 'rgba(0,0,0,0)']} style={styles.sheetGlow} pointerEvents="none" />
+          <View {...pan.panHandlers} style={styles.grabZone}>
+            <View style={styles.grabber} />
+            {title ? <Row style={{ justifyContent: 'space-between' }}><T v="h2" style={{ flex: 1 }}>{title}</T><IconBtn name="close" label="Fermer" onPress={onClose} color={C.text2} style={styles.round} size={16} /></Row> : null}
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: S.sm }}>{children}</ScrollView>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -285,12 +299,15 @@ export function useNow(ms = 30000) {
 }
 
 const styles = StyleSheet.create({
-  glass: { borderRadius: R.lg, borderWidth: IS_DARK ? StyleSheet.hairlineWidth : 1, borderColor: C.border, padding: S.md + 2, overflow: 'hidden' },
-  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: IS_DARK ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.9)' },
-  btn: { borderRadius: 999, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  glass: { borderRadius: R.lg, borderWidth: 1, borderColor: C.border, padding: S.md + 2, overflow: 'hidden' },
+  btn: { borderRadius: 999, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, overflow: 'hidden' },
+  btnSheen: { position: 'absolute', top: 0, left: 14, right: 14, height: 14, borderRadius: 14 },
+  trail: { position: 'absolute', right: 20 },
+  round: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
+  sheetGlow: { position: 'absolute', left: 0, right: 0, top: 0, height: 150 },
+  grabZone: { paddingTop: 8, paddingBottom: S.md },
   iconBtn: { padding: 7, borderRadius: 999 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: C.fill },
-  chipOn: { backgroundColor: C.champagne, borderColor: C.champagne },
+  chip: { alignSelf: 'flex-start', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingHorizontal: 15, minHeight: 40, borderRadius: 999, borderWidth: 1, overflow: 'hidden' },
   seg: { flexDirection: 'row', backgroundColor: C.fill, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: C.glassBorder },
   segItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
   segOn: { backgroundColor: C.champagne },
@@ -299,11 +316,11 @@ const styles = StyleSheet.create({
   rowIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.champagneSoft, alignItems: 'center', justifyContent: 'center' },
   day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
   dayOn: { backgroundColor: C.champagne, borderColor: C.champagne },
-  field: { fontFamily: F.body, fontSize: 16, color: C.ivory, backgroundColor: C.fill, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  field: { fontFamily: F.body, fontSize: 16, color: C.ivory, backgroundColor: C.fill, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 13, borderWidth: 1, borderColor: C.sep },
   stepper: { backgroundColor: C.fill, borderRadius: 999, paddingHorizontal: 4 },
   backdrop: { flex: 1, backgroundColor: C.overlay },
-  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: S.lg, paddingTop: 8, maxHeight: '90%' },
-  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: C.fillStrong, marginBottom: S.md },
+  sheet: { backgroundColor: C.sheet, borderTopLeftRadius: R.xl, borderTopRightRadius: R.xl, paddingHorizontal: S.lg, maxHeight: '90%', borderWidth: 1, borderBottomWidth: 0, overflow: 'hidden' },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)', marginBottom: S.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   cell: { width: '14.6%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: C.fill },
   cellOn: { backgroundColor: C.champagne },

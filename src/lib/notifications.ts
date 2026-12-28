@@ -72,7 +72,7 @@ export async function reschedule(data: AppData): Promise<number> {
       // On garde les reports (+5/+15/+30) et les tests en cours.
       const existing = await Notifications.getAllScheduledNotificationsAsync();
       for (const n of existing) {
-        if (!n.identifier.startsWith('snooze_') && !n.identifier.startsWith('test_')) {
+        if (!n.identifier.startsWith('snooze_') && !n.identifier.startsWith('test_') && !n.identifier.startsWith('timer_')) {
           await Notifications.cancelScheduledNotificationAsync(n.identifier);
         }
       }

@@ -1,253 +1,45 @@
-/* Widgets Android NIVAL : verre givré, montagnes, serif. Thème sable ou glacier selon le jour. */
+/* Widgets NIVAL · SIGNAL. Les images viennent du moteur graphique de l’appli ; les chiffres viennent des données enregistrées.
+   Limite d’Android : un widget est une image rafraîchie de temps en temps, il ne peut pas s’animer ni décompter chaque seconde. */
 import React from 'react';
 import { FlexWidget, ImageWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import type { ColorProp } from 'react-native-android-widget';
 import { P } from '../components/Icon';
-import { WidgetData, WTheme } from './data';
+import { textDots, textWidth } from '../signal/dots';
+import { WidgetData } from './data';
 
-const ART = {
-  A: { sq: require('../../assets/widgets/A_sq.png'), wide: require('../../assets/widgets/A_wide.png'), tall: require('../../assets/widgets/A_tall.png') },
-  B: { sq: require('../../assets/widgets/B_sq.png'), wide: require('../../assets/widgets/B_wide.png'), tall: require('../../assets/widgets/B_tall.png') },
-};
-
-const PAL = {
-  A: { text: '#2A1F17', text2: 'rgba(42,31,23,0.62)', accent: '#7B5A43', accent2: '#B08F73', pill: 'rgba(123,90,67,0.13)', glass: 'rgba(255,252,248,0.62)', track: 'rgba(123,90,67,0.16)', line: 'rgba(42,31,23,0.18)', btn: { from: '#A27A5E' as ColorProp, to: '#6E4E3A' as ColorProp }, onBtn: '#FBF7F2' },
-  B: { text: '#16283A', text2: 'rgba(22,40,58,0.62)', accent: '#4A7092', accent2: '#8FB0CF', pill: 'rgba(255,255,255,0.5)', glass: 'rgba(255,255,255,0.5)', track: 'rgba(74,112,146,0.18)', line: 'rgba(22,40,58,0.2)', btn: { from: '#6F93B3' as ColorProp, to: '#456A8C' as ColorProp }, onBtn: '#F4F9FD' },
-} as const;
-
-const F = { serif: 'Newsreader_500Medium', italic: 'Newsreader_400Regular_Italic', reg: 'Inter_400Regular', semi: 'Inter_600SemiBold' };
-
+const DROP = [require('../../assets/widgets/drop0.jpg'), require('../../assets/widgets/drop1.jpg'), require('../../assets/widgets/drop2.jpg'), require('../../assets/widgets/drop3.jpg'), require('../../assets/widgets/drop4.jpg'), require('../../assets/widgets/drop5.jpg'), require('../../assets/widgets/drop6.jpg'), require('../../assets/widgets/drop7.jpg'), require('../../assets/widgets/drop8.jpg')];
+const ART = { moon: require('../../assets/widgets/moon.jpg'), wide: require('../../assets/widgets/wide.jpg'), square: require('../../assets/widgets/square.jpg'), timer: require('../../assets/widgets/timer.jpg'), evo: require('../../assets/widgets/evo.jpg'), health: require('../../assets/widgets/health.jpg') };
+const T1 = '#F5F5F7', T2 = '#C4C3CF', F = { d: 'Figtree_600SemiBold', m: 'Figtree_500Medium', b: 'Manrope_500Medium' };
 type Props = { d: WidgetData; w: number; h: number };
+const c = (x: string) => x as ColorProp;
+const icon = (name: string, size: number, color = T1) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="${P[name] ?? P.sparkle}" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const Txt = ({ t, s, f = F.b, col = T1, lines = 1, w }: { t: string; s: number; f?: string; col?: string; lines?: number; w?: number }) => <TextWidget text={t} maxLines={lines} truncate="END" style={{ fontSize: s, fontFamily: f, color: c(col), ...(w ? { width: w } : {}) }} />;
+/* Chiffres matriciels en vectoriel. */
+function Dots({ text, size }: { text: string; size: number }) { const r = size * 0.036, w = Math.ceil(textWidth(text) * size + r * 4), h = Math.ceil(size * 1.2), p = textDots(text, 0.1); let s = ''; for (let i = 0; i < p.length; i += 3) s += `<circle cx="${(w / 2 + p[i] * size).toFixed(1)}" cy="${(size * 0.54 + p[i + 1] * size).toFixed(1)}" r="${r.toFixed(2)}"/>`; return <SvgWidget svg={`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="#FFFFFF">${s}</svg>`} style={{ width: w, height: h }} />; }
+function dial(size: number, ratio: number) { const n = 60, r = size / 2 - 7; let s = ''; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i / n) * 2 * Math.PI, on = i / n >= 1 - ratio; s += `<circle cx="${(size / 2 + Math.cos(a) * r).toFixed(1)}" cy="${(size / 2 + Math.sin(a) * r).toFixed(1)}" r="${on ? 1.7 : 1.1}" fill="${on ? '#FFFFFF' : '#9457E4'}" fill-opacity="${on ? 1 : 0.6}"/>`; } const b = -Math.PI / 2 + (1 - ratio) * 2 * Math.PI; return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${s}<circle cx="${size / 2 + Math.cos(b) * r}" cy="${size / 2 + Math.sin(b) * r}" r="5" fill="#E9D9FF"/></svg>`; }
 
-const icon = (name: string, color: string, size: number, stroke = 1.7) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="${P[name] ?? P.sparkle}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-function ringSvg(size: number, stroke: number, ratio: number, c1: string, c2: string, track: string) {
-  const r = size / 2 - stroke / 2;
-  const C = 2 * Math.PI * r;
-  const f = Math.max(0.004, Math.min(1, ratio));
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${track}" stroke-width="${stroke}" fill="none"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="url(#g)" stroke-width="${stroke}" fill="none" stroke-linecap="round" stroke-dasharray="${C * f} ${C}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
-}
-
-function Shell({ t, shape, w, h, children, pad }: { t: WTheme; shape: 'sq' | 'wide' | 'tall'; w: number; h: number; children: React.ReactNode; pad: number }) {
+function Shell({ art, w, h, pad, uri, children, shade = 0.25 }: { art: any; w: number; h: number; pad: number; uri: string; children: React.ReactNode; shade?: number }) {
   return (
-    <OverlapWidget clickAction="OPEN_APP" style={{ height: 'match_parent', width: 'match_parent', borderRadius: 28 }}>
-      <ImageWidget image={ART[t][shape]} imageWidth={Math.round(w)} imageHeight={Math.round(h)} resizeMode="cover" />
-      <FlexWidget style={{ height: 'match_parent', width: 'match_parent', padding: pad }}>{children}</FlexWidget>
+    <OverlapWidget clickAction="OPEN_URI" clickActionData={{ uri }} style={{ height: 'match_parent', width: 'match_parent', borderRadius: 30, backgroundColor: '#000000' }}>
+      <ImageWidget image={art} imageWidth={Math.round(w)} imageHeight={Math.round(h)} resizeMode="cover" radius={30} />
+      <FlexWidget style={{ height: 'match_parent', width: 'match_parent', borderRadius: 30, borderWidth: 1, borderColor: 'rgba(225, 215, 255, 0.2)', backgroundGradient: { from: `rgba(0, 0, 0, ${shade})`, to: `rgba(0, 0, 0, ${Math.min(0.85, shade + 0.4)})`, orientation: 'TOP_BOTTOM' } }}><></></FlexWidget>
+      <FlexWidget style={{ height: 'match_parent', width: 'match_parent', padding: pad, justifyContent: 'space-between' }}>{children}</FlexWidget>
     </OverlapWidget>
   );
 }
+const Head = ({ i, t, k }: { i: string; t: string; k: number }) => <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 7 }}><SvgWidget svg={icon(i, Math.round(17 * k))} style={{ width: Math.round(17 * k), height: Math.round(17 * k) }} /><Txt t={t} s={Math.round(13.5 * k)} /></FlexWidget>;
+const Plus = ({ k, size = 42 }: { k: number; size?: number }) => <FlexWidget clickAction="ADD_WATER" accessibilityLabel="Ajouter 250 ml" style={{ width: Math.round(size * k), height: Math.round(size * k), borderRadius: 99, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(201, 174, 255, 0.85)', backgroundGradient: { from: 'rgba(99, 72, 184, 0.85)', to: 'rgba(178, 140, 250, 0.75)', orientation: 'TOP_BOTTOM' } }}><SvgWidget svg={icon('plus', Math.round(19 * k))} style={{ width: Math.round(19 * k), height: Math.round(19 * k) }} /></FlexWidget>;
+const K = (w: number, h: number) => Math.max(0.78, Math.min(1.45, Math.min(w, h) / 158));
 
-const Txt = ({ text, size, font = F.reg, color, lines = 1, style }: { text: string; size: number; font?: string; color: string; lines?: number; style?: object }) => (
-  <TextWidget text={text} maxLines={lines} truncate="END" style={{ fontSize: size, fontFamily: font, color: color as ColorProp, ...style }} />
-);
+export function WaterWidget({ d, w, h }: Props) { const k = K(w, h); return <Shell art={DROP[Math.max(0, Math.min(8, Math.round((d.water.ml / d.water.goal) * 8)))]} w={w} h={h} pad={Math.round(15 * k)} uri="nival://sante?tab=eau" shade={0.02}><Head i="drop" t="Eau" k={k} /><FlexWidget style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', alignItems: 'flex-end' }}><FlexWidget><Txt t={d.water.liters} s={Math.round(25 * k)} f={F.d} /><Txt t={`${d.water.pct} %`} s={Math.round(11.5 * k)} col={T2} /></FlexWidget><Plus k={k} /></FlexWidget></Shell>; }
+export function SleepWidget({ d, w, h }: Props) { const k = K(w, h); return <Shell art={ART.moon} w={w} h={h} pad={Math.round(15 * k)} uri="nival://sante?tab=sommeil" shade={0.02}><Head i="moon" t="Sommeil" k={k} /><FlexWidget><Txt t={d.sleep ? d.sleep.text : 'À noter'} s={Math.round((d.sleep ? 27 : 21) * k)} f={F.d} /><Txt t={d.sleep ? d.sleep.quality : 'Touche pour saisir'} s={Math.round(11.5 * k)} col={T2} /></FlexWidget></Shell>; }
+export function TimerWidget({ d, w, h }: Props) { const k = K(w, h), s = Math.round(Math.min(w, h) * 0.86), t = d.timer; return <OverlapWidget clickAction="OPEN_URI" clickActionData={{ uri: 'nival://minuteur' }} style={{ width: 'match_parent', height: 'match_parent', borderRadius: 30, backgroundColor: '#000000' }}><ImageWidget image={ART.timer} imageWidth={Math.round(w)} imageHeight={Math.round(h)} resizeMode="cover" radius={30} /><FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center' }}><SvgWidget svg={dial(s, t?.ratio ?? 1)} style={{ width: s, height: s }} /></FlexWidget><FlexWidget style={{ width: 'match_parent', height: 'match_parent', alignItems: 'center', justifyContent: 'center' }}><Dots text={t ? t.big : '01:30'} size={Math.round(31 * k)} /><Txt t={t ? t.sub : 'Repos'} s={Math.round(11.5 * k)} col={T2} /></FlexWidget></OverlapWidget>; }
+export function SportWidget({ d, w, h }: Props) { const k = Math.max(0.8, Math.min(1.35, h / 150)), s = d.session; return <Shell art={ART.wide} w={w} h={h} pad={Math.round(18 * k)} uri="nival://sport" shade={0.05}><Head i="dumbbell" t={s.done ? 'Fait aujourd’hui' : 'Aujourd’hui'} k={k} /><FlexWidget style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', alignItems: 'flex-end' }}><FlexWidget style={{ flex: 1 }}><Txt t={s.title} s={Math.round(22 * k)} f={F.d} lines={2} w={Math.round(w * 0.66)} />{s.extra ? <Txt t={s.extra} s={Math.round(11.5 * k)} col={T2} /> : <Txt t={s.done ? s.doneText : s.chip} s={Math.round(11.5 * k)} col={T2} />}</FlexWidget><FlexWidget style={{ height: Math.round(42 * k), paddingHorizontal: Math.round(16 * k), borderRadius: 99, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(232, 120, 180, 0.85)', backgroundGradient: { from: 'rgba(122, 42, 88, 0.85)', to: 'rgba(216, 97, 162, 0.75)', orientation: 'TOP_BOTTOM' } }}><Txt t={s.done ? 'Voir' : 'Noter'} s={Math.round(14 * k)} f={F.d} /></FlexWidget></FlexWidget></Shell>; }
+const Col = ({ l, v, k }: { l: string; v: string; k: number }) => <FlexWidget style={{ flex: 1 }}><Txt t={l} s={Math.round(11.5 * k)} col={T2} /><Txt t={v} s={Math.round(20 * k)} f={F.d} /></FlexWidget>;
+export function HealthWidget({ d, w, h }: Props) { const k = Math.max(0.8, Math.min(1.3, h / 150)); return <Shell art={ART.health} w={w} h={h} pad={Math.round(18 * k)} uri="nival://sante" shade={0.1}><Head i="heart" t="Santé" k={k} /><FlexWidget style={{ flexDirection: 'row', width: 'match_parent', alignItems: 'flex-end', flexGap: 8 }}><Col l="Sommeil" v={d.sleep?.text ?? '–'} k={k} /><Col l="Eau" v={d.water.liters} k={k} /><Col l="Énergie" v={d.energy ? `${d.energy}/5` : '–'} k={k} /><Plus k={k} size={38} /></FlexWidget></Shell>; }
+export function RecordsWidget({ d, w, h }: Props) { const k = Math.max(0.8, Math.min(1.3, w / 200)), m = d.marks; return <Shell art={ART.evo} w={w} h={h} pad={Math.round(18 * k)} uri="nival://evolution" shade={0.12}><FlexWidget><Head i="progress" t="Repères" k={k} />{m[0] ? <FlexWidget style={{ marginTop: Math.round(12 * k) }}><Txt t={m[0].name} s={Math.round(14 * k)} /><Txt t={m[0].value} s={Math.round(29 * k)} f={F.d} /><Txt t={m[0].text} s={Math.round(11.5 * k)} col={T2} /></FlexWidget> : <Txt t="Note ton premier repère" s={Math.round(15 * k)} lines={2} />}</FlexWidget><FlexWidget style={{ width: 'match_parent' }}>{m.slice(1, 4).map((x) => <FlexWidget key={x.name} style={{ flexDirection: 'row', width: 'match_parent', justifyContent: 'space-between', marginTop: Math.round(8 * k) }}><Txt t={x.name} s={Math.round(12.5 * k)} w={Math.round(w * 0.46)} /><Txt t={x.value} s={Math.round(12.5 * k)} f={F.d} /></FlexWidget>)}</FlexWidget></Shell>; }
+export function DayWidget({ d, w, h }: Props) { const k = Math.max(0.8, Math.min(1.3, w / 330)), s = d.session; return <Shell art={ART.square} w={w} h={h} pad={Math.round(22 * k)} uri="nival://accueil" shade={0.02}><FlexWidget><Txt t="NIVAL" s={Math.round(15 * k)} f={F.m} /><Txt t={d.dateText} s={Math.round(13 * k)} col={T2} /></FlexWidget><FlexWidget style={{ width: 'match_parent' }}><Txt t={s.done ? 'FAIT AUJOURD’HUI' : 'AUJOURD’HUI'} s={Math.round(10.5 * k)} /><Txt t={s.title} s={Math.round(26 * k)} f={F.d} lines={2} w={Math.round(w * 0.82)} /><FlexWidget style={{ flexDirection: 'row', width: 'match_parent', marginTop: Math.round(14 * k), alignItems: 'flex-end', flexGap: 8 }}><Col l="Sommeil" v={d.sleep?.text ?? '–'} k={k} /><Col l="Eau" v={d.water.liters} k={k} /><Col l="Semaine" v={d.weekText} k={k} /><Plus k={k} size={42} /></FlexWidget></FlexWidget></Shell>; }
 
-const Bar = ({ c, h = 22 }: { c: string; h?: number }) => <FlexWidget style={{ width: 1, height: h, backgroundColor: c as ColorProp }} />;
-
-/* ───────── Sommeil (carré) ───────── */
-export function SleepWidget({ d, w, h }: Props) {
-  const p = PAL[d.theme];
-  const k = Math.max(0.75, Math.min(1.5, Math.min(w, h) / 160));
-  const ring = Math.round(Math.min(w * 0.66, h * 0.6));
-  const s = d.sleep;
-  return (
-    <Shell t={d.theme} shape="sq" w={w} h={h} pad={Math.round(14 * k)}>
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8, width: 'match_parent' }}>
-        <SvgWidget svg={icon('moon', p.accent, Math.round(20 * k))} style={{ width: Math.round(20 * k), height: Math.round(20 * k) }} />
-        <Bar c={p.line} h={Math.round(20 * k)} />
-        <Txt text="Sommeil" size={Math.round(19 * k)} font={F.serif} color={p.text} />
-      </FlexWidget>
-      <FlexWidget style={{ flex: 1, width: 'match_parent', alignItems: 'center', justifyContent: 'center' }}>
-        <OverlapWidget style={{ width: ring, height: ring }}>
-          <SvgWidget svg={ringSvg(ring, Math.round(ring * 0.1), s?.ratio ?? 0, p.accent2, p.accent, p.track)} style={{ width: ring, height: ring }} />
-          <FlexWidget style={{ width: ring, height: ring, alignItems: 'center', justifyContent: 'center' }}>
-            <Txt text={s ? s.text : '—'} size={Math.round(ring * 0.2)} font={F.serif} color={p.text} />
-            <FlexWidget style={{ backgroundColor: p.pill as ColorProp, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3, marginTop: 4 }}>
-              <Txt text={s ? s.quality : 'À renseigner'} size={Math.round(10 * k)} font={F.reg} color={p.accent} />
-            </FlexWidget>
-          </FlexWidget>
-        </OverlapWidget>
-      </FlexWidget>
-    </Shell>
-  );
-}
-
-/* ───────── Séance du jour (large) ───────── */
-export function SessionWidget({ d, w, h }: Props) {
-  const p = PAL[d.theme];
-  const k = Math.max(0.8, Math.min(1.4, h / 150));
-  const se = d.session;
-  return (
-    <Shell t={d.theme} shape="wide" w={w} h={h} pad={Math.round(14 * k)}>
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8, width: 'match_parent' }}>
-        <SvgWidget svg={icon('dumbbell', p.accent, Math.round(22 * k))} style={{ width: Math.round(22 * k), height: Math.round(22 * k) }} />
-        <Bar c={p.line} h={Math.round(18 * k)} />
-        <Txt text={se.done ? 'AUJOURD’HUI · FAITE' : 'AUJOURD’HUI'} size={Math.round(10.5 * k)} font={F.semi} color={p.text2} style={{ letterSpacing: 0.18 }} />
-      </FlexWidget>
-      <FlexWidget style={{ flex: 1, width: 'match_parent', justifyContent: 'center' }}>
-        <Txt text="Séance du jour" size={Math.round(14 * k)} font={F.italic} color={p.text2} />
-        <Txt text={se.title} size={Math.round(25 * k)} font={F.serif} color={p.text} lines={2} style={{ width: Math.round(w * 0.72) }} />
-        <FlexWidget style={{ flexDirection: 'row', marginTop: 4 }}>
-          <FlexWidget style={{ backgroundColor: p.pill as ColorProp, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 3 }}>
-            <Txt text={se.chip} size={Math.round(12 * k)} font={F.reg} color={p.text} />
-          </FlexWidget>
-        </FlexWidget>
-      </FlexWidget>
-      {!se.rest && (
-        <FlexWidget style={{ width: 'match_parent', borderRadius: 99, backgroundGradient: { from: p.btn.from, to: p.btn.to, orientation: 'LEFT_RIGHT' }, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: Math.round(8 * k) }}>
-          <Txt text="Voir ma séance" size={Math.round(16 * k)} font={F.serif} color={p.onBtn} />
-          <SvgWidget svg={icon('arrow', p.onBtn, Math.round(20 * k), 1.8)} style={{ width: Math.round(20 * k), height: Math.round(20 * k) }} />
-        </FlexWidget>
-      )}
-    </Shell>
-  );
-}
-
-/* ───────── Hydratation (carré, bouton +250 ml) ───────── */
-export function WaterWidget({ d, w, h }: Props) {
-  const p = PAL[d.theme];
-  const k = Math.max(0.75, Math.min(1.5, Math.min(w, h) / 160));
-  const ring = Math.round(Math.min(w * 0.34, 84 * k));
-  const barW = Math.max(40, Math.round(w - 28 * k - ring - 10));
-  const fill = Math.max(4, Math.round(barW * Math.min(1, d.water.ml / d.water.goal)));
-  return (
-    <Shell t={d.theme} shape="sq" w={w} h={h} pad={Math.round(14 * k)}>
-      <SvgWidget svg={icon('drop', p.accent, Math.round(22 * k))} style={{ width: Math.round(22 * k), height: Math.round(22 * k) }} />
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', justifyContent: 'space-between', marginTop: 2 }}>
-        <FlexWidget style={{ width: barW }}>
-          <Txt text="Hydratation" size={Math.round(19 * k)} font={F.serif} color={p.text} />
-          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 4 }}>
-            <Txt text={d.water.liters} size={Math.round(24 * k)} font={F.serif} color={p.text} />
-            <Txt text={`/ ${d.water.goalLiters}`} size={Math.round(12 * k)} font={F.serif} color={p.text2} />
-          </FlexWidget>
-          <FlexWidget style={{ width: barW, height: 7, borderRadius: 4, backgroundColor: p.track as ColorProp, marginTop: 4 }}>
-            <FlexWidget style={{ width: fill, height: 7, borderRadius: 4, backgroundColor: p.accent as ColorProp }} />
-          </FlexWidget>
-        </FlexWidget>
-        <OverlapWidget style={{ width: ring, height: ring }}>
-          <SvgWidget svg={ringSvg(ring, Math.round(ring * 0.13), d.water.ml / d.water.goal, p.accent2, p.accent, p.track)} style={{ width: ring, height: ring }} />
-          <FlexWidget style={{ width: ring, height: ring, alignItems: 'center', justifyContent: 'center' }}>
-            <Txt text={`${d.water.pct} %`} size={Math.round(ring * 0.24)} font={F.serif} color={p.text} />
-          </FlexWidget>
-        </OverlapWidget>
-      </FlexWidget>
-      <FlexWidget style={{ flex: 1 }} />
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', backgroundColor: p.glass as ColorProp, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6, flexGap: 8 }}>
-        <SvgWidget svg={icon('target', p.accent, Math.round(20 * k))} style={{ width: Math.round(20 * k), height: Math.round(20 * k) }} />
-        <FlexWidget style={{ flex: 1 }}>
-          <Txt text="Objectif du jour" size={Math.round(11.5 * k)} font={F.semi} color={p.text} />
-          <Txt text={d.water.pct >= 100 ? 'Objectif atteint' : `${d.water.pct} % atteint`} size={Math.round(11.5 * k)} font={F.italic} color={p.text2} />
-        </FlexWidget>
-        <FlexWidget clickAction="ADD_WATER" style={{ backgroundColor: p.accent as ColorProp, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5 }}>
-          <Txt text="+ 250" size={Math.round(12 * k)} font={F.semi} color={p.onBtn} />
-        </FlexWidget>
-      </FlexWidget>
-    </Shell>
-  );
-}
-
-/* ───────── Bilan du mois (large) ───────── */
-const laurel = (color: string, flip: boolean) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="64" viewBox="0 0 34 64" fill="none" ${flip ? 'transform="scale(-1,1)"' : ''}><g fill="${color}" fill-opacity="0.55"><ellipse cx="22" cy="8" rx="4" ry="8" transform="rotate(30 22 8)"/><ellipse cx="14" cy="20" rx="4" ry="8" transform="rotate(20 14 20)"/><ellipse cx="9" cy="33" rx="4" ry="8" transform="rotate(8 9 33)"/><ellipse cx="9" cy="46" rx="4" ry="8" transform="rotate(-6 9 46)"/><ellipse cx="14" cy="57" rx="4" ry="6" transform="rotate(-25 14 57)"/></g></svg>`;
-
-export function MonthWidget({ d, w, h }: Props) {
-  const p = PAL[d.theme];
-  const k = Math.max(0.8, Math.min(1.4, h / 150));
-  const m = d.month;
-  const tile = (ic: string, top: string | null, bottom: string) => (
-    <FlexWidget style={{ flex: 1, flexDirection: 'row', alignItems: 'center', flexGap: 6, backgroundColor: p.glass as ColorProp, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 6 }}>
-      <SvgWidget svg={icon(ic, p.accent, Math.round(20 * k))} style={{ width: Math.round(20 * k), height: Math.round(20 * k) }} />
-      <FlexWidget style={{ flex: 1 }}>
-        {top ? <Txt text={top} size={Math.round(9.5 * k)} font={F.reg} color={p.text2} /> : null}
-        <Txt text={bottom} size={Math.round(14 * k)} font={F.serif} color={p.text} />
-      </FlexWidget>
-    </FlexWidget>
-  );
-  return (
-    <Shell t={d.theme} shape="wide" w={w} h={h} pad={Math.round(12 * k)}>
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 8, width: 'match_parent' }}>
-        <SvgWidget svg={icon('sparkle', p.accent, Math.round(18 * k), 1.5)} style={{ width: Math.round(18 * k), height: Math.round(18 * k) }} />
-        <Txt text="Bilan du mois" size={Math.round(19 * k)} font={F.serif} color={p.text} />
-      </FlexWidget>
-      <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-        <SvgWidget svg={laurel(p.accent2, false)} style={{ width: Math.round(20 * k), height: Math.round(40 * k) }} />
-        <FlexWidget style={{ alignItems: 'center', marginHorizontal: 4 }}>
-          <Txt text={m.big} size={Math.round(34 * k)} font={F.serif} color={p.text} />
-          <Txt text={m.label} size={Math.round(11 * k)} font={F.italic} color={p.text2} />
-        </FlexWidget>
-        <SvgWidget svg={laurel(p.accent2, true)} style={{ width: Math.round(20 * k), height: Math.round(40 * k) }} />
-      </FlexWidget>
-      <FlexWidget style={{ flexDirection: 'row', width: 'match_parent', flexGap: 6 }}>
-        {tile('dumbbell', null, `${m.sessions} séance${m.sessions > 1 ? 's' : ''}`)}
-        {tile('moon', 'Sommeil moyen', m.sleep ?? '—')}
-        {tile('drop', 'Hydratation', m.water ?? '—')}
-      </FlexWidget>
-    </Shell>
-  );
-}
-
-/* ───────── Records corporels (haut) ───────── */
-function chartSvg(points: number[], w: number, h: number, color: string, fillTop: string) {
-  const mn = Math.min(...points) - 0.5;
-  const mx = Math.max(...points) + 0.5;
-  const pad = 8;
-  const xy = points.map((v, i) => ({ x: pad + (i * (w - pad * 2 - 40)) / Math.max(1, points.length - 1), y: 22 + (1 - (v - mn) / (mx - mn)) * (h - 34) }));
-  let line = `M${xy[0].x} ${xy[0].y}`;
-  for (let i = 0; i < xy.length - 1; i++) {
-    const a = xy[i - 1] ?? xy[i], b = xy[i], c = xy[i + 1], e = xy[i + 2] ?? c;
-    line += ` C${b.x + (c.x - a.x) * 0.18} ${b.y + (c.y - a.y) * 0.18} ${c.x - (e.x - b.x) * 0.18} ${c.y - (e.y - b.y) * 0.18} ${c.x} ${c.y}`;
-  }
-  const last = xy[xy.length - 1];
-  const area = `${line} L${last.x} ${h - 4} L${xy[0].x} ${h - 4} Z`;
-  const dots = xy.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="${i === xy.length - 1 ? 5 : 3}" fill="${i === xy.length - 1 ? color : '#FFFFFF'}" stroke="${color}" stroke-width="1.6"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${fillTop}" stop-opacity="0.35"/><stop offset="1" stop-color="${fillTop}" stop-opacity="0"/></linearGradient></defs><path d="${area}" fill="url(#a)"/><path d="${line}" stroke="${color}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>`;
-}
-
-export function RecordsWidget({ d, w, h }: Props) {
-  const p = PAL[d.theme];
-  const k = Math.max(0.8, Math.min(1.4, w / 170));
-  const b = d.body;
-  const rows = [['scale', 'Poids', b.weight], ['ruler', 'Taille', b.height], ['drop', 'Masse grasse', b.fat]];
-  const chartW = Math.round(w - 28 * k - 20);
-  const chartH = Math.max(60, Math.round(h * 0.2));
-  return (
-    <Shell t={d.theme} shape="tall" w={w} h={h} pad={Math.round(13 * k)}>
-      <Txt text="NIVAL" size={Math.round(10 * k)} font={F.semi} color={p.text2} style={{ letterSpacing: 0.3 }} />
-      <Txt text="Records" size={Math.round(34 * k)} font={F.serif} color={p.text} />
-      <FlexWidget style={{ height: Math.round(h * 0.2) }} />
-      <FlexWidget style={{ width: 'match_parent', flexGap: 6 }}>
-        {rows.map(([ic, label, val]) => (
-          <FlexWidget key={label} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', flexGap: 8, backgroundColor: p.glass as ColorProp, borderRadius: 16, paddingHorizontal: 10, paddingVertical: Math.round(7 * k) }}>
-            <SvgWidget svg={icon(ic, p.accent, Math.round(20 * k), 1.6)} style={{ width: Math.round(20 * k), height: Math.round(20 * k) }} />
-            <Txt text={label} size={Math.round(13 * k)} font={F.serif} color={p.text} style={{ flex: 1 }} />
-            <FlexWidget style={{ backgroundColor: p.pill as ColorProp, borderRadius: 99, paddingHorizontal: 11, paddingVertical: 3 }}>
-              <Txt text={val} size={Math.round(14 * k)} font={F.serif} color={p.text} />
-            </FlexWidget>
-          </FlexWidget>
-        ))}
-      </FlexWidget>
-      <FlexWidget style={{ flex: 1, width: 'match_parent', backgroundColor: p.glass as ColorProp, borderRadius: 18, padding: 10, marginTop: 8 }}>
-        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', flexGap: 6 }}>
-          <SvgWidget svg={icon('progress', p.accent, Math.round(18 * k))} style={{ width: Math.round(18 * k), height: Math.round(18 * k) }} />
-          <Txt text="Évolution" size={Math.round(15 * k)} font={F.serif} color={p.text} />
-        </FlexWidget>
-        {b.points.length >= 2 ? (
-          <FlexWidget style={{ flex: 1, width: 'match_parent', justifyContent: 'flex-end' }}>
-            <SvgWidget svg={chartSvg(b.points, chartW, chartH, p.accent, p.accent2)} style={{ width: chartW, height: chartH }} />
-            <FlexWidget style={{ flexDirection: 'row', justifyContent: 'space-between', width: 'match_parent' }}>
-              <Txt text={b.first} size={Math.round(9.5 * k)} color={p.text2} />
-              <Txt text={b.last} size={Math.round(9.5 * k)} color={p.text2} />
-            </FlexWidget>
-          </FlexWidget>
-        ) : (
-          <FlexWidget style={{ flex: 1, justifyContent: 'center' }}>
-            <Txt text="Ajoute deux pesées pour voir ta courbe." size={Math.round(11 * k)} color={p.text2} lines={2} />
-          </FlexWidget>
-        )}
-      </FlexWidget>
-    </Shell>
-  );
-}
-
-export const WIDGETS = { Sommeil: SleepWidget, Seance: SessionWidget, Hydratation: WaterWidget, Bilan: MonthWidget, Records: RecordsWidget } as const;
+/* Les noms des widgets déjà posés sur l’écran d’accueil ne changent pas : ils prennent leur nouvelle apparence tout seuls. */
+export const WIDGETS = { Hydratation: WaterWidget, Sommeil: SleepWidget, Minuteur: TimerWidget, Seance: SportWidget, Bilan: HealthWidget, Records: RecordsWidget, Journee: DayWidget } as const;
 export type WidgetName = keyof typeof WIDGETS;

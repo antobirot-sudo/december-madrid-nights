@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, Pressable, PressableProps, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { LinearGradient as LG } from 'expo-linear-gradient';
 import { C, F } from '../theme';
+import { useTone } from '../signal/tone';
 import { Icon } from './Icon';
 
 const SPRING = { damping: 18, stiffness: 260, mass: 0.6, useNativeDriver: true } as const;
 
 /* Bouton avec ressort : s’enfonce doucement et rebondit au relâchement. */
-export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, disabled, hitSlop, accessibilityLabel }: {
+export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, disabled, hitSlop, accessibilityLabel, selected }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
@@ -16,6 +18,7 @@ export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, d
   disabled?: boolean;
   hitSlop?: PressableProps['hitSlop'];
   accessibilityLabel?: string;
+  selected?: boolean;
 }) {
   const s = useRef(new Animated.Value(1)).current;
   // Les propriétés de placement vont au conteneur pressable, sinon flex:1 ne s'applique pas.
@@ -33,13 +36,14 @@ export function Press({ children, style, scaleTo = 0.96, onPress, onLongPress, d
       hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPressIn={() => Animated.spring(s, { ...SPRING, toValue: scaleTo }).start()}
       onPressOut={() => Animated.spring(s, { ...SPRING, toValue: 1 }).start()}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
     >
-      <Animated.View style={[inner, { transform: [{ scale: s }] }]}>{children}</Animated.View>
+      <Animated.View style={[inner, { transform: [{ scale: s }] }]}>{children}<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: (inner.borderRadius as number) ?? 26, backgroundColor: '#fff', opacity: s.interpolate({ inputRange: [scaleTo, 1], outputRange: [0.07, 0], extrapolate: 'clamp' }) }]} /></Animated.View>
     </Pressable>
   );
 }
@@ -113,6 +117,7 @@ export function CheckBubble({ on, icon, size = 44, onPress, tone = 'gold' }: { o
 
 /* Sélecteur segmenté : une pastille glisse sous l’option choisie. */
 export function GlideSegmented<K extends string>({ value, options, onChange }: { value: K; options: { key: K; label: string }[]; onChange: (k: K) => void }) {
+  const t = useTone();
   const [w, setW] = useState(0);
   const idx = Math.max(0, options.findIndex((o) => o.key === value));
   const x = useRef(new Animated.Value(idx)).current;
@@ -122,12 +127,12 @@ export function GlideSegmented<K extends string>({ value, options, onChange }: {
   const seg = w ? (w - 6) / options.length : 0;
   return (
     <View style={styles.seg} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
-      {seg > 0 && <Animated.View style={[styles.pill, { width: seg, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, seg] }) }] }]} />}
+      {seg > 0 && <Animated.View style={[styles.pill, { width: seg, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, seg] }) }] }, { borderColor: t.rim }]}><LG colors={t.grad} style={StyleSheet.absoluteFill} /></Animated.View>}
       {options.map((o) => {
         const on = o.key === value;
         return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)} style={styles.item}>
-            <Text style={{ fontFamily: on ? F.semi : F.medium, fontSize: 14, color: on ? C.onAccent : C.text2, letterSpacing: -0.15 }}>{o.label}</Text>
+          <Pressable key={o.key} accessibilityRole="button" accessibilityLabel={o.label} accessibilityState={{ selected: on }} onPress={() => onChange(o.key)} style={styles.item}>
+            <Text style={{ fontFamily: on ? F.semi : F.medium, fontSize: 14, color: on ? C.text : C.text2, letterSpacing: -0.15 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -163,7 +168,7 @@ export function Pulse({ size, color = C.berry }: { size: number; color?: string 
 
 const styles = StyleSheet.create({
   seg: { flexDirection: 'row', backgroundColor: C.fill, borderRadius: 999, padding: 3 },
-  pill: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 999, backgroundColor: C.accent, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  pill: { position: 'absolute', left: 3, top: 3, bottom: 3, borderRadius: 999, borderWidth: 1, overflow: 'hidden', backgroundColor: 'rgba(12,9,16,0.6)' },
   item: { flex: 1, paddingVertical: 8, alignItems: 'center' },
 });
 

@@ -1,149 +1,62 @@
 import { Platform } from 'react-native';
 
-/* NIVAL — deux directions artistiques qui alternent chaque jour.
-   A : sable, neige chaude, brun cuivré, titres serif (version « Kaizen »).
-   B : bleu nuit, gris acier, glacier, verre dépoli (version « SKAINE »).
-   Le thème est fixé au lancement : il ne change jamais en cours de journée. */
+/* NIVAL · SIGNAL — noir OLED, lumière en particules, verre liquide.
+   La couleur change avec l’onglet : chaque écran fournit sa teinte (voir TONES et useTone). */
+export const THEME = 'SIGNAL' as const;
+export const IS_DARK = true;
 
-export type ThemeId = 'A' | 'B';
-
-function dayIndex(d = new Date()) {
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-}
-
-function pickTheme(): ThemeId {
-  // aperçu web : ?theme=A ou ?theme=B
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    const q = new URLSearchParams(window.location.search).get('theme');
-    if (q === 'A' || q === 'B') return q;
-  }
-  return dayIndex() % 2 === 0 ? 'A' : 'B';
-}
-
-export const THEME: ThemeId = pickTheme();
-export const IS_DARK = THEME === 'B';
-export const DAY_INDEX = dayIndex();
-
-const A = {
-  bg: '#F2ECE4',
-  bgDeep: '#E9E0D5',
-  card: 'rgba(255,253,250,0.88)',
-  cardStrong: '#FFFDFA',
-  cardHero: 'rgba(122,90,67,0.92)',
-  border: 'rgba(110,80,55,0.10)',
-  text: '#2A1F17',
-  text2: 'rgba(42,31,23,0.62)',
-  text3: 'rgba(42,31,23,0.36)',
-  accent: '#7B5A43',
-  accent2: '#A98467',
-  accentSoft: 'rgba(123,90,67,0.12)',
-  onAccent: '#FBF7F2',
-  fill: 'rgba(110,80,55,0.075)',
-  fillStrong: 'rgba(110,80,55,0.14)',
-  sep: 'rgba(110,80,55,0.12)',
-  track: 'rgba(123,90,67,0.13)',
-  ring: ['#D9BFA6', '#7B5A43'] as [string, string],
-  good: '#6E8C60',
-  warn: '#B9803F',
-  bad: '#B0564A',
-  overlay: 'rgba(42,31,23,0.35)',
-  sheet: '#FAF6F0',
-  tabBar: 'rgba(250,246,240,0.96)',
-  orb: 'rgba(252,248,243,0.95)',
-  heroText: '#2A1F17',
+export interface Tone { a: string; b: string; d: string; soft: string; line: string; glow: string; on: string; grad: [string, string, string]; rim: string }
+const tone = (a: string, b: string, d: string, rgb: string): Tone => ({ a, b, d, soft: `rgba(${rgb},0.14)`, line: `rgba(${rgb},0.30)`, glow: `rgba(${rgb},0.45)`, on: '#0B0710', grad: [`rgba(${rgb},0.30)`, `rgba(${rgb},0.20)`, `rgba(${rgb},0.52)`], rim: `rgba(${rgb},0.78)` });
+export const TONES = {
+  home: tone('#F6B3D8', '#D861A2', '#7A2A58', '232,120,180'),
+  sport: tone('#B9C4FF', '#899BFF', '#3A48B0', '137,155,255'),
+  health: tone('#D9C2FF', '#C9AEFF', '#6348B8', '178,140,250'),
+  evo: tone('#FFC6E1', '#E0609F', '#83305E', '236,110,172'),
+  echo: tone('#D6CBFF', '#A99BFF', '#5A4BC0', '160,142,255'),
+  timer: tone('#DCC0FF', '#B07BF5', '#5E35A8', '176,123,245'),
 };
+export type ToneName = keyof typeof TONES;
 
-const B = {
-  bg: '#0E1721',
-  bgDeep: '#0A1119',
-  card: Platform.OS === 'android' ? 'rgba(46,62,82,0.62)' : 'rgba(46,62,82,0.46)',
-  cardStrong: 'rgba(38,52,70,0.92)',
-  cardHero: 'rgba(58,78,102,0.7)',
-  border: 'rgba(215,232,250,0.13)',
-  text: '#EEF3F8',
-  text2: 'rgba(226,236,246,0.68)',
-  text3: 'rgba(226,236,246,0.38)',
-  accent: '#BDD2E6',
-  accent2: '#8FB0CF',
-  accentSoft: 'rgba(189,210,230,0.16)',
-  onAccent: '#132030',
-  fill: 'rgba(200,220,240,0.09)',
-  fillStrong: 'rgba(200,220,240,0.17)',
-  sep: 'rgba(200,220,240,0.12)',
-  track: 'rgba(189,210,230,0.15)',
-  ring: ['#F4F8FC', '#8FB0CF'] as [string, string],
-  good: '#93C6A4',
-  warn: '#E4B878',
-  bad: '#E3918A',
-  overlay: 'rgba(4,8,14,0.55)',
-  sheet: '#16212D',
-  tabBar: Platform.OS === 'android' ? 'rgba(22,33,45,0.97)' : 'rgba(22,33,45,0.78)',
-  orb: Platform.OS === 'android' ? 'rgba(40,56,76,0.92)' : 'rgba(44,60,80,0.55)',
-  heroText: '#F4F8FC',
+const base = {
+  bg: '#000000',
+  bgDeep: '#08080C',
+  card: 'rgba(150,140,185,0.075)',
+  cardStrong: 'rgba(150,140,185,0.11)',
+  cardHero: 'rgba(150,140,185,0.13)',
+  border: 'rgba(225,215,255,0.13)',
+  text: '#F5F5F7',
+  text2: '#C4C3CF',
+  text3: '#918F9D',
+  accent: '#C9AEFF',
+  accent2: '#899BFF',
+  accentSoft: 'rgba(201,174,255,0.15)',
+  onAccent: '#0F0A18',
+  fill: 'rgba(214,205,245,0.075)',
+  fillStrong: 'rgba(214,205,245,0.15)',
+  sep: 'rgba(225,215,255,0.13)',
+  track: 'rgba(214,205,245,0.12)',
+  ring: ['#EFE6FF', '#8E6BE6'] as [string, string],
+  good: '#C6E68B',
+  warn: '#F1A2D3',
+  bad: '#FF8FAE',
+  overlay: 'rgba(0,0,0,0.62)',
+  sheet: '#0D0C13',
+  tabBar: 'rgba(12,11,18,0.9)',
+  orb: 'rgba(30,27,42,0.9)',
+  heroText: '#F5F5F7',
 };
+/* Les anciens noms restent valables pour les écrans conservés. */
+export const C = { ...base, night: base.bg, ink: base.onAccent, champagne: base.accent, champagneSoft: base.accentSoft, champagneLine: base.sep, ivory: base.text, ivory70: base.text2, ivory50: base.text3, ivory30: 'rgba(196,195,207,0.55)', ivory12: base.fillStrong, ivory06: base.fill, glass: base.card, glassStrong: base.cardStrong, glassBorder: base.border, separator: base.sep, label2: base.text2, label3: base.text3, amber: base.warn, sage: base.good, rose: base.bad, berry: base.accent, garnet: base.accent, garnetSoft: base.accentSoft };
 
-const P = THEME === 'A' ? A : B;
-
-/* Les anciens noms restent valables (anneaux, graphiques, calendrier). */
-export const C = {
-  ...P,
-  night: P.bg,
-  ink: P.onAccent,
-  champagne: P.accent,
-  champagneSoft: P.accentSoft,
-  champagneLine: P.sep,
-  ivory: P.text,
-  ivory70: P.text2,
-  ivory50: P.text2,
-  ivory30: P.text3,
-  ivory12: P.fillStrong,
-  ivory06: P.fill,
-  glass: P.card,
-  glassStrong: P.cardStrong,
-  glassBorder: P.border,
-  separator: P.sep,
-  label2: P.text2,
-  label3: P.text3,
-  amber: P.warn,
-  sage: P.good,
-  rose: P.bad,
-  berry: P.accent,
-  garnet: P.accent,
-  garnetSoft: P.accentSoft,
-};
-
-export const F = {
-  display: 'Newsreader_500Medium',
-  displayLight: 'Newsreader_400Regular',
-  displayItalic: 'Newsreader_400Regular_Italic',
-  body: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semi: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
-};
-
-/* Taille des titres : le serif de A est plus petit à l’œil, on le grossit. */
+export const F = { display: 'Figtree_600SemiBold', displayLight: 'Figtree_500Medium', displayItalic: 'Manrope_500Medium', body: 'Manrope_400Regular', medium: 'Manrope_500Medium', semi: 'Manrope_600SemiBold', bold: 'Manrope_700Bold', mono: 'GeistMono_500Medium' };
 export const DISPLAY_SCALE = 1;
-
-export const R = { sm: 14, md: 20, lg: 24, xl: 32 };
+export const R = { sm: 14, md: 20, lg: 26, xl: 34 };
 export const S = { xs: 6, sm: 10, md: 16, lg: 22, xl: 30 };
+export const shadow = Platform.select({ ios: { shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }, default: {} });
 
-export const shadow = Platform.select({
-  ios: { shadowColor: THEME === 'A' ? '#6E5038' : '#000', shadowOpacity: THEME === 'A' ? 0.12 : 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } },
-  android: { elevation: 0 },
-  default: {},
-});
+/* Capsule de navigation */
+export const NAV = { h: 66, side: 18, bottom: 10 };
+export const TAB_BAR_SPACE = NAV.h + NAV.bottom + 18;
 
-export const TAB_BAR_SPACE = 116;
-
-/* Photographies de montagne du jour (3 par direction artistique). */
-const PHOTOS_A = [require('../assets/nival/a1.jpg'), require('../assets/nival/a2.jpg'), require('../assets/nival/a3.jpg')];
-const PHOTOS_B = [require('../assets/nival/b1.jpg'), require('../assets/nival/b2.jpg'), require('../assets/nival/b3.jpg')];
-const BLUR_A = [require('../assets/nival/a1_blur.jpg'), require('../assets/nival/a2_blur.jpg'), require('../assets/nival/a3_blur.jpg')];
-const BLUR_B = [require('../assets/nival/b1_blur.jpg'), require('../assets/nival/b2_blur.jpg'), require('../assets/nival/b3_blur.jpg')];
-
-/** Photo n° k du jour (k décale pour varier d’un onglet à l’autre). */
-export function photo(k = 0) {
-  const i = (DAY_INDEX + k) % 3;
-  return { sharp: (THEME === 'A' ? PHOTOS_A : PHOTOS_B)[i], blur: (THEME === 'A' ? BLUR_A : BLUR_B)[i] };
-}
+/* Durées et courbes : un seul endroit pour tout le mouvement. */
+export const MOTION = { touch: 80, micro: 170, nav: 360, morph: 620, press: { damping: 18, stiffness: 420, mass: 0.5 }, settle: { damping: 17, stiffness: 210, mass: 0.75 } };

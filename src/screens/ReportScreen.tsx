@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
-import { C, F, S, THEME } from '../theme';
+import { C, F, S } from '../theme';
 import { Head, Screen, useData } from '../components/layout';
 import { Btn, Field, Glass, Row, T, success } from '../components/ui';
 import { AnimRing, Rise } from '../components/anim';

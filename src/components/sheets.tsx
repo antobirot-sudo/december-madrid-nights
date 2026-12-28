@@ -2,45 +2,53 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F, S } from '../theme';
 import { Btn, Chip, Field, IconBtn, Row, Sheet, Stepper, T, success, tap } from './ui';
-import { DatePick, Label, MultiChips, NumField, OneChip, Scale, Stars } from './forms';
+import { DatePick, Label, MultiChips, NumField, OneChip, Scale } from './forms';
 import { Icon } from './Icon';
 import { useStore } from '../store';
 import { useData } from './layout';
 import { FEELINGS, GROUP_SUGGESTIONS, MEAL_TAGS, SPORTS, UNIT_SUGGESTIONS } from '../data/nival';
 import { DayOverride, Goal, PlanExercise, RecordDef, WorkoutEntry } from '../types';
-import { beats, entriesOf, fmtVal } from '../lib/nival';
-import { DAY_NAME, dateKey, fmtDuration, nowMin, pad, uid } from '../lib/time';
+import { beats, entriesOf, fmtVal, sleepOf } from '../lib/nival';
+import { SleepDial } from './controls';
+import { toast } from './toast';
+import { DAY_NAME, MONTHS, addMin, dateKey, fmtDuration, nowMin, pad, parseKey, toMin, uid } from '../lib/time';
 
-/* ───────── Sommeil du matin ───────── */
-export function SleepSheet({ visible, onClose, date, morning }: { visible: boolean; onClose: () => void; date: string; morning?: boolean }) {
+/* ───────── Sommeil : deux heures à faire glisser, le reste est facultatif ───────── */
+export function SleepSheet({ visible, onClose, date }: { visible: boolean; onClose: () => void; date: string; morning?: boolean }) {
   const data = useData();
   const setSleep = useStore((s) => s.setSleep);
-  const setSettings = useStore((s) => s.setSettings);
-  const cur = data.sleep[date];
-  const [min, setMin] = useState(cur?.minutes ?? 465);
-  const [q, setQ] = useState<number | undefined>(cur?.quality);
-  const [src, setSrc] = useState<'app' | 'feel'>(cur?.source ?? 'feel');
-  useEffect(() => { if (visible) { setMin(data.sleep[date]?.minutes ?? 465); setQ(data.sleep[date]?.quality); setSrc(data.sleep[date]?.source ?? 'feel'); } }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
-  const close = () => { if (morning) setSettings({ lastMorning: dateKey(new Date()) }); onClose(); };
+  const cur = sleepOf(data, date);
+  const [bed, setBed] = useState('22:30'), [wake, setWake] = useState('07:15'), [lat, setLat] = useState(15), [aw, setAw] = useState(0), [q, setQ] = useState<number | undefined>(), [en, setEn] = useState<number | undefined>(), [nap, setNap] = useState(0), [more, setMore] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    // préremplissage : la nuit déjà notée, sinon les horaires habituels
+    const last = Object.entries(data.sleep).filter(([, v]) => v.bed && v.wake).sort((a, b) => b[0].localeCompare(a[0]))[0]?.[1];
+    const w = cur?.wake ?? last?.wake ?? data.settings.wakeGoal ?? '07:15';
+    setWake(w); setBed(cur?.bed ?? (cur ? addMin(w, -cur.minutes) : last?.bed ?? data.settings.bedGoal ?? '22:30'));
+    setLat(cur?.bed && cur?.asleep ? (toMin(cur.asleep) - toMin(cur.bed) + 1440) % 1440 : cur ? 0 : 15); setAw(cur?.awakenings ?? 0); setQ(cur?.quality); setEn(cur?.energy); setNap(cur?.naps ?? 0); setMore(false);
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = Math.max(0, ((toMin(wake) - toMin(bed) + 1440) % 1440) - lat);
+  const d = parseKey(date);
+  const save = () => {
+    const before = data.sleep[date];
+    setSleep(date, { minutes: total, bed, wake, asleep: addMin(bed, lat), quality: q, energy: en, awakenings: aw || undefined, naps: nap || undefined, source: 'feel' });
+    success(); toast(`Sommeil : ${fmtDuration(total)}`, () => setSleep(date, before ?? null)); onClose();
+  };
   return (
-    <Sheet visible={visible} onClose={close} title={morning ? 'Bonjour. Ta nuit ?' : 'Ta nuit'}>
-      <Label first>Combien de temps as-tu dormi ?</Label>
-      <Row style={{ justifyContent: 'space-between', backgroundColor: C.fill, borderRadius: 24, padding: 8 }}>
-        <IconBtn name="minus" size={20} onPress={() => setMin((m) => Math.max(60, m - 15))} style={styles.round} />
-        <Text style={styles.big}>{fmtDuration(min)}</Text>
-        <IconBtn name="plus" size={20} onPress={() => setMin((m) => Math.min(960, m + 15))} style={styles.round} />
-      </Row>
-      <Row style={{ gap: 8, justifyContent: 'center', marginTop: 10 }}>
-        {[360, 420, 480, 540].map((m) => <Chip key={m} label={fmtDuration(m)} active={min === m} onPress={() => setMin(m)} />)}
-      </Row>
-      <Label>Qualité du sommeil</Label>
-      <Stars value={q} onChange={setQ} />
-      <Row style={{ gap: 8, justifyContent: 'center', marginTop: 14 }}>
-        <Chip label="Selon mon appli de suivi" active={src === 'app'} onPress={() => setSrc('app')} />
-        <Chip label="Mon ressenti" active={src === 'feel'} onPress={() => setSrc('feel')} />
-      </Row>
-      <T v="small" style={{ textAlign: 'center', marginTop: 10, color: C.text3 }}>Une estimation, pas une mesure médicale.</T>
-      <Btn label="Enregistrer" icon="check" style={{ marginTop: S.lg }} onPress={() => { setSleep(date, { minutes: min, quality: q, source: src }); success(); close(); }} />
+    <Sheet visible={visible} onClose={onClose} title={`Nuit du ${d.getDate()} ${MONTHS[d.getMonth()]}`}>
+      <SleepDial bed={bed} wake={wake} onChange={(b, w) => { setBed(b); setWake(w); }} />
+      <T v="small" style={{ textAlign: 'center', marginTop: 4 }}>Fais glisser une bille, ou l’arc entier.</T>
+      <Label>Temps pour t’endormir (estimé)</Label>
+      <Row style={{ gap: 8, flexWrap: 'wrap' }}>{[0, 10, 15, 30, 45, 60].map((m) => <Chip key={m} label={m ? `${m} min` : 'Aucun'} active={lat === m} onPress={() => setLat(m)} />)}</Row>
+      <T v="label" style={{ textAlign: 'center', marginTop: 18, fontSize: 18 }}>Sommeil estimé : {fmtDuration(total)}</T>
+      <Label>Qualité ressentie</Label><Scale max={5} value={q} onChange={setQ} labels={['Mauvaise', 'Excellente']} />
+      <Label>Énergie au réveil</Label><Scale max={5} value={en} onChange={setEn} labels={['À plat', 'En forme']} />
+      <View style={{ height: 14 }} />
+      {!more ? <Chip label="Réveils, sieste" icon="plus" onPress={() => setMore(true)} /> : <>
+        <Row style={{ justifyContent: 'space-between' }}><T v="label">Réveils dans la nuit</T><Stepper value={aw} onChange={setAw} max={12} /></Row>
+        <Row style={{ justifyContent: 'space-between', marginTop: 10 }}><T v="label">Sieste</T><Stepper value={nap} onChange={setNap} step={10} max={240} format={(n) => (n ? `${n} min` : 'Non')} /></Row></>}
+      <Btn label="Enregistrer" style={{ marginTop: S.lg }} onPress={save} />
+      {cur && <Pressable accessibilityRole="button" onPress={() => { const before = data.sleep[date]; setSleep(date, null); toast('Nuit supprimée', () => before && setSleep(date, before)); onClose(); }} style={{ alignSelf: 'center', padding: 14 }}><T v="small" style={{ color: C.bad }}>Supprimer cette nuit</T></Pressable>}
     </Sheet>
   );
 }
@@ -264,10 +272,10 @@ export function MeasureSheet({ visible, onClose }: { visible: boolean; onClose: 
 export function MealSheet({ visible, onClose, date }: { visible: boolean; onClose: () => void; date: string }) {
   const add = useStore((s) => s.addMeal);
   const [tag, setTag] = useState<string | undefined>();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(''), [full, setFull] = useState<number | undefined>(), [en, setEn] = useState<number | undefined>();
   useEffect(() => {
     if (!visible) return;
-    setText('');
+    setText(''); setFull(undefined); setEn(undefined);
     const m = nowMin();
     setTag(m < 630 ? 'Petit-déjeuner' : m < 900 ? 'Déjeuner' : m < 1110 ? 'Goûter' : 'Dîner');
   }, [visible]);
@@ -275,8 +283,10 @@ export function MealSheet({ visible, onClose, date }: { visible: boolean; onClos
     <Sheet visible={visible} onClose={onClose} title="Noter un repas">
       <OneChip value={tag} options={MEAL_TAGS} onChange={setTag} />
       <Label>Ce que tu as mangé, ou une observation</Label>
-      <Field value={text} onChangeText={setText} placeholder="Ex. pâtes, poulet, une pomme. Bien rassasié." multiline autoFocus />
-      <Btn label="Enregistrer" icon="check" disabled={!text.trim()} style={{ marginTop: S.lg }} onPress={() => { const d = new Date(); add({ date, time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, text: text.trim(), tag }); success(); onClose(); }} />
+      <Field value={text} onChangeText={setText} placeholder="Ex. pâtes, poulet, une pomme" multiline />
+      <Label>Satiété (facultatif)</Label><Scale max={5} value={full} onChange={setFull} labels={['Encore faim', 'Rassasié']} />
+      <Label>Énergie après (facultatif)</Label><Scale max={5} value={en} onChange={setEn} labels={['Basse', 'Haute']} />
+      <Btn label="Enregistrer" icon="check" disabled={!text.trim()} style={{ marginTop: S.lg }} onPress={() => { const d = new Date(); add({ date, time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, text: text.trim(), tag, fullness: full, energy: en }); success(); onClose(); }} />
     </Sheet>
   );
 }

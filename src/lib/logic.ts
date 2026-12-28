@@ -1,4 +1,4 @@
-import { AdventDone, DayLog, DayOverride, FaceState, BoxingState, Goal, Habit, JournalEntry, Meal, Measure, Mode, ModeConfig, MonthReport, PersonalRecord, PlanExercise, ProgramDay, RecordDef, RecordEntry, Recovery, Redemption, Session, Settings, ShopItem, SleepEntry, WorkoutEntry } from '../types';
+import { EchoState, Experiment, Reminder, SkinState, WaterContainer, WaterEntry, AdventDone, DayLog, DayOverride, FaceState, BoxingState, Goal, Habit, JournalEntry, Meal, Measure, Mode, ModeConfig, MonthReport, PersonalRecord, PlanExercise, ProgramDay, RecordDef, RecordEntry, Recovery, Redemption, Session, Settings, ShopItem, SleepEntry, WorkoutEntry } from '../types';
 import { ADVENT, POINTS, Reward } from '../data/advent';
 
 /* Toutes les données de l’appli. Les anciennes données (routines, habitudes, journal…) restent stockées
@@ -19,6 +19,15 @@ export interface AppData {
   meals: Meal[];
   recovery: Record<string, Recovery>;
   reports: Record<string, MonthReport>;
+  // ── SIGNAL
+  /** Détail des ajouts d’eau ; `hydration` reste le total qui fait foi */
+  waterLog: Record<string, WaterEntry[]>;
+  containers: WaterContainer[];
+  skin: SkinState;
+  reminders: Reminder[];
+  experiments: Experiment[];
+  timerPresets: number[];
+  echo: EchoState;
   // ── conservées
   workouts: WorkoutEntry[];
   advent: Record<number, AdventDone>;

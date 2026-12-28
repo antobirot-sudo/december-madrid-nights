@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { C, F, S, THEME } from '../theme';
+import { C, F, S } from '../theme';
 import { Head, Screen, useData } from '../components/layout';
 import { Glass, Row, Segmented, T } from '../components/ui';
 import { Rise } from '../components/anim';

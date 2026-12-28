@@ -1,192 +1,87 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { C, F, S, THEME } from '../theme';
-import { Head, Screen, useData } from '../components/layout';
-import { Btn, Glass, IconBtn, Row, T } from '../components/ui';
-import { Rise } from '../components/anim';
-import { Icon } from '../components/Icon';
-import { Bars, LineChart } from '../components/charts';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { C, F, S, TONES } from '../theme';
+import { Head, LineRow, TabPage, useData } from '../components/layout';
+import { Btn, Chip, Glass, IconBtn, Row, Segmented, Sheet, T } from '../components/ui';
+import { SignalChart } from '../components/controls';
+import { DatePick, Label } from '../components/forms';
 import { GoalSheet, MeasureSheet } from '../components/sheets';
+import { RepereHero, RepereRow, RepereSheet, fmtShort } from '../components/repere';
+import { HBar } from '../components/charts';
 import { useStore } from '../store';
 import { useNav } from '../nav';
+import { haptic } from '../lib/haptics';
 import { Goal } from '../types';
-import { daysUntil, fmtVal, monthKey, monthSummary, recordsSince, weeklyMinutes } from '../lib/nival';
-import { MONTHS, MONTHS_SHORT, addDays, dateKey, fmtDuration, parseKey } from '../lib/time';
+import { Delta, Metric, benchmark, compare, lastDays, loadVsFatigue, previous, series, sleepVsEnergy, span } from '../lib/analysis';
+import { daysUntil, monthKey, waterGoal } from '../lib/nival';
+import { dateKey, fmtDuration } from '../lib/time';
+import { liters } from './HomeScreen';
+
+const PERIODS: [string, number][] = [['7 jours', 7], ['14 jours', 14], ['30 jours', 30], ['90 jours', 90], ['6 mois', 182], ['1 an', 365]];
+const n1 = (v: number) => String(v).replace('.', ',');
 
 export default function ProgressScreen() {
-  const data = useData();
-  const nav = useNav();
-  const now = new Date();
-  const removeMeasure = useStore((s) => s.removeMeasure);
-  const [goal, setGoal] = useState<Goal | null | 'new'>(null);
-  const [measure, setMeasure] = useState(false);
-  const [showMeasures, setShowMeasures] = useState(false);
-  const goals = [...data.goals].sort((a, b) => Number(!!a.done) - Number(!!b.done) || a.date.localeCompare(b.date));
-  const recent = recordsSince(data, dateKey(addDays(now, -45))).slice(0, 5);
-  const weeks = weeklyMinutes(data, now, 12);
-  const cur = monthSummary(data, monthKey(now), now);
-  const months = useMemo(() => {
-    const set = new Set<string>();
-    for (const w of data.workouts) set.add(w.date.slice(0, 7));
-    for (const k of Object.keys(data.sleep)) set.add(k.slice(0, 7));
-    set.delete(monthKey(now));
-    return [...set].sort().reverse().slice(0, 12);
-  }, [data.workouts, data.sleep]); // eslint-disable-line react-hooks/exhaustive-deps
-  const weights = data.measures.filter((m) => m.weightKg);
-  const lastH = [...data.measures].reverse().find((m) => m.heightCm);
-  const lastW = weights[weights.length - 1];
-  const lastF = [...data.measures].reverse().find((m) => m.fatPct);
-
+  const data = useData(), nav = useNav(), now = new Date(), t = TONES.evo;
+  const [days, setDays] = useState(30), [custom, setCustom] = useState<{ from: string; to: string } | null>(null), [pick, setPick] = useState(false), [cf, setCf] = useState(dateKey(now)), [ct, setCt] = useState(dateKey(now));
+  const [metric, setMetric] = useState<Metric>('sport'), [rep, setRep] = useState(false), [goal, setGoal] = useState<Goal | 'new' | null>(null), [meas, setMeas] = useState(false);
+  const rmM = useStore((s) => s.removeMeasure);
+  const today = dateKey(now), p = useMemo(() => (custom ? span(custom.from, custom.to) : lastDays(new Date(), days)), [custom, days, today]);
+  const cmp = useMemo(() => compare(data, p, previous(p)), [data, p]), sr = useMemo(() => series(data, metric, p), [data, metric, p]);
+  const marks = useMemo(() => data.recordDefs.map((d) => benchmark(data, d, p)).filter((b) => b.last).sort((a, b) => Number(b.trend === 'up') - Number(a.trend === 'up') || b.n - a.n || b.last!.date.localeCompare(a.last!.date)), [data, p]);
+  const A = cmp.a, f = metric === 'sport' || metric === 'sleep' ? fmtDuration : metric === 'water' ? liters : (v: number) => `${n1(v)}/5`;
+  const M = data.measures, last = (k: 'weightKg' | 'heightCm') => [...M].reverse().find((m) => m[k]);
+  const rel = [{ q: 'Sommeil et énergie du jour', r: sleepVsEnergy(data, lastDays(now, 90)) }, { q: 'Charge de la semaine et fatigue', r: loadVsFatigue(data, lastDays(now, 90)) }];
+  const lab = p.days === 1 ? 'la veille' : `les ${p.days} jours d’avant`;
   return (
-    <Screen title="Progress" subtitle="Ton évolution, mois après mois" k={2} heroHeight={250}>
-      {/* Objectifs */}
-      <Head eyebrow="Objectifs" title="Ce que je prépare" action={<IconBtn name="plus" color={C.accent} onPress={() => setGoal('new')} />} />
-      {goals.length === 0 ? (
-        <Glass onPress={() => setGoal('new')}><T v="body">Crée un objectif : nom, description, date. Le compte à rebours démarre tout seul.</T></Glass>
-      ) : (
-        <View style={{ gap: 10 }}>
-          {goals.map((g, i) => {
-            const left = daysUntil(g.date, now);
-            const span = Math.max(1, daysUntil(g.date, parseKey(g.createdAt)));
-            const ratio = g.done ? 1 : Math.min(1, Math.max(0, 1 - left / span));
-            return (
-              <Rise key={g.id} delay={i * 40}>
-                <Glass onPress={() => setGoal(g)} strong={i === 0 && !g.done}>
-                  <Row style={{ gap: 14 }}>
-                    <View style={{ flex: 1 }}>
-                      <T v="h3" style={g.done ? { color: C.text2 } : undefined}>{g.title}</T>
-                      {g.description ? <T v="small" numberOfLines={2} style={{ marginTop: 2 }}>{g.description}</T> : null}
-                      <View style={styles.track}><View style={[styles.fill, { width: `${ratio * 100}%` }]} /></View>
-                    </View>
-                    <View style={{ alignItems: 'center', minWidth: 62 }}>
-                      {g.done ? <Icon name="check" size={26} color={C.good} stroke={2.4} /> : <Text style={styles.count}>{left > 0 ? `J-${left}` : left === 0 ? 'Jour J' : 'Passé'}</Text>}
-                      <T v="small" style={{ fontSize: 11.5 }}>{fmtShort(g.date)}</T>
-                    </View>
-                  </Row>
-                </Glass>
-              </Rise>
-            );
-          })}
-        </View>
-      )}
+    <TabPage route="Progress" tone="evo" scene="evo" title="Évolution" fadeAt={300} onScrollY={undefined}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -S.lg, flexGrow: 0, marginTop: 8 }} contentContainerStyle={{ gap: 4, paddingHorizontal: S.lg }}>
+        {PERIODS.map(([l, n]) => <Chip key={n} label={l} active={!custom && days === n} onPress={() => { setCustom(null); setDays(n); }} />)}<Chip label={custom ? `${fmtShort(custom.from)} – ${fmtShort(custom.to)}` : 'Autre'} active={!!custom} onPress={() => { setCf(p.from); setCt(p.to); setPick(true); }} />
+      </ScrollView>
+      <View style={{ minHeight: 330, justifyContent: 'flex-start', paddingTop: 22 }}>{marks[0] ? <RepereHero b={marks[0]} onPress={() => { haptic.value(); nav.navigate('Record', { id: marks[0].def.id }); }} /> : <><T v="h2">Tes repères</T><T v="body" style={{ marginTop: 6, maxWidth: 250 }}>Note un exercice une fois par semaine : sa progression s’affichera ici.</T></>}</View>
+      <View>{marks.slice(1, 4).map((b, i) => <RepereRow key={b.def.id} b={b} last={i === Math.min(2, marks.length - 2)} onPress={() => { haptic.value(); nav.navigate('Record', { id: b.def.id }); }} />)}</View>
+      <Btn label="Noter un repère" trailing="arrow" style={{ marginTop: 18 }} onPress={() => setRep(true)} />
 
-      {/* Bilan du mois */}
-      <Head eyebrow={`Bilan de ${MONTHS[now.getMonth()]}`} title="Mon mois" action={<Pressable onPress={() => nav.navigate('Report', { month: monthKey(now) })} hitSlop={8}><T v="label" style={{ color: C.accent, fontSize: 14 }}>Ouvrir</T></Pressable>} />
-      <Glass onPress={() => nav.navigate('Report', { month: monthKey(now) })}>
-        <Row style={{ gap: 10 }}>
-          <Mini label="Séances" value={String(cur.sessions)} />
-          <Mini label="Temps" value={fmtDuration(cur.minutes)} />
-          <Mini label="Sommeil" value={cur.sleep ? fmtDuration(cur.sleep.minutes) : '—'} />
-        </Row>
-        <Row style={{ gap: 8, marginTop: 12 }}>
-          <Icon name="sparkle" size={15} color={C.accent} />
-          <T v="small" style={{ flex: 1 }}>{data.reports[monthKey(now)] ? 'Bilan IA enregistré : touche pour le relire.' : 'Bilan complet avec graphiques, et préparation du bilan IA.'}</T>
-          <Icon name="chevron" size={15} color={C.text3} />
-        </Row>
-      </Glass>
-      {months.length > 0 && (
-        <Glass style={{ marginTop: 10, paddingVertical: 4 }}>
-          {months.map((m, i) => {
-            const [y, mm] = m.split('-').map(Number);
-            return (
-              <Pressable key={m} onPress={() => nav.navigate('Report', { month: m })} style={[styles.row, i > 0 && styles.sep]}>
-                <T v="label" style={{ flex: 1 }}>{MONTHS[mm - 1][0].toUpperCase() + MONTHS[mm - 1].slice(1)} {y}</T>
-                {data.reports[m] && <Icon name="sparkle" size={14} color={C.accent} />}
-                <Icon name="chevron" size={15} color={C.text3} />
-              </Pressable>
-            );
-          })}
-        </Glass>
-      )}
+      <Head eyebrow={`Comparé avec ${lab}`} title="En bref" />
+      <View style={s.grid}>
+        <Tile label="Sport" value={fmtDuration(A.sport.minutes)} d={cmp.minutes} f={fmtDuration} n={`${A.sport.sessions} séance${A.sport.sessions > 1 ? 's' : ''}`} />
+        <Tile label="Régularité" value={`${A.sport.activeDays} j / ${p.days}`} n={`${A.sport.regularity} % des jours`} />
+        <Tile label="Sommeil" value={A.sleep.avg ? fmtDuration(A.sleep.avg) : '–'} d={cmp.sleep} f={fmtDuration} n={`${A.sleep.nights} nuit${A.sleep.nights > 1 ? 's' : ''}`} />
+        <Tile label="Eau par jour" value={A.water.avg ? liters(A.water.avg) : '–'} d={cmp.water} f={liters} n={`${A.water.days} jour${A.water.days > 1 ? 's' : ''} noté${A.water.days > 1 ? 's' : ''}`} />
+        <Tile label="Énergie" value={A.recovery.energy ? `${n1(A.recovery.energy)}/5` : '–'} d={cmp.energy} f={(v) => n1(Math.round(v * 10) / 10)} n={`${A.recovery.n} jour${A.recovery.n > 1 ? 's' : ''}`} />
+        <Tile label="Distance" value={A.sport.distanceKm ? `${n1(A.sport.distanceKm)} km` : '–'} n={A.sport.avgRpe ? `intensité moy. ${n1(A.sport.avgRpe)}/10` : 'aucune distance notée'} />
+      </View>
 
-      {/* Performances */}
-      <Head eyebrow="45 derniers jours" title="Records récents" action={<Pressable onPress={() => nav.navigate('Tabs', { screen: 'Sport', params: { tab: 'records' } })} hitSlop={8}><T v="label" style={{ color: C.accent, fontSize: 14 }}>Tous</T></Pressable>} />
-      <Glass style={{ paddingVertical: recent.length ? 4 : undefined }}>
-        {recent.length === 0 ? <T v="body">Pas de nouveau record ces dernières semaines. Ajoute tes mesures dans Sport · Records.</T> : recent.map((r, i) => (
-          <Pressable key={r.entry.id} onPress={() => nav.navigate('Record', { id: r.def.id })} style={[styles.row, i > 0 && styles.sep]}>
-            <Icon name="trophy" size={16} color={C.accent} />
-            <T v="label" style={{ flex: 1 }}>{r.def.name}</T>
-            <T v="label" style={{ color: C.accent }}>{fmtVal(r.entry.value, r.def.unit)}</T>
-            <T v="small" style={{ width: 54, textAlign: 'right' }}>{fmtShort(r.entry.date)}</T>
-          </Pressable>
-        ))}
-      </Glass>
+      <Head title="Dans le temps" action={<T v="small">par {sr.unit}</T>} />
+      <Segmented value={metric} onChange={(m) => setMetric(m as Metric)} options={[{ key: 'sport', label: 'Sport' }, { key: 'sleep', label: 'Sommeil' }, { key: 'water', label: 'Eau' }, { key: 'energy', label: 'Énergie' }]} />
+      <Glass style={{ marginTop: 12 }}><SignalChart height={190} points={sr.points.map((q) => ({ label: q.label, value: q.value, detail: sr.unit === 'jour' ? fmtShort(q.from) : `${fmtShort(q.from)} – ${fmtShort(q.to)}` }))} format={f} goal={sr.unit === 'jour' || metric !== 'sport' ? (metric === 'sleep' ? (data.settings.sleepTargetH || 8) * 60 : metric === 'water' ? waterGoal(data) : undefined) : undefined} /></Glass>
 
-      {/* Historique d'entraînement */}
-      <Head eyebrow="12 dernières semaines" title="Entraînement" action={<Pressable onPress={() => nav.navigate('Tabs', { screen: 'Sport', params: { tab: 'history' } })} hitSlop={8}><T v="label" style={{ color: C.accent, fontSize: 14 }}>Historique</T></Pressable>} />
-      <Glass>
-        <Bars values={weeks.map((w) => w.minutes)} labels={weeks.map((w, i) => (i % 3 === 0 || i === weeks.length - 1 ? w.label : ''))} max={Math.max(60, ...weeks.map((w) => w.minutes))} highlight={weeks.length - 1} height={100} tone={C.accentSoft} />
-        <T v="small" style={{ marginTop: 6 }}>Minutes de sport par semaine · {weeks.reduce((a, w) => a + w.count, 0)} séances au total</T>
-      </Glass>
+      {A.sport.share.length > 0 && <><Head title="Par activité" /><Glass>{A.sport.share.slice(0, 8).map((a) => <HBar key={a.label} label={a.label} value={a.minutes} max={Math.max(1, ...A.sport.share.map((x) => x.minutes))} display={`${a.count} · ${fmtDuration(a.minutes)}`} color={t.b} />)}</Glass></>}
 
-      {/* Mesures facultatives */}
-      <Head eyebrow="Facultatif" title="Mes records corporels" action={<IconBtn name="plus" color={C.accent} onPress={() => setMeasure(true)} />} />
-      {[
-        { icon: 'scale', label: 'Poids', value: lastW?.weightKg ? `${String(lastW.weightKg).replace('.', ',')} kg` : '—' },
-        { icon: 'ruler', label: 'Taille', value: lastH?.heightCm ? `${String(lastH.heightCm).replace('.', ',')} cm` : '—' },
-        { icon: 'drop', label: 'Masse grasse', value: lastF?.fatPct ? `${String(lastF.fatPct).replace('.', ',')} %` : '—' },
-      ].map((r) => (
-        <Glass key={r.label} onPress={() => setMeasure(true)} style={{ marginBottom: 8, paddingVertical: 14 }}>
-          <Row style={{ gap: 14 }}>
-            <Icon name={r.icon} size={26} color={C.accent} stroke={1.6} />
-            <View style={styles.vbar} />
-            <T v="label" style={{ flex: 1, fontFamily: F.display, fontSize: 19 }}>{r.label}</T>
-            <View style={styles.valPill}><Text style={styles.valTxt}>{r.value}</Text></View>
-          </Row>
-        </Glass>
-      ))}
-      {weights.length >= 2 && (
-        <Glass style={{ marginTop: 4 }}>
-          <Row style={{ gap: 10, marginBottom: 6 }}>
-            <Icon name="progress" size={22} color={C.accent} stroke={1.8} />
-            <T v="h2" style={{ fontSize: 21 }}>Évolution</T>
-            <T v="small" style={{ flex: 1, textAlign: 'right' }}>Poids</T>
-          </Row>
-          <LineChart values={weights.slice(-12).map((m) => m.weightKg!)} min={Math.min(...weights.map((m) => m.weightKg!)) - 1} max={Math.max(...weights.map((m) => m.weightKg!)) + 1} height={140} labels={[fmtShort(weights[Math.max(0, weights.length - 12)].date), fmtShort(weights[weights.length - 1].date)]} />
-        </Glass>
-      )}
-      <T v="small" style={{ marginTop: 10, paddingHorizontal: 6, color: C.text3 }}>Un suivi, sans objectif ni jugement.</T>
-      {data.measures.length > 0 && (
-        <Pressable onPress={() => setShowMeasures((v) => !v)} style={{ marginTop: 8, paddingHorizontal: 6 }}><T v="small" style={{ color: C.accent }}>{showMeasures ? 'Masquer' : 'Voir'} l’historique ({data.measures.length})</T></Pressable>
-      )}
-      {showMeasures && (
-        <Glass style={{ marginTop: 8 }}>
-          {[...data.measures].reverse().map((m) => (
-            <Row key={m.id} style={{ paddingVertical: 6, gap: 8 }}>
-              <T v="small" style={{ flex: 1 }}>{fmtShort(m.date)} · {[m.heightCm ? `${m.heightCm} cm` : '', m.weightKg ? `${String(m.weightKg).replace('.', ',')} kg` : '', m.fatPct ? `${String(m.fatPct).replace('.', ',')} %` : ''].filter(Boolean).join(' · ')}</T>
-              <IconBtn name="trash" size={13} color={C.text3} onPress={() => removeMeasure(m.id)} />
-            </Row>
-          ))}
-        </Glass>
-      )}
+      <Head eyebrow="90 derniers jours" title="Ce qui va ensemble" />
+      <Glass style={{ paddingVertical: 4 }}>{rel.map((x, i) => <LineRow key={x.q} label={x.q} sub={x.r.ok ? `${x.r.label} · ${x.r.n} jours` : x.r.label} last={i === rel.length - 1} />)}</Glass>
+      <T v="small" style={{ marginTop: 8, color: C.text3 }}>Deux choses qui bougent ensemble ne prouvent pas que l’une cause l’autre.</T>
 
+      <Head title="Raconte-moi" />
+      <Glass style={{ paddingVertical: 4 }}><LineRow label="Rétrospective du mois" onPress={() => nav.navigate('Retro', { mode: 'month' })} /><LineRow label="Rétrospective de l’année" onPress={() => nav.navigate('Retro', { mode: 'year' })} /><LineRow label="Bilan détaillé du mois" onPress={() => nav.navigate('Report', { month: monthKey(now) })} last /></Glass>
+
+      <Head title="Ce que je prépare" action={<IconBtn name="plus" label="Nouvel objectif" onPress={() => setGoal('new')} />} />
+      <Glass style={{ paddingVertical: data.goals.length ? 4 : 18 }}>{data.goals.length === 0 ? <T v="body">Une course, un examen de sport, une date : le compte à rebours démarre ici.</T> : [...data.goals].sort((a, b) => Number(!!a.done) - Number(!!b.done) || a.date.localeCompare(b.date)).map((g, i) => { const l = daysUntil(g.date, now); return <LineRow key={g.id} label={g.title} sub={g.description || fmtShort(g.date)} value={g.done ? 'Fait' : l > 0 ? `J-${l}` : l === 0 ? 'Jour J' : 'Passé'} last={i === data.goals.length - 1} onPress={() => setGoal(g)} />; })}</Glass>
+
+      <Head eyebrow="Facultatif" title="Corps" action={<IconBtn name="plus" label="Nouvelle mesure" onPress={() => setMeas(true)} />} />
+      <Glass style={{ paddingVertical: 4 }}><LineRow label="Taille" sub={last('heightCm') ? fmtShort(last('heightCm')!.date) : undefined} value={last('heightCm') ? `${n1(last('heightCm')!.heightCm!)} cm` : '–'} onPress={() => setMeas(true)} /><LineRow label="Poids" sub={last('weightKg') ? fmtShort(last('weightKg')!.date) : undefined} value={last('weightKg') ? `${n1(last('weightKg')!.weightKg!)} kg` : '–'} onPress={() => setMeas(true)} last /></Glass>
+      {M.length > 1 && <Glass style={{ marginTop: 10, paddingVertical: 4 }}>{[...M].reverse().slice(0, 8).map((m, i) => <Row key={m.id} style={[{ minHeight: 46, gap: 10 }, i > 0 && s.sep]}><T v="small" style={{ width: 60 }}>{fmtShort(m.date)}</T><T v="label" style={{ flex: 1 }}>{[m.heightCm && `${n1(m.heightCm)} cm`, m.weightKg && `${n1(m.weightKg)} kg`, m.fatPct && `${n1(m.fatPct)} %`].filter(Boolean).join(' · ')}</T><IconBtn name="trash" label="Supprimer" size={14} color={C.text3} onPress={() => rmM(m.id)} /></Row>)}</Glass>}
+      <T v="small" style={{ marginTop: 8, color: C.text3 }}>À ton âge, le corps change vite et c’est normal. Un suivi, sans objectif ni jugement.</T>
+
+      <RepereSheet visible={rep} onClose={() => setRep(false)} />
       <GoalSheet visible={goal !== null} goal={goal === 'new' ? null : goal} onClose={() => setGoal(null)} />
-      <MeasureSheet visible={measure} onClose={() => setMeasure(false)} />
-      <View style={{ height: S.md }} />
-      <Btn label="Nouvel objectif" icon="target" kind="soft" onPress={() => setGoal('new')} />
-    </Screen>
+      <MeasureSheet visible={meas} onClose={() => setMeas(false)} />
+      <Sheet visible={pick} onClose={() => setPick(false)} title="Période"><Label first>Du</Label><DatePick value={cf} onChange={setCf} /><Label>Au</Label><DatePick value={ct} onChange={setCt} /><Btn label="Afficher" style={{ marginTop: S.lg }} disabled={cf > ct || ct > today} onPress={() => { setCustom({ from: cf, to: ct }); setPick(false); }} /></Sheet>
+    </TabPage>
   );
 }
-
-const fmtShort = (k: string) => { const d = parseKey(k); return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`; };
-
-export function Mini({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={{ flex: 1 }}>
-      <T v="small">{label}</T>
-      <Text style={styles.mini} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-    </View>
-  );
+/* L’écart n’apparaît que s’il y a assez de données des deux côtés. */
+function Tile({ label, value, d, f, n }: { label: string; value: string; d?: Delta; f?: (v: number) => string; n: string }) {
+  const ok = d?.enough && d.diff !== null && Math.abs(d.diff) > 0.05;
+  return <Glass style={s.tile}><T v="small">{label}</T><Text style={s.val} numberOfLines={1} adjustsFontSizeToFit>{value}</Text><T v="small" numberOfLines={1} style={{ color: C.text3 }}>{n}</T>{ok ? <Text style={s.delta}>{d!.diff! > 0 ? '+' : '−'} {f!(Math.abs(d!.diff!))}</Text> : d ? <Text style={[s.delta, { color: C.text3 }]}>{d.enough ? 'stable' : 'trop peu pour comparer'}</Text> : null}</Glass>;
 }
-
-const styles = StyleSheet.create({
-  vbar: { width: 1, height: 28, backgroundColor: C.sep },
-  valPill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: C.accentSoft },
-  valTxt: { fontFamily: F.display, fontSize: 20, color: C.text, letterSpacing: -0.2 },
-  count: { fontFamily: F.display, fontSize: 24, color: C.accent, letterSpacing: -0.3 },
-  track: { height: 5, borderRadius: 3, backgroundColor: C.track, marginTop: 10, overflow: 'hidden' },
-  fill: { height: 5, borderRadius: 3, backgroundColor: C.accent },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.sep },
-  mini: { fontFamily: F.display, fontSize: 22, color: C.text, marginTop: 2, letterSpacing: -0.3 },
-});
+const s = StyleSheet.create({ grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, tile: { flexBasis: '47%', flexGrow: 1, padding: 15 }, val: { fontFamily: F.displayLight, fontSize: 25, color: C.text, letterSpacing: -0.5, marginVertical: 3 }, delta: { fontFamily: F.semi, fontSize: 12.5, color: C.text2, marginTop: 5 }, sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: C.sep } });

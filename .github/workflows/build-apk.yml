@@ -58,6 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: NIVAL
@@ -77,22 +79,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r NIVAL.apk
-            adb logcat -c
-            adb shell monkey -p com.antony.december -c android.intent.category.LAUNCHER 1
-            sleep 40
-            adb exec-out screencap -p > launch.png
-            adb logcat -d > logcat.txt
-            echo "===== ERREURS ====="; grep -E "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|ExceptionsManager|Error:|TypeError|Invariant" logcat.txt | head -150 || true
-            echo "===== PROCESSUS ====="; adb shell pidof com.antony.december && echo "APPLI VIVANTE" || (echo "APPLI ARRÊTÉE"; exit 1)
-            if grep -q "FATAL EXCEPTION" logcat.txt; then exit 1; fi
+            bash scripts/smoke.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: smoke-test
           path: |
-            launch.png
+            shots/
             logcat.txt
 
   release:

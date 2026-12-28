@@ -6,11 +6,22 @@ import { DEFAULT_REWARDS } from './data/advent';
 import { DEFAULT_PROGRAM } from './data/nival';
 import { AppData, adventPoints, emptyLog } from './lib/logic';
 import { toNival } from './lib/migrate';
-import { DayLog, DayOverride, Goal, Meal, Measure, Mode, PlanExercise, ProgramDay, RecordDef, RecordEntry, Recovery, Settings, SleepEntry, WorkoutEntry } from './types';
+import { EchoConversation, EchoMemory, EchoSettings, Experiment, Reminder, SkinDay, SkinProduct, WaterContainer, DayLog, DayOverride, Goal, Meal, Measure, Mode, PlanExercise, ProgramDay, RecordDef, RecordEntry, Recovery, Settings, SleepEntry, WorkoutEntry } from './types';
 import { dateKey, uid } from './lib/time';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 export const BACKUP_KEY = 'nival-backup-before-v10';
+export const SIGNAL_BACKUP_KEY = 'nival-backup-before-signal';
+export const STORE_KEY = 'december-madrid-nights';
+
+export const DEFAULT_CONTAINERS: WaterContainer[] = [{ id: 'c150', label: 'Petit verre', ml: 150 }, { id: 'c250', label: 'Verre', ml: 250 }, { id: 'c330', label: 'Canette', ml: 330 }, { id: 'c500', label: 'Gourde', ml: 500 }];
+export const DEFAULT_PRESETS = [30, 45, 60, 90, 120, 180, 300];
+
+/** Copie de sécurité écrite une seule fois : un import ne peut pas la remplacer. */
+function backupOnce(key: string, state: unknown) {
+  const text = JSON.stringify(state);
+  AsyncStorage.getItem(key).then((v) => (v ? undefined : AsyncStorage.setItem(key, text))).catch(() => {});
+}
 
 export const initialData = (): AppData => ({
   settings: { ...clone(DEFAULT_SETTINGS), sheetAuto: false, sessionReminder: false, sessionReminderTime: '17:30', adventReminder: true },
@@ -26,6 +37,13 @@ export const initialData = (): AppData => ({
   meals: [],
   recovery: {},
   reports: {},
+  waterLog: {},
+  containers: clone(DEFAULT_CONTAINERS),
+  skin: { products: [], days: {} },
+  reminders: [],
+  experiments: [],
+  timerPresets: [...DEFAULT_PRESETS],
+  echo: { settings: { enabled: false, memory: true, shareSensitive: false }, memories: [], conversations: [], ledger: {} },
   workouts: [],
   advent: {},
   adventOpened: {},
@@ -45,7 +63,7 @@ export const initialData = (): AppData => ({
   prs: [],
 });
 
-const KEYS: (keyof AppData)[] = ['settings', 'program', 'groupEx', 'overrides', 'recordDefs', 'recordEntries', 'sleep', 'goals', 'measures', 'hydration', 'meals', 'recovery', 'reports', 'workouts', 'advent', 'adventOpened', 'rewards', 'redemptions', 'face', 'disciplines', 'modes', 'sessions', 'habits', 'logs', 'shopping', 'journal', 'sheetRows', 'sheetSync', 'boxing', 'prs'];
+const KEYS: (keyof AppData)[] = ['settings', 'program', 'groupEx', 'overrides', 'recordDefs', 'recordEntries', 'sleep', 'goals', 'measures', 'hydration', 'meals', 'recovery', 'reports', 'waterLog', 'containers', 'skin', 'reminders', 'experiments', 'timerPresets', 'echo', 'workouts', 'advent', 'adventOpened', 'rewards', 'redemptions', 'face', 'disciplines', 'modes', 'sessions', 'habits', 'logs', 'shopping', 'journal', 'sheetRows', 'sheetSync', 'boxing', 'prs'];
 
 interface Actions {
   setSettings: (p: Partial<Settings>) => void;
@@ -79,7 +97,25 @@ interface Actions {
   removeGoal: (id: string) => void;
   addMeasure: (m: Omit<Measure, 'id'>) => void;
   removeMeasure: (id: string) => void;
-  addWater: (date: string, ml: number) => void;
+  addWater: (date: string, ml: number, label?: string) => string;
+  removeWaterEntry: (date: string, id: string) => void;
+  editWaterEntry: (date: string, id: string, ml: number) => void;
+  // SIGNAL
+  setContainers: (c: WaterContainer[]) => void;
+  setPresets: (p: number[]) => void;
+  saveSkinProduct: (p: SkinProduct) => void;
+  setSkinDay: (date: string, p: Partial<SkinDay>) => void;
+  saveReminder: (r: Reminder) => void;
+  removeReminder: (id: string) => void;
+  saveExperiment: (e: Experiment) => void;
+  removeExperiment: (id: string) => void;
+  setEcho: (p: Partial<EchoSettings>) => void;
+  saveMemory: (m: EchoMemory) => void;
+  removeMemory: (id: string) => void;
+  saveConversation: (c: EchoConversation) => void;
+  removeConversation: (id: string) => void;
+  ledger: (id: string, result: string) => void;
+  importData: (d: Partial<AppData>) => void;
   saveReport: (month: string, text: string) => void;
   removeReport: (month: string) => void;
   // avent
@@ -159,12 +195,49 @@ export const useStore = create<Store>()(
       removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
       addMeasure: (m) => set((s) => ({ measures: [...s.measures, { ...m, id: uid() }].sort((a, b) => a.date.localeCompare(b.date)) })),
       removeMeasure: (id) => set((s) => ({ measures: s.measures.filter((m) => m.id !== id) })),
-      addWater: (date, ml) => set((s) => {
-        const next = Math.max(0, Math.round((s.hydration[date] ?? 0) + ml));
-        const hydration = { ...s.hydration };
+      addWater: (date, ml, label) => {
+        const id = uid();
+        set((s) => {
+          const before = s.hydration[date] ?? 0;
+          const next = Math.max(0, Math.round(before + ml));
+          const hydration = { ...s.hydration };
+          if (next > 0) hydration[date] = next; else delete hydration[date];
+          const list = s.waterLog?.[date] ?? [];
+          const entry = { id, ml: next - before, at: new Date().toISOString(), ...(label ? { label } : {}) };
+          return { hydration, waterLog: entry.ml ? { ...s.waterLog, [date]: [...list, entry] } : s.waterLog };
+        });
+        return id;
+      },
+      removeWaterEntry: (date, id) => set((s) => {
+        const list = s.waterLog?.[date] ?? [], e = list.find((x) => x.id === id);
+        if (!e) return {};
+        const next = Math.max(0, (s.hydration[date] ?? 0) - e.ml), hydration = { ...s.hydration };
         if (next > 0) hydration[date] = next; else delete hydration[date];
-        return { hydration };
+        return { hydration, waterLog: { ...s.waterLog, [date]: list.filter((x) => x.id !== id) } };
       }),
+      editWaterEntry: (date, id, ml) => set((s) => {
+        const list = s.waterLog?.[date] ?? [], e = list.find((x) => x.id === id);
+        if (!e || !(ml > 0)) return {};
+        return { hydration: { ...s.hydration, [date]: Math.max(0, (s.hydration[date] ?? 0) - e.ml + ml) }, waterLog: { ...s.waterLog, [date]: list.map((x) => (x.id === id ? { ...x, ml } : x)) } };
+      }),
+      setContainers: (containers) => set({ containers }),
+      setPresets: (timerPresets) => set({ timerPresets }),
+      saveSkinProduct: (p) => set((s) => ({ skin: { ...s.skin, products: s.skin.products.some((x) => x.id === p.id) ? s.skin.products.map((x) => (x.id === p.id ? p : x)) : [...s.skin.products, p] } })),
+      setSkinDay: (date, p) => set((s) => ({ skin: { ...s.skin, days: { ...s.skin.days, [date]: { ...(s.skin.days[date] ?? {}), ...p } } } })),
+      saveReminder: (r) => set((s) => ({ reminders: s.reminders.some((x) => x.id === r.id) ? s.reminders.map((x) => (x.id === r.id ? r : x)) : [...s.reminders, r] })),
+      removeReminder: (id) => set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) })),
+      saveExperiment: (e) => set((s) => ({ experiments: s.experiments.some((x) => x.id === e.id) ? s.experiments.map((x) => (x.id === e.id ? e : x)) : [...s.experiments, e] })),
+      removeExperiment: (id) => set((s) => ({ experiments: s.experiments.filter((e) => e.id !== id) })),
+      setEcho: (p) => set((s) => ({ echo: { ...s.echo, settings: { ...s.echo.settings, ...p } } })),
+      saveMemory: (m) => set((s) => ({ echo: { ...s.echo, memories: s.echo.memories.some((x) => x.id === m.id) ? s.echo.memories.map((x) => (x.id === m.id ? m : x)) : [m, ...s.echo.memories] } })),
+      removeMemory: (id) => set((s) => ({ echo: { ...s.echo, memories: s.echo.memories.filter((m) => m.id !== id) } })),
+      saveConversation: (c) => set((s) => ({ echo: { ...s.echo, conversations: [c, ...s.echo.conversations.filter((x) => x.id !== c.id)].slice(0, 60) } })),
+      removeConversation: (id) => set((s) => ({ echo: { ...s.echo, conversations: s.echo.conversations.filter((c) => c.id !== id) } })),
+      ledger: (id, result) => set((s) => {
+        const keep = Object.entries(s.echo.ledger).slice(-150);
+        return { echo: { ...s.echo, ledger: { ...Object.fromEntries(keep), [id]: { at: new Date().toISOString(), result } } } };
+      }),
+      importData: (d) => set(() => ({ ...d })),
       saveReport: (month, text) => set((s) => ({ reports: { ...s.reports, [month]: { text, savedAt: new Date().toISOString() } } })),
       removeReport: (month) => set((s) => {
         const reports = { ...s.reports };
@@ -189,8 +262,8 @@ export const useStore = create<Store>()(
       removeReward: (id) => set((s) => ({ rewards: s.rewards.filter((r) => r.id !== id) })),
     }),
     {
-      name: 'december-madrid-nights',
-      version: 10,
+      name: STORE_KEY,
+      version: 11,
       storage: createJSONStorage(() => AsyncStorage),
       migrate: (persisted: unknown, version: number) => {
         const p = (persisted ?? {}) as Partial<AppData> & Record<string, any>;
@@ -270,8 +343,14 @@ export const useStore = create<Store>()(
         if (version < 9) p.disciplines = p.disciplines ?? [];
         if (version < 10) {
           // NIVAL : copie intégrale des données avant conversion, puis conversion sans rien effacer
-          try { AsyncStorage.setItem(BACKUP_KEY, JSON.stringify(persisted)).catch(() => {}); } catch {}
+          backupOnce(BACKUP_KEY, persisted);
           toNival(p as Record<string, unknown>, dateKey(new Date()));
+        }
+        if (version < 11) {
+          // SIGNAL : copie intégrale avant le passage, puis ajout des nouveaux champs. Rien n’est converti ni supprimé.
+          backupOnce(SIGNAL_BACKUP_KEY, persisted);
+          const init = initialData();
+          for (const k of ['waterLog', 'containers', 'skin', 'reminders', 'experiments', 'timerPresets', 'echo'] as const) if ((p as any)[k] === undefined) (p as any)[k] = init[k];
         }
         return p;
       },
@@ -279,7 +358,7 @@ export const useStore = create<Store>()(
       // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>;
-        return { ...current, ...p, settings: { ...current.settings, ...(p.settings ?? {}) } };
+        return { ...current, ...p, echo: { ...current.echo, ...(p.echo ?? {}), settings: { ...current.echo.settings, ...(p.echo?.settings ?? {}) } }, settings: { ...current.settings, ...(p.settings ?? {}) } };
       },
       onRehydrateStorage: () => () => {
         useStore.setState({ hydrated: true });

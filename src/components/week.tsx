@@ -3,12 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F } from '../theme';
 import { Icon } from './Icon';
 import { tap } from './ui';
+import { useTone } from '../signal/tone';
 import { AppData } from '../lib/logic';
 import { planFor, weekDates, workoutsOn } from '../lib/nival';
 import { DAY_SHORT, dateKey } from '../lib/time';
 
 /* Semaine compacte : un rond par jour, coché si une séance a été faite. */
 export function WeekDots({ data, now, selected, onSelect, showDates }: { data: AppData; now: Date; selected?: string; onSelect?: (k: string) => void; showDates?: boolean }) {
+  const t = useTone();
   const days = weekDates(now);
   const today = dateKey(now);
   return (
@@ -23,8 +25,8 @@ export function WeekDots({ data, now, selected, onSelect, showDates }: { data: A
         const body = (
           <View style={{ alignItems: 'center', gap: 6 }}>
             <Text style={[styles.lbl, (isToday || isSel) && { color: C.text }]}>{DAY_SHORT[i]}</Text>
-            <View style={[styles.dot, done && styles.done, !done && isToday && styles.today, isSel && !done && { borderColor: C.text }]}>
-              {done ? <Icon name="check" size={15} color={C.onAccent} stroke={2.4} /> : showDates ? <Text style={[styles.num, rest && { color: C.text3 }]}>{d.getDate()}</Text> : rest ? <View style={styles.dash} /> : null}
+            <View style={[styles.dot, done && { backgroundColor: t.soft, borderColor: t.rim }, !done && isToday && { borderColor: t.a, borderWidth: 2 }, isSel && !done && { borderColor: C.text }]}>
+              {done ? <Icon name="check" size={15} color={C.text} stroke={2.4} /> : showDates ? <Text style={[styles.num, rest && { color: C.text3 }]}>{d.getDate()}</Text> : rest ? <View style={styles.dash} /> : null}
             </View>
           </View>
         );

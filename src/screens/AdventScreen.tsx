@@ -38,7 +38,7 @@ export default function AdventScreen() {
   const archived = !(now.getMonth() === 11 && now.getDate() <= 24) && !before;
 
   return (
-    <Screen title="Advent" subtitle={archived ? `Décembre ${now.getFullYear() - (now.getMonth() < 11 ? 1 : 0)} · archivé` : 'Le challenge de décembre'} k={2} heroHeight={250}>
+    <Screen title="Calendrier de l’Avent" subtitle={archived ? `Décembre ${now.getFullYear() - (now.getMonth() < 11 ? 1 : 0)} · archivé` : 'Le challenge de décembre'} k={2} heroHeight={250}>
       {archived && (
         <Glass style={{ marginBottom: 12 }}>
           <Row style={{ gap: 10 }}>

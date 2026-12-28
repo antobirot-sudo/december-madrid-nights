@@ -96,7 +96,11 @@ export interface WorkoutEntry {
   notes?: string;
   setsDone: number;
   setsPlanned: number;
+  /** SIGNAL : informations propres au sport, toutes facultatives */
+  details?: WorkoutDetails;
 }
+
+export interface WorkoutDetails { distanceKm?: number; distanceM?: number; stroke?: string; elevationM?: number; grade?: string; blocks?: number; rounds?: number }
 
 export interface ShopItem {
   id: string;
@@ -131,6 +135,18 @@ export interface Settings {
   sessionReminder?: boolean;
   sessionReminderTime?: string;
   adventReminder?: boolean;
+  /** SIGNAL */
+  haptics?: boolean;
+  timerSound?: boolean;
+  timerVibrate?: boolean;
+  quality?: 'auto' | 'high' | 'low';
+  ecoMode?: boolean;
+  reduceMotion?: boolean;
+  avatarUri?: string;
+  sports?: string[];
+  signalIntro?: boolean;
+  bedGoal?: string;
+  wakeGoal?: string;
 }
 
 export type SceneName = 'dawn' | 'day' | 'evening' | 'night' | 'cafe';
@@ -194,10 +210,28 @@ export interface ProgramDay { groups: string[]; extra?: string }
 /** Changement ponctuel pour une date : séance allégée, remplacée ou annulée. */
 export interface DayOverride { status: 'light' | 'replace' | 'cancel'; groups?: string[]; note?: string }
 export interface RecordDef { id: string; name: string; unit: string; better: 'up' | 'down'; createdAt: string }
-export interface RecordEntry { id: string; recId: string; value: number; date: string; note?: string; workoutId?: string }
-export interface SleepEntry { minutes: number; quality?: number; source?: 'app' | 'feel' }
+export interface RecordEntry { id: string; recId: string; value: number; /** répétitions, quand la valeur est une charge */ reps?: number; date: string; note?: string; workoutId?: string }
+export interface SleepEntry { minutes: number; quality?: number; source?: 'app' | 'feel'; bed?: string; asleep?: string; wake?: string; awakenings?: number; energy?: number; naps?: number }
 export interface Goal { id: string; title: string; description: string; date: string; createdAt: string; done?: boolean }
 export interface Measure { id: string; date: string; heightCm?: number; weightKg?: number; fatPct?: number }
-export interface Meal { id: string; date: string; time: string; text: string; tag?: string }
-export interface Recovery { energy?: number; fatigue?: number; soreness?: number; pain?: string; note?: string }
+export interface Meal { id: string; date: string; time: string; text: string; tag?: string; fullness?: number; energy?: number }
+export interface Recovery { energy?: number; fatigue?: number; soreness?: number; stress?: number; motivation?: number; pain?: string; note?: string; /** zone → courbature (1) ou douleur (2) */ zones?: Record<string, 1 | 2> }
 export interface MonthReport { text: string; savedAt: string }
+
+/* ───────── NIVAL · SIGNAL ───────── */
+export interface WaterEntry { id: string; ml: number; at: string; label?: string }
+export interface WaterContainer { id: string; label: string; ml: number }
+export type SkinSlot = 'am' | 'pm' | 'both';
+export interface SkinProduct { id: string; name: string; slot: SkinSlot; freq: string; since: string; until?: string }
+export interface SkinDay { done?: string[]; feel?: string[]; zones?: Record<string, string[]>; note?: string }
+export interface SkinState { products: SkinProduct[]; days: Record<string, SkinDay> }
+export interface Reminder { id: string; title: string; time: string; days: Weekday[]; enabled: boolean }
+export interface Experiment { id: string; title: string; hypothesis: string; metric: string; start: string; end: string; note?: string; closed?: boolean }
+export interface EchoMemory { id: string; text: string; kind: string; createdAt: string; source: 'moi' | 'echo' }
+export interface EchoToolTrace { id: string; name: string; label: string; status: 'done' | 'pending' | 'refused' | 'undone' | 'error'; undo?: { kind: string; ref: string; date?: string }; input?: unknown }
+export interface EchoChart { title: string; unit: string; points: { label: string; value: number | null }[]; period: string; n: number }
+export interface EchoMessage { id: string; role: 'user' | 'assistant'; text: string; at: string; tools?: EchoToolTrace[]; charts?: EchoChart[]; error?: string }
+export interface EchoConversation { id: string; title: string; createdAt: string; messages: EchoMessage[]; summary?: string }
+export interface EchoSettings { enabled: boolean; memory: boolean; shareSensitive: boolean; url?: string; key?: string }
+export interface EchoState { settings: EchoSettings; memories: EchoMemory[]; conversations: EchoConversation[]; ledger: Record<string, { at: string; result: string }> }
+export interface HealthNote { id: string; date: string; kind: string; text: string }

@@ -2,7 +2,7 @@
 import { ADVENT } from '../data/advent';
 import { AppData, adventDay } from './logic';
 import { planFor, planTitle, workoutsOn } from './nival';
-import { addDays, atTime, dateKey } from './time';
+import { addDays, atTime, dateKey, weekdayOf } from './time';
 
 export interface PlannedNotif {
   key: string;
@@ -27,6 +27,11 @@ export function buildPlan(data: AppData, now: Date, horizon = HORIZON_DAYS, cap 
       if ((p.status === 'planned' || p.status === 'light' || p.status === 'replace') && !workoutsOn(data, key).length && future(when)) {
         out.push({ key: `${key}_session`, date: when, title: `Séance du jour · ${planTitle(p)}`, body: p.status === 'light' ? 'Version allégée aujourd’hui. Ouvre ta séance quand tu es prêt.' : 'Ouvre « Voir ma séance » pour tes exercices et tes charges.', data: { day: key } });
       }
+    }
+    for (const r of data.reminders ?? []) {
+      if (!r.enabled || !r.days.includes(weekdayOf(day))) continue;
+      const when = atTime(day, r.time);
+      if (future(when)) out.push({ key: `${key}_rem-${r.id}`, date: when, title: 'NIVAL', body: r.title, data: { day: key } });
     }
     if (st.adventReminder !== false) {
       const nd = adventDay(addDays(day, 1));
