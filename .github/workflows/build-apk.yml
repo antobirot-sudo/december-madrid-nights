@@ -64,6 +64,13 @@ jobs:
         with:
           name: NIVAL
 
+      # Dernière version d'avant « Signal » : sert à vérifier que la mise à jour garde les données
+      - name: Récupérer l'ancienne version
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.0.25 -p NIVAL.apk -O ancienne.apk
+
       - name: Activer KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
