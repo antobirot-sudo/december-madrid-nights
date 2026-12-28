@@ -13,12 +13,13 @@ export async function configureNotifications() {
   if (!NOTIF_SUPPORTED || configured) return;
   configured = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
+    // appelé seulement quand l’appli est ouverte : la fin d’un minuteur y est déjà annoncée par l’écran, le son et la vibration
+    handleNotification: async (n) => { const show = !(n.request.content.data as { timer?: boolean } | undefined)?.timer; return {
+      shouldShowBanner: show,
+      shouldShowList: show,
+      shouldPlaySound: show,
       shouldSetBadge: false,
-    }),
+    }; },
   });
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {

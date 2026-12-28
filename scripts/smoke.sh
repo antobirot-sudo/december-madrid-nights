@@ -35,7 +35,7 @@ adb logcat -c
 # 1. Ancienne version avec des données, si elle est fournie : la mise à jour doit tout retrouver
 if [ -f ancienne.apk ]; then
   adb install -r ancienne.apk; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-  open_app 25; type_in "Prénom" Anto; tap "Entrer" 8; tap "Santé" 6; tap "+ 250 ml" 2; tap "+ 250 ml" 4; shot 00-ancienne-version
+  open_app 25; type_in "Prénom" Anto; tap "Entrer" 8; tap "Enregistrer" 5; tap "Santé" 6; tap "+ 250 ml" 2; tap "+ 250 ml" 4; shot 00-ancienne-version
   adb shell input keyevent KEYCODE_HOME; sleep 5
 fi
 # 2. Mise à jour par-dessus
@@ -50,6 +50,7 @@ adb shell input keyevent KEYCODE_HOME; sleep 6
 echo "===== ALARMES ====="; adb shell dumpsys alarm | grep -B2 -A6 "$PKG" | grep -iE "$PKG|when=|window=" | head -8
 # 3. Fermeture forcée puis relance : le minuteur et les données doivent revenir
 adb shell am force-stop $PKG; sleep 2; open_app 25; shot 09-relance
+adb shell input keyevent KEYCODE_HOME; sleep 65; adb shell cmd statusbar expand-notifications; sleep 3; shot 10-notification; adb shell cmd statusbar collapse
 dump
 if grep -q "FATAL EXCEPTION" logcat.txt; then exit 1; fi
 echo "APPLI VIVANTE"
