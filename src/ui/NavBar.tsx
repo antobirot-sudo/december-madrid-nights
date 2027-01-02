@@ -2,9 +2,7 @@
    La lentille est portée par deux ressorts de raideurs différentes, un par bord : l’écart entre eux l’étire dans le sens du mouvement. */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { LinearGradient as Veil } from 'expo-linear-gradient';
-import { BlurMask, Canvas, Circle, Group, LinearGradient, RadialGradient, RoundedRect, rect, rrect, vec } from '@shopify/react-native-skia';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,10 +12,11 @@ import { MS, SPRING, reduced, spring } from '../motion';
 import { clamp } from '../lib/dial';
 import { haptic } from '../lib/haptics';
 import { Icon } from './Icon';
+import { APP_GLASS, Liquid } from './Liquid';
 
 export const TABS = [{ key: 'Home', label: 'Accueil', icon: 'home' }, { key: 'Sport', label: 'Sport', icon: 'sport' }, { key: 'Health', label: 'Santé', icon: 'heart' }, { key: 'Evolution', label: 'Évolution', icon: 'bars' }] as const;
 export type TabKey = (typeof TABS)[number]['key'];
-const PAD = 6, H = SIZE.nav, GLOW = 30;
+const PAD = 6, H = SIZE.nav;
 export const useNavSpace = () => H + Math.max(12, useSafeAreaInsets().bottom) + 16;
 
 function Items({ cell, lit }: { cell: number; lit?: boolean }) {
@@ -29,7 +28,7 @@ function Items({ cell, lit }: { cell: number; lit?: boolean }) {
   ))}</View>;
 }
 
-export function NavBar({ active, onGo, visible, target }: { active: TabKey; onGo: (k: TabKey, again: boolean) => void; visible: boolean; target?: React.RefObject<React.ComponentRef<typeof View> | null> }) {
+export function NavBar({ active, onGo, visible }: { active: TabKey; onGo: (k: TabKey, again: boolean) => void; visible: boolean }) {
   const { width } = useWindowDimensions(), insets = useSafeAreaInsets();
   const W = Math.min(width - 32, 460), cell = (W - PAD * 2) / TABS.length, max = cell * (TABS.length - 1), idx = TABS.findIndex((t) => t.key === active), h0 = H - PAD * 2;
   const lead = useSharedValue(idx * cell), trail = useSharedValue(idx * cell), held = useSharedValue(0), lift = useSharedValue(0), dip = useSharedValue(0), over = useSharedValue(idx);
@@ -71,36 +70,23 @@ export function NavBar({ active, onGo, visible, target }: { active: TabKey; onGo
   }, [cell]);
   const lens = useAnimatedStyle(() => ({ left: box.value.x, top: box.value.y, width: box.value.w, height: box.value.h }));
   const inner = useAnimatedStyle(() => { const b = box.value, mid = b.x - PAD + b.w / 2, z = 1 + 0.10 * lift.value; return { transform: [{ translateX: -b.x + PAD - (z - 1) * (mid - (cell * TABS.length) / 2) }, { translateY: PAD - b.y }, { scale: z }] }; }, [cell]);
-  const G = GLOW, x = useDerivedValue(() => box.value.x + G), y = useDerivedValue(() => box.value.y + G), w = useDerivedValue(() => box.value.w), h = useDerivedValue(() => box.value.h), r = useDerivedValue(() => box.value.h / 2);
-  const top = useDerivedValue(() => vec(x.value + w.value * 0.1, y.value)), end = useDerivedValue(() => vec(x.value + w.value * 0.9, y.value + h.value));
-  const sy = useDerivedValue(() => y.value + 3), cap = rrect(rect(G, G, W, H), H / 2, H / 2);
-  const wx = useDerivedValue(() => waveX.value + G), wr = useDerivedValue(() => 12 + wave.value * W * 0.62), wo = useDerivedValue(() => (1 - wave.value) * 0.9), warm = useDerivedValue(() => 0.72 - 0.34 * lift.value);
+  const ring = useAnimatedStyle(() => ({ opacity: (1 - wave.value) * 0.9, transform: [{ translateX: waveX.value - W / 2 }, { scale: 0.08 + wave.value * 0.92 }] }), [W]);
   const bar = useAnimatedStyle(() => ({ transform: [{ translateY: show.value * (H + insets.bottom + 50) }] }), [insets.bottom]);
 
   return (
     <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 20 }, bar]}>
-      <Veil pointerEvents="none" colors={['rgba(250,251,254,0)', 'rgba(250,251,254,0.90)', '#FAFBFE']} locations={[0, 0.5, 0.86]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: H + Math.max(12, insets.bottom) + 10 }} />
+      <Veil pointerEvents="none" colors={['rgba(250,251,254,0)', 'rgba(250,251,254,0.72)', 'rgba(250,251,254,0.96)']} locations={[0, 0.6, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(12, insets.bottom) + H * 0.55 }} />
       <GestureDetector gesture={pan}>
         <View style={{ width: W, height: H, marginBottom: Math.max(12, insets.bottom) }}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H, boxShadow: '0px 14px 34px rgba(23, 42, 64, 0.18), 0px 2px 6px rgba(23, 42, 64, 0.08)' }]} />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H, overflow: 'hidden', backgroundColor: 'rgba(250, 252, 255, 0.42)' }]}><BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={42} tint="light" style={StyleSheet.absoluteFill} /></View>
-          <Canvas pointerEvents="none" style={{ position: 'absolute', left: -G, top: -G, width: W + 2 * G, height: H + 2 * G }}>
-            <Group clip={cap}>
-              {/* épaisseur : clair en haut, ombre de contact en bas, bords qui dévient la lumière */}
-              <RoundedRect rect={cap}><LinearGradient start={vec(0, G)} end={vec(0, G + H)} colors={['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.22)', 'rgba(232,241,250,0.30)']} positions={[0, 0.5, 1]} /></RoundedRect>
-              <RoundedRect x={G + 2} y={G + 2} width={W - 4} height={H - 4} r={H / 2 - 2} style="stroke" strokeWidth={7} opacity={0.55}><LinearGradient start={vec(0, G)} end={vec(0, G + H)} colors={['rgba(255,255,255,0.9)', 'rgba(157,203,243,0.10)', 'rgba(112,168,223,0.22)']} positions={[0, 0.5, 1]} /><BlurMask blur={4} style="normal" /></RoundedRect>
-              <Circle cx={wx} cy={G + H / 2} r={wr} style="stroke" strokeWidth={16} opacity={wo} color="rgba(255,255,255,0.95)"><BlurMask blur={9} style="normal" /></Circle>
-            </Group>
-            {/* lentille */}
-            <RoundedRect x={x} y={sy} width={w} height={h} r={r} color="rgba(23, 42, 64, 0.17)"><BlurMask blur={7} style="normal" /></RoundedRect>
-            <RoundedRect x={x} y={y} width={w} height={h} r={r} opacity={warm}><LinearGradient start={top} end={end} colors={['#FFFFFF', '#EAF3FC', '#FFFFFF']} /></RoundedRect>
-            <RoundedRect x={x} y={y} width={w} height={h} r={r} style="stroke" strokeWidth={1.3}><LinearGradient start={top} end={end} colors={['#FFFFFF', 'rgba(157,203,243,0.55)', 'rgba(255,255,255,0.35)', '#FFFFFF']} positions={[0, 0.4, 0.62, 1]} /></RoundedRect>
-            {/* liseré de la capsule */}
-            <RoundedRect x={G + 0.6} y={G + 0.6} width={W - 1.2} height={H - 1.2} r={H / 2} style="stroke" strokeWidth={1.2}><LinearGradient start={vec(G, G)} end={vec(G + W, G + H)} colors={['rgba(255,255,255,1)', 'rgba(255,255,255,0.35)', 'rgba(157,203,243,0.35)', 'rgba(255,255,255,0.95)']} positions={[0, 0.38, 0.62, 1]} /></RoundedRect>
-            <Group clip={cap} opacity={0.5}><Circle cx={G + W * 0.3} cy={G - H * 0.5} r={W * 0.36}><RadialGradient c={vec(G + W * 0.3, G - H * 0.5)} r={W * 0.36} colors={['rgba(255,255,255,0.75)', 'rgba(255,255,255,0)']} /></Circle></Group>
-          </Canvas>
+          <Liquid target={APP_GLASS} radius={H / 2} blur={4} bend={32} milk={0.44} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H, overflow: 'hidden' }]}><Animated.View style={[{ position: 'absolute', left: 0, top: H / 2 - W / 2, width: W, height: W, borderRadius: W, borderWidth: 22, borderColor: 'rgba(255,255,255,0.85)' }, ring]} /></View>
           <View pointerEvents="none" style={{ position: 'absolute', left: PAD, top: PAD }}><Items cell={cell} /></View>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, overflow: 'hidden', backgroundColor: 'rgba(246, 250, 254, 0.94)' }, lens]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Items cell={cell} lit /></Animated.View><View style={[StyleSheet.absoluteFill, { borderRadius: H, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', boxShadow: 'inset 0px 1px 2px rgba(255,255,255,1), inset 0px -4px 9px rgba(112,168,223,0.20)' }]} /></Animated.View>
+          {/* lentille : un second verre, plus clair, qui grossit ce qu’il recouvre et porte les icônes actives */}
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, boxShadow: '0px 1px 2px rgba(23,42,64,0.10), 0px 5px 14px rgba(23,42,64,0.17)' }, lens]}>
+            <Liquid target={APP_GLASS} radius={H / 2} blur={1.2} bend={24} zoom={1.16} milk={0.50} shine={1.25} />
+            <View style={[StyleSheet.absoluteFill, { borderRadius: H, overflow: 'hidden' }]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Items cell={cell} lit /></Animated.View></View>
+          </Animated.View>
           {/* lecteurs d’écran : quatre vrais onglets, sans gêner le geste */}
           <View pointerEvents="none" style={{ position: 'absolute', left: PAD, right: PAD, top: 0, bottom: 0, flexDirection: 'row' }}>{TABS.map((t, i) => <View key={t.key} accessible accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: i === hover }} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => go(i, i === idx)} style={{ flex: 1 }} />)}</View>
         </View>

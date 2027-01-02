@@ -6,7 +6,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { BlurTargetView } from 'expo-blur';
+import { APP_GLASS, GlassTarget } from './src/ui/Liquid';
 import * as Notifications from 'expo-notifications';
 import { useFonts } from 'expo-font';
 import { Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
@@ -93,7 +93,7 @@ function Root() {
   const [fonts, fontError] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
   const hydrated = useStore((s) => s.hydrated), loadError = useStore((s) => s.loadError), onboarded = useStore((s) => s.settings.onboarded);
   const [top, setTop] = useState<keyof RootParams>('Tabs'), tab = useTab((s) => s.index), [typing, setTyping] = useState(false);
-  const blur = useRef<React.ComponentRef<typeof View> | null>(null), ready = (fonts || !!fontError) && hydrated;
+  const ready = (fonts || !!fontError) && hydrated;
   useReminders(hydrated && onboarded);
   useWidgets(hydrated);
   useEffect(() => { if (!hydrated) return; const s = useStore.getState().settings; setHaptics(s.haptics !== false); setReduced(!!s.reduceMotion); }, [hydrated]);
@@ -107,7 +107,7 @@ function Root() {
   if (!onboarded) return <OnboardingScreen />;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <BlurTargetView ref={blur} style={{ flex: 1 }}>
+      <GlassTarget name={APP_GLASS} style={{ flex: 1 }}>
       <NavigationContainer theme={theme} ref={ref} linking={linking} onReady={sync} onStateChange={sync}>
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade', animationDuration: MS.tab }}>
           <Stack.Screen name="Tabs" component={Tabs} />
@@ -116,8 +116,8 @@ function Root() {
           <Stack.Screen name="RoutineEdit" component={RoutineEditScreen} /><Stack.Screen name="Settings" component={SettingsScreen} /><Stack.Screen name="Archives" component={ArchivesScreen} />
         </Stack.Navigator>
       </NavigationContainer>
-      </BlurTargetView>
-      <NavBar target={blur} active={active} onGo={go} visible={!typing && (top === 'Tabs' || !!OWNER[top])} />
+      </GlassTarget>
+      <NavBar active={active} onGo={go} visible={!typing && (top === 'Tabs' || !!OWNER[top])} />
       <Island />
     </View>
   );

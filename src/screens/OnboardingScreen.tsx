@@ -1,6 +1,6 @@
 /* Première ouverture : trois écrans. Aucun compte, rien n’est envoyé. */
 import React, { useEffect, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas, Image, useImage } from '@shopify/react-native-skia';
 import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { useStore } from '../store';
 import { haptic, setHaptics } from '../lib/haptics';
 import { requestPermission } from '../lib/notifications';
 import { Button, Field, IconButton, Item, Row, Segmented, T, Toggle } from '../ui/base';
+import { GlassContext, GlassTarget } from '../ui/Liquid';
 import { Rise, useData, usePalette } from '../ui/Screen';
 import { RoutineEditor } from './FaceScreen';
 import { FavSports } from './SettingsScreen';
@@ -32,9 +33,9 @@ export default function OnboardingScreen() {
   const finish = () => { if (leaving) return; setLeaving(true); haptic.success(); out.value = ease(1, 320); setTimeout(() => set({ onboarded: true, signalIntro: true, name: name.trim() || st.name }), isReduced() ? 0 : 330); };
   const next = () => { haptic.light(); if (step === 1) set({ name: name.trim() }); if (step === 2) finish(); else setStep(step + 1); }, line = height * (step === 0 ? 0.44 : 0.3);
   return (
-    <ToneContext.Provider value={tone}>
+    <ToneContext.Provider value={tone}><GlassContext.Provider value="welcome">
       <Animated.View style={[{ flex: 1, backgroundColor: tone.bg }, fade]}>
-        <Landscape key={step} scene={step === 0 ? 'welcome' : step === 1 ? 'journal' : 'face'} width={width} height={step === 0 ? height : height * 0.7} lineY={line} bg={tone.bg} soft={step === 0 ? 0 : 0.42} fadeFrom={step === 0 ? 0.72 : 0.35} zoom={zoom} />
+        <GlassTarget name="welcome" pointerEvents="none" style={StyleSheet.absoluteFill}><View style={[StyleSheet.absoluteFill, { backgroundColor: tone.bg }]} /><Landscape key={step} scene={step === 0 ? 'welcome' : step === 1 ? 'journal' : 'face'} width={width} height={step === 0 ? height : height * 0.7} lineY={line} bg={tone.bg} soft={step === 0 ? 0 : 0.42} fadeFrom={step === 0 ? 0.72 : 0.35} zoom={zoom} /></GlassTarget>
         {step === 0 && <Cyclist width={width} lineY={line} />}
         {step === 0 ? (
           <View style={{ flex: 1, paddingTop: insets.top + 26, paddingBottom: insets.bottom + 14, paddingHorizontal: S.edge }}>
@@ -64,6 +65,6 @@ export default function OnboardingScreen() {
           </KeyboardAvoidingView>
         )}
       </Animated.View>
-    </ToneContext.Provider>
+    </GlassContext.Provider></ToneContext.Provider>
   );
 }

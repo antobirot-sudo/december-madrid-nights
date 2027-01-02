@@ -42,7 +42,7 @@ export const SIZE = { button: 58, touch: 48, nav: 72 } as const;
 export const SHADOW = {
   contact: '0px 1px 2px rgba(23, 42, 64, 0.06), 0px 12px 30px rgba(49, 95, 137, 0.14)',
   button: '0px 1px 2px rgba(13, 15, 18, 0.20), 0px 12px 26px rgba(13, 15, 18, 0.20)',
-  glass: '0px 1px 2px rgba(23, 42, 64, 0.06), 0px 8px 22px rgba(49, 95, 137, 0.12), inset 0px 1px 1px rgba(255, 255, 255, 0.95), inset 0px -6px 14px rgba(255, 255, 255, 0.30)',
+  glass: '0px 1px 3px rgba(23, 42, 64, 0.10), 0px 8px 22px rgba(23, 42, 64, 0.13)',
   lens: '0px 2px 6px rgba(23, 42, 64, 0.12), inset 0px 1px 1px rgba(255, 255, 255, 1), inset 0px -4px 9px rgba(112, 168, 223, 0.18)',
   sheet: '0px -8px 40px rgba(23, 42, 64, 0.14)',
 } as const;

@@ -1,6 +1,6 @@
 /* Cadre des écrans : paysage, marque, titre, zones système, ouverture depuis l’élément touché. */
-import React, { useCallback, useEffect, useRef } from 'react';
-import { ScrollView, StyleProp, View, ViewStyle, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
+import { ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import Animated, { SharedValue, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { useStore, dataOf } from '../store';
 import { AppData } from '../lib/logic';
 import { useNav } from '../nav';
 import { IconButton, Row, T, lastTouch } from './base';
+import { GlassContext, GlassTarget } from './Liquid';
 import { useNavSpace } from './NavBar';
 
 export const useData = (): AppData => useStore(useShallow(dataOf));
@@ -33,7 +34,7 @@ export interface ScreenProps {
 export function Screen(p: ScreenProps) { const tone = usePalette(p.tone ?? 'glacier'); return <ToneContext.Provider value={tone}><Frame {...p} palette={tone} /></ToneContext.Provider>; }
 function Frame({ title, sub, right, back, children, nav = true, gear = true, scroll = true, footer, style, titleNode, refScroll, onScroll, palette, scene, soft, tall = 0.7, line = 0.34, fadeFrom = 0.6, drift, night, sun, flash, over }: ScreenProps & { palette: Tone }) {
   const insets = useSafeAreaInsets(), space = useNavSpace(), go = useNav(), { width, height } = useWindowDimensions();
-  const y = useSharedValue(0), own = useAnimatedRef<ScrollView>(), H = Math.round(height * tall), opening = useOpening(!!back);
+  const glass = `p${useId()}`, y = useSharedValue(0), own = useAnimatedRef<ScrollView>(), H = Math.round(height * tall), opening = useOpening(!!back);
   const ping = useTab((s) => s.ping), focused = useIsFocused();
   // second appui sur l’onglet actif : retour en haut
   useEffect(() => { if (ping && focused && !back) (refScroll?.current ?? own.current)?.scrollTo({ y: 0, animated: !isReduced() }); }, [ping]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,14 +54,14 @@ function Frame({ title, sub, right, back, children, nav = true, gear = true, scr
   );
   const pad = { paddingTop: insets.top + 4, paddingBottom: (nav ? space : insets.bottom + 24) + (footer ? SIZE.button + 16 : 0) };
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      {scene ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: H }, land]}><Landscape scene={scene} soft={soft} width={width} height={H} lineY={height * line} bg={palette.bg} fadeFrom={fadeFrom} drift={drift} scroll={y} night={night} sun={sun} flash={flash} />{over}</Animated.View> : null}
+    <GlassContext.Provider value={glass}><View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <GlassTarget name={glass} pointerEvents="none" style={StyleSheet.absoluteFill}><View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg }]} />{scene ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: H }, land]}><Landscape scene={scene} soft={soft} width={width} height={H} lineY={height * line} bg={palette.bg} fadeFrom={fadeFrom} drift={drift} scroll={y} night={night} sun={sun} flash={flash} />{over}</Animated.View> : null}</GlassTarget>
       <Animated.View style={[{ flex: 1 }, opening]}>
         {scroll ? <Animated.ScrollView ref={(refScroll ?? own) as never} onScroll={handler} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[pad, { flexGrow: 1 }]}>{head}<View style={[{ paddingHorizontal: S.edge, flexGrow: 1 }, style]}>{children}</View></Animated.ScrollView>
           : <View style={[{ flex: 1 }, pad]}>{head}<View style={[{ flex: 1, paddingHorizontal: S.edge }, style]}>{children}</View></View>}
       </Animated.View>
       {footer ? <View style={{ position: 'absolute', left: S.edge, right: S.edge, bottom: nav ? space : insets.bottom + 16 }}>{footer}</View> : null}
-    </View>
+    </View></GlassContext.Provider>
   );
 }
 /** La page grandit depuis l’élément touché, et se replie vers lui en fermant. */

@@ -8,6 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { C, S, SHADOW } from '../theme';
 import { MS, SPRING, ease, spring } from '../motion';
 import { Button, IconButton, Row, T } from './base';
+import { GlassContext } from './Liquid';
 
 export function Sheet({ visible, onClose, title, sub, children, footer }: { visible: boolean; onClose: () => void; title?: string; sub?: string; children: React.ReactNode; footer?: React.ReactNode }) {
   const [shown, setShown] = useState(visible), { height } = useWindowDimensions(), insets = useSafeAreaInsets();
@@ -26,7 +27,7 @@ export function Sheet({ visible, onClose, title, sub, children, footer }: { visi
   const back = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - y.value / Math.max(1, h.value)) }));
   if (!shown) return null;
   return (
-    <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
+    <GlassContext.Provider value={null}><Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(9, 28, 51, 0.26)' }, back]}><Pressable accessibilityLabel="Fermer" style={{ flex: 1 }} onPress={onClose} /></Animated.View>
@@ -42,7 +43,7 @@ export function Sheet({ visible, onClose, title, sub, children, footer }: { visi
           </Animated.View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
-    </Modal>
+    </Modal></GlassContext.Provider>
   );
 }
 /** Demande de confirmation pour ce qui ne s’annule pas. */

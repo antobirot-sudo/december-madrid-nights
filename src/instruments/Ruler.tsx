@@ -4,12 +4,13 @@ import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BlurMask, Canvas, Group, LinearGradient, Picture, RoundedRect, Skia, SkFont, createPicture, rrect, rect, useFont, vec } from '@shopify/react-native-skia';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
-import { Easing, SharedValue, cancelAnimation, useAnimatedReaction, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, SharedValue, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { C, useTone } from '../theme';
 import { SPRING, reduced, spring } from '../motion';
 import { clamp, fling } from '../lib/dial';
 import { haptic } from '../lib/haptics';
+import { Liquid } from '../ui/Liquid';
 
 export interface RulerProps {
   /** position, en unités (une unité = un cran sélectionnable) */
@@ -93,6 +94,7 @@ export function Ruler({ value, width, min, max, step, minor = 0, major, labels, 
 
   const lens = useDerivedValue(() => rrect(rect(cx - lensW.value / 2, lensY, lensW.value, lensH), lensW.value / 2, lensW.value / 2));
   const lensX = useDerivedValue(() => cx - lensW.value / 2), lensR = useDerivedValue(() => lensW.value / 2);
+  const body = useAnimatedStyle(() => ({ left: cx - lensW.value / 2, width: lensW.value }), [cx]);
   // le verre agrandit ce qu’il couvre
   const zoom = useMemo(() => [{ translateX: cx }, { translateY: MID }, { scaleX: 1.55 }, { scaleY: 1.16 }, { translateX: -cx }, { translateY: -MID }], [cx]);
 
@@ -101,11 +103,12 @@ export function Ruler({ value, width, min, max, step, minor = 0, major, labels, 
       <View style={{ width, height: H }} accessible accessibilityRole="adjustable" accessibilityLabel={label}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => { const v = clamp(Math.round(value.value) + (e.nativeEvent.actionName === 'increment' ? major : -major), min, limit); value.value = v; onEnd?.(v); }}>
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: lensY, height: lensH, borderRadius: 60 }, body]}><Liquid radius={60} blur={0.8} bend={22} zoom={1.12} milk={0.26} shine={1.2} /></Animated.View>
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Picture picture={picture} />
-          <RoundedRect x={lensX} y={lensY + 5} width={lensW} height={lensH} r={lensR} color="rgba(23, 42, 64, 0.20)"><BlurMask blur={8} style="normal" /></RoundedRect>
+          <Group clip={lens} invertClip><Picture picture={picture} /></Group>
+          <RoundedRect x={lensX} y={lensY + 5} width={lensW} height={lensH} r={lensR} color="rgba(23, 42, 64, 0.22)"><BlurMask blur={8} style="outer" /></RoundedRect>
           <Group clip={lens}>
-            <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR}><LinearGradient start={vec(cx - 22, 0)} end={vec(cx + 22, lensH)} colors={['rgba(255,255,255,0.96)', 'rgba(232,241,250,0.94)', 'rgba(255,255,255,0.97)']} /></RoundedRect>
+            <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR}><LinearGradient start={vec(cx - 22, 0)} end={vec(cx + 22, lensH)} colors={['rgba(255,255,255,0.42)', 'rgba(232,241,250,0.18)', 'rgba(255,255,255,0.42)']} /></RoundedRect>
             {!bulb && <Group transform={zoom} opacity={0.75}><Picture picture={picture} /></Group>}
             {bulb && <BulbLabel font={big} value={value} cx={cx} min={min} major={major} labels={labels} />}
             {/* reflet haut et bord qui accroche la lumière */}

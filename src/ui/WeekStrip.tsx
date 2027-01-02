@@ -1,14 +1,14 @@
 /* Les sept jours : une lentille de verre se déplace et agrandit le jour choisi. On peut aussi glisser le doigt. */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { SharedValue, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { C, F, GLASS, SHADOW } from '../theme';
+import { C, F, SHADOW } from '../theme';
 import { SPRING, spring } from '../motion';
 import { clamp } from '../lib/dial';
 import { haptic } from '../lib/haptics';
+import { Liquid } from './Liquid';
 import { DAY_NAME, DAY_SHORT, dateKey, weekdayOf } from '../lib/time';
 
 const H = 70, PAD = 5;
@@ -34,12 +34,12 @@ export function WeekStrip({ days, value, today, marked, onPick, drift }: { days:
     </View>); })}</View>;
   return (
     <GestureDetector gesture={pan}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: H, borderRadius: H, backgroundColor: GLASS.fill, borderWidth: 1, borderColor: GLASS.rim, boxShadow: SHADOW.glass }}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: H, borderRadius: H, boxShadow: SHADOW.glass }}>
+        <Liquid radius={H / 2} blur={1.5} bend={28} milk={0.24} />
         {w > 0 && <>
-          <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.6)', 'rgba(255,255,255,0)']} locations={[0, 0.5]} style={[StyleSheet.absoluteFill, { borderRadius: H }]} />
-          <View pointerEvents="none" style={{ position: 'absolute', left: PAD - 1, top: PAD - 1 }}><Row /></View>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', marginLeft: -1, borderRadius: H, overflow: 'hidden', backgroundColor: 'rgba(253,254,255,0.97)' }, lens]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Row lit /></Animated.View></Animated.View>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', marginLeft: -1, borderRadius: H, borderWidth: 1, borderColor: '#FFFFFF', boxShadow: `0px 5px 14px rgba(23,42,64,0.16), ${SHADOW.lens}` }, lens]} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: PAD, top: PAD }}><Row /></View>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, overflow: 'hidden', backgroundColor: 'rgba(253,254,255,0.95)' }, lens]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Row lit /></Animated.View></Animated.View>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, borderWidth: 1, borderColor: '#FFFFFF', boxShadow: `0px 5px 14px rgba(23,42,64,0.16), ${SHADOW.lens}` }, lens]} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row', paddingHorizontal: PAD }]}>{days.map((d, n) => <View key={n} accessible accessibilityRole="tab" accessibilityLabel={`${DAY_NAME[weekdayOf(d)]} ${d.getDate()}${marked.has(keys[n]) ? ', activité notée' : ''}`} accessibilityState={{ selected: n === i, disabled: n > last }} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => n <= last && pick(n)} style={{ flex: 1 }} />)}</View>
         </>}
       </View>
