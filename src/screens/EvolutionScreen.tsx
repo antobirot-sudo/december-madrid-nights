@@ -4,7 +4,7 @@ import { C, S } from '../theme';
 import { useNav } from '../nav';
 import { iconOf } from '../data/sports';
 import { dur, fullDay, hm, plural, shortDay, signedDur, water } from '../lib/format';
-import { Metric, Period, gapOf, lastDays, marks, previous, series, showValue, span, summary } from '../lib/analysis';
+import { Metric, Period, covers, gapOf, lastDays, marks, previous, series, showValue, span, summary } from '../lib/analysis';
 import { waterGoal } from '../lib/nival';
 import { addDays, dateKey, fromMin } from '../lib/time';
 import { Chart, Spark } from '../instruments/Chart';
@@ -32,21 +32,22 @@ export default function EvolutionScreen() {
   const A = useMemo(() => summary(d, p), [d, p.from, p.to]), B = useMemo(() => summary(d, q), [d, q.from, q.to]); // eslint-disable-line react-hooks/exhaustive-deps
   const sport = useMemo(() => series(d, 'sport', p, ws), [d.workouts, p.from, p.to, ws]), sportB = useMemo(() => series(d, 'sport', q, ws).points, [d.workouts, q.from, q.to, ws]); // eslint-disable-line react-hooks/exhaustive-deps
   const h = useMemo(() => series(d, m, p, ws), [d, m, p.from, p.to, ws]), hB = useMemo(() => series(d, m, q, ws).points, [d, m, q.from, q.to, ws]); // eslint-disable-line react-hooks/exhaustive-deps
-  const gap = gapOf(A.sport.minutes, B.sport.minutes, A.sport.count, B.sport.count), list = marks(d), per = sport.unit === 'jour' ? 'par jour' : sport.unit === 'semaine' ? 'par semaine' : 'par mois';
+  const sportOk = covers(d.workouts.map((w) => w.date), q), nightsOk = covers([...Object.keys(d.sleep), ...Object.keys(d.logs).filter((x) => d.logs[x]?.sleep)], q);
+  const gap = !sportOk ? null : gapOf(A.sport.minutes, B.sport.minutes, A.sport.count, B.sport.count), list = marks(d), per = sport.unit === 'jour' ? 'par jour' : sport.unit === 'semaine' ? 'par semaine' : 'par mois';
   const fmt = (v: number) => (m === 'sleep' ? hm(v) : m === 'water' ? water(v, unit) : m === 'routine' ? `${v} %` : fromMin(v));
   const spread = (s: number | null) => (s === null ? undefined : `± ${s} min`);
-  const line = { sleep: { a: A.sleep.avg ? hm(A.sleep.avg) : '–', s: plural(A.sleep.n, 'nuit notée', 'nuits notées'), g: gapOf(A.sleep.avg, B.sleep.avg, A.sleep.n, B.sleep.n, 3) }, bed: { a: A.sleep.bed.avg ?? '–', s: spread(A.sleep.bed.spread) ?? plural(A.sleep.bed.n, 'nuit'), g: null }, wake: { a: A.sleep.wake.avg ?? '–', s: spread(A.sleep.wake.spread) ?? plural(A.sleep.wake.n, 'nuit'), g: null }, water: { a: A.water.avg ? water(A.water.avg, unit) : '–', s: plural(A.water.n, 'jour noté', 'jours notés'), g: null }, routine: { a: A.routine.days ? `${A.routine.am + A.routine.pm}` : '–', s: A.routine.days ? `routines complètes, ${A.routine.am} le matin et ${A.routine.pm} le soir` : 'Rien de noté', g: null } }[m];
+  const line = { sleep: { a: A.sleep.avg ? hm(A.sleep.avg) : '–', s: plural(A.sleep.n, 'nuit notée', 'nuits notées'), g: gapOf(A.sleep.avg, B.sleep.avg, A.sleep.n, B.sleep.n, nightsOk ? 3 : Infinity) }, bed: { a: A.sleep.bed.avg ?? '–', s: spread(A.sleep.bed.spread) ?? plural(A.sleep.bed.n, 'nuit'), g: null }, wake: { a: A.sleep.wake.avg ?? '–', s: spread(A.sleep.wake.spread) ?? plural(A.sleep.wake.n, 'nuit'), g: null }, water: { a: A.water.avg ? water(A.water.avg, unit) : '–', s: plural(A.water.n, 'jour noté', 'jours notés'), g: null }, routine: { a: A.routine.days ? `${A.routine.am + A.routine.pm}` : '–', s: A.routine.days ? `routines complètes, ${A.routine.am} le matin et ${A.routine.pm} le soir` : 'Rien de noté', g: null } }[m];
   return (
     <Screen title="Évolution" sub={k === 'x' ? `${shortDay(p.from)} – ${shortDay(p.to)}` : `Depuis le ${shortDay(p.from)}`}>
       <Segmented value={k} onChange={(v) => { if (v === 'x') setCustom(true); setK(v); }} options={[{ key: '7', label: '7 j' }, { key: '30', label: '30 j' }, { key: '90', label: '90 j' }, { key: '365', label: 'Année' }, { key: 'x', label: 'Perso' }]} style={{ marginTop: 14 }} />
       <Rise key={`${p.from}${p.to}`}>
         <Section title="Sport" right={k === 'x' ? <Press onPress={() => setCustom(true)} label="Changer la période" hitSlop={10} style={{ paddingHorizontal: 6, paddingVertical: 4, borderRadius: 10 }}><T v="small" style={{ color: C.blue }}>Changer</T></Press> : undefined}>
           <Roll text={hm(A.sport.minutes)} size={60} />
-          <T v="small" style={{ fontSize: 15 }}>{gap === null ? (A.sport.count ? 'Pas encore de période précédente à comparer' : 'Aucune activité sur la période') : gap === 0 ? 'Autant que la période précédente' : `${signedDur(gap)} par rapport aux ${p.days} jours d’avant`}</T>
+          <T v="small" style={{ fontSize: 15 }}>{gap === null ? (A.sport.count ? 'Pas encore assez d’historique pour comparer' : 'Aucune activité sur la période') : gap === 0 ? 'Autant que la période précédente' : `${signedDur(gap)} par rapport aux ${p.days} jours d’avant`}</T>
           <View style={{ marginTop: 4 }}><Chart points={sport.points} before={cmp ? sport.points.map((_, i) => sportB[i]?.value ?? null) : undefined} kind="bars" format={dur} caption={per} label={`Sport ${per}`} missing="Aucune activité" empty="Aucune activité sur cette période" /></View>
           <Row style={{ justifyContent: 'space-between', height: 46 }}><T v="small">Comparer à la période précédente</T><Toggle value={cmp} onChange={setCmp} label="Comparer à la période précédente" /></Row>
           <Line style={{ marginBottom: 14 }} />
-          <Row style={{ alignItems: 'flex-start' }}><Stat label="Activités" value={String(A.sport.count)} sub={B.sport.count ? `${B.sport.count} avant` : undefined} /><Stat label="Durée moyenne" value={A.sport.avg ? dur(A.sport.avg) : '–'} /><Stat label="Effort moyen" value={A.sport.rpe ? `${String(A.sport.rpe).replace('.', ',')}/10` : '–'} sub={A.sport.rpeN ? `sur ${plural(A.sport.rpeN, 'activité')}` : undefined} /></Row>
+          <Row style={{ alignItems: 'flex-start' }}><Stat label="Activités" value={String(A.sport.count)} sub={sportOk && B.sport.count ? `${B.sport.count} avant` : undefined} /><Stat label="Durée moyenne" value={A.sport.avg ? dur(A.sport.avg) : '–'} /><Stat label="Effort moyen" value={A.sport.rpe ? `${String(A.sport.rpe).replace('.', ',')}/10` : '–'} sub={A.sport.rpeN ? `sur ${plural(A.sport.rpeN, 'activité')}` : undefined} /></Row>
         </Section>
         {A.sport.share.length > 0 && <Section title="Répartition"><Share rows={A.sport.share} total={A.sport.minutes} /></Section>}
 

@@ -53,6 +53,9 @@ export function summary(d: AppData, p: Period): Summary {
 /** Écart avec la période précédente. `null` si l’une des deux n’a rien à comparer. */
 export const gapOf = (now: number | null, before: number | null, nNow: number, nBefore: number, min = 1) => (now === null || before === null || nNow < min || nBefore < min ? null : now - before);
 
+/** Vrai si l’historique commence avant la période : sinon, comparer reviendrait à prendre l’absence de l’application pour du repos. */
+export const covers = (dates: string[], p: Period) => dates.some((k) => k <= p.from);
+
 /* ───────── Séries pour les graphiques ───────── */
 export type Metric = 'sport' | 'sleep' | 'water' | 'bed' | 'wake' | 'routine';
 export interface Point { key: string; label: string; title: string; value: number | null; n: number }

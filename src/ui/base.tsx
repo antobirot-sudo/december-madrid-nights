@@ -19,7 +19,7 @@ const V: Record<string, TextStyle> = {
   caps: { fontFamily: F.title, fontSize: 11.5, lineHeight: 16, color: C.second, letterSpacing: 1.9, textTransform: 'uppercase' },
   num: { fontFamily: F.num, fontSize: 30, lineHeight: 38, color: C.ink, includeFontPadding: false },
 };
-export function T({ v = 'body', style, ...p }: TextProps & { v?: keyof typeof V }) { return <Text {...p} style={[V[v], style]} />; }
+export function T({ v = 'body', style, ...p }: TextProps & { v?: keyof typeof V }) { return <Text maxFontSizeMultiplier={1.25} {...p} style={[V[v], style]} />; }
 
 /* ───────── Pression : 97 %, lumière au point de contact, retour progressif ───────── */
 const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom', 'zIndex', 'width'] as const;
@@ -57,7 +57,7 @@ export function Button({ label, onPress, icon, kind = 'dark', state = 'idle', di
       {state === 'loading' ? <Spinner color={fg} /> : state === 'success' ? <Icon name="check" size={24} color={fg} stroke={2.2} /> : (
         <>
           {(icon || state === 'error') && <Icon name={state === 'error' ? 'alert' : icon!} size={20} color={state === 'error' ? C.white : fg} stroke={1.9} />}
-          <Text style={{ fontFamily: F.title, fontSize: height < 50 ? 15 : 17, color: state === 'error' ? C.white : fg }} numberOfLines={1}>{state === 'error' ? 'Réessayer' : label}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: F.title, fontSize: height < 50 ? 15 : 17, color: state === 'error' ? C.white : fg }} numberOfLines={1}>{state === 'error' ? 'Réessayer' : label}</Text>
         </>
       )}
     </Press>
@@ -87,7 +87,7 @@ export function Chip({ label, on, onPress, onLongPress, style, icon, small }: { 
     <Press onPress={() => { haptic.light(); onPress?.(); }} onLongPress={onLongPress} label={label} state={{ selected: !!on }} glow={on ? 'rgba(120,180,255,0.3)' : undefined} hitSlop={4}
       style={[{ height: small ? 38 : 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: on ? C.night : C.ice, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 }, style]}>
       {icon && <Icon name={icon} size={18} color={on ? C.white : C.ink} />}
-      <Text numberOfLines={1} style={{ fontFamily: F.text, fontSize: small ? 14.5 : 15.5, color: on ? C.white : C.ink }}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontFamily: F.text, fontSize: small ? 14.5 : 15.5, color: on ? C.white : C.ink }}>{label}</Text>
     </Press>
   );
 }

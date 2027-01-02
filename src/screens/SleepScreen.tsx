@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { RouteProp, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedReaction, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { C } from '../theme';
@@ -19,6 +20,7 @@ import { BtnState, Button, Empty, Item, Line, Press, Row, Section, Segmented, T 
 import { Roll } from '../ui/Digits';
 import { Icon } from '../ui/Icon';
 import { island } from '../ui/Island';
+import { useNavSpace } from '../ui/NavBar';
 import { TimeSheet } from '../ui/pickers';
 import { Screen, useData, useHero } from '../ui/Screen';
 import { DayArrows } from './WaterScreen';
@@ -28,7 +30,7 @@ export const FEEL: { key: number; label: string }[] = [{ key: 2, label: 'Fatigu�
 export const feelOf = (q?: number) => (!q ? null : q <= 2 ? 2 : q <= 4 ? 4 : 5);
 
 export default function SleepScreen() {
-  const d = useData(), { params } = useRoute<RouteProp<RootParams, 'Sleep'>>(), { width, height } = useWindowDimensions(), hero = useHero(params?.from), now = new Date(), today = dateKey(now);
+  const d = useData(), { params } = useRoute<RouteProp<RootParams, 'Sleep'>>(), { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), space = useNavSpace(), hero = useHero(params?.from), now = new Date(), today = dateKey(now);
   const [day, setDay] = useState(params?.date ?? today), saved = sleepOf(d, day), known = !!saved?.bed && !!saved.wake, put = useStore((s) => s.setSleep);
   // proposition : les horaires de la dernière nuit complète, sinon ceux choisis à l’accueil
   const guess = useMemo(() => { for (let i = 1; i < 30; i++) { const s = sleepOf(d, dateKey(addDays(now, -i))); if (s?.bed && s.wake) return { bed: s.bed, wake: s.wake }; } return { bed: d.settings.bedGoal ?? '22:30', wake: d.settings.wakeGoal ?? '07:00' }; }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -49,7 +51,7 @@ export default function SleepScreen() {
   const s7 = summary(d, lastDays(now, 7)).sleep, s30 = summary(d, lastDays(now, 30)).sleep, goal = d.settings.sleepGoalMin ?? null;
   const pts = useMemo(() => series(d, 'sleep', lastDays(now, range)).points, [d.sleep, d.logs, range, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const nights = Array.from({ length: 30 }, (_, i) => dateKey(addDays(now, -i))).filter((k) => k !== day && sleepOf(d, k)).slice(0, 8);
-  const size = Math.round(Math.max(256, Math.min(width - 20, height * 0.43, 376)));
+  const size = Math.round(Math.max(250, Math.min(width - 20, height - insets.top - space - 386, 376)));
   const Card = ({ k, label }: { k: 'bed' | 'wake'; label: string }) => <Press onPress={() => setTime(k)} label={`${label} ${fromMin(show[k])}. Modifier`} style={{ flex: 1, borderRadius: 20, backgroundColor: C.ice, paddingHorizontal: 18, paddingVertical: 11 }}><T v="small">{label}</T><Row style={{ justifyContent: 'space-between' }}><T v="num" style={{ fontSize: 29, lineHeight: 37 }}>{fromMin(show[k])}</T><Icon name="pencil" size={20} /></Row></Press>;
   return (
     <Screen back={hero.close} title="Sommeil" sub={day === today ? 'Dernière nuit' : `Nuit finie ${dayLabel(day).toLowerCase()}`} right={<DayArrows day={day} onDay={setDay} />}>

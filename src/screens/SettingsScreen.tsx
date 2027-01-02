@@ -73,7 +73,7 @@ export default function SettingsScreen() {
       <Section title="Sport">
         <Item title="Sports favoris" value={(st.favSports ?? []).length ? plural((st.favSports ?? []).length, 'favori') : 'Aucun'} onPress={() => setOpen('sports')} />
         <Item title="Objectif de la semaine" sub={st.weekGoalMin ? undefined : 'Sans objectif, aucun pourcentage n’est affiché'} value={st.weekGoalMin ? dur(st.weekGoalMin) : 'Aucun'} onPress={() => setOpen('week')} />
-        <Item title="Exercices suivis" value={plural(d.recordDefs.length, 'repère')} onPress={() => nav.navigate('Tabs', { screen: 'Evolution' })} last />
+        <Item title="Exercices suivis" value={d.recordDefs.length ? plural(d.recordDefs.length, 'repère') : 'Aucun'} onPress={() => nav.navigate('Tabs', { screen: 'Evolution' })} last />
       </Section>
       <Section title="Saisie de la durée">
         <Item title="Sélecteur" value={(st.picker ?? 'orbit') === 'orbit' ? 'Orbit' : 'Linear'} onPress={() => setOpen('picker')} last />

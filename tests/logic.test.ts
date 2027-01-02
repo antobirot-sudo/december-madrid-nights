@@ -1,7 +1,7 @@
 /* Tests de NIVAL : cadrans, calculs, migrations, import/export, rappels, archives. Lancer : npm test */
 import assert from 'node:assert/strict';
 import { angleAt, angleDelta, clockDigit, dayAngle, fling, nightLength, rollTo, snapDay, TAU, weekScale } from '../src/lib/dial';
-import { bedStats, change, isBest, kindOf, lastDays, markOf, previous, series, showValue, span, summary } from '../src/lib/analysis';
+import { bedStats, change, covers, isBest, kindOf, lastDays, markOf, previous, series, showValue, span, summary } from '../src/lib/analysis';
 import { toNival } from '../src/lib/migrate';
 import { toOrbit } from '../src/lib/orbit';
 import { readImport, toCsv, toJson } from '../src/lib/io';
@@ -49,6 +49,8 @@ t('Périodes contiguës, jours → semaines → mois', () => { const a = lastDay
 t('Résumé : totaux, moyenne, effort sur les seules activités renseignées, anciens noms regroupés', () => { const d = base(); d.workouts = [w('a', 1, 60, 5), w('b', 2, 30), w('c', 3, 90, 8, 'Sport à l’école'), w('d', 4, 30, undefined, 'EPS'), { ...w('r', 1, 0), status: 'rest' as const }]; const s = summary(d, lastDays(now, 7)).sport; assert.equal(s.count, 4); assert.equal(s.minutes, 210); assert.equal(s.avg, 53); assert.equal(s.rpe, 6.5); assert.equal(s.rpeN, 2); assert.deepEqual(s.share[0], { label: 'EPS', count: 2, minutes: 120 }); });
 t('Coucher moyen autour de minuit', () => { const s = bedStats(['23:50', '00:10', '00:00']); assert.equal(s.avg, '00:00'); assert.equal(s.spread, 10); assert.equal(bedStats([]).avg, null); });
 t('Semaine commençant le dimanche ou le lundi', () => { assert.equal(dateKey(weekDates(now)[0]), '2026-12-28'); assert.equal(dateKey(weekDates(now, 6)[0]), '2026-12-27'); assert.equal(dateKey(weekDates(new Date(2027, 0, 3), 6)[0]), '2027-01-03'); });
+
+t('Comparaison seulement si l’historique couvre la période précédente', () => { const q = previous(lastDays(now, 30)); assert.equal(covers([day(0), day(40)], q), false); assert.equal(covers([day(0), day(59)], q), true); assert.equal(covers([], q), false); });
 
 /* ───────── Repères ───────── */
 const def = (unit: string, better: 'up' | 'down' = 'up'): RecordDef => ({ id: 'r', name: 'X', unit, better, createdAt: day(40) }), e = (value: number, k: number, reps?: number) => ({ id: `${value}-${k}`, recId: 'r', value, reps, date: day(k) });

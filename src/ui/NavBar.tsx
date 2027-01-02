@@ -86,7 +86,7 @@ export function NavBar({ active, onGo, visible }: { active: TabKey; onGo: (k: Ta
           </Animated.View>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: SIZE.nav, borderWidth: 1, borderColor: 'rgba(203, 223, 244, 0.75)' }]} />
           {/* lecteurs d’écran : quatre vrais onglets, sans gêner le geste */}
-          <View pointerEvents="none" style={{ position: 'absolute', left: PAD, right: PAD, top: 0, bottom: 0, flexDirection: 'row' }}>{TABS.map((t, i) => <View key={t.key} accessible accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: i === hover }} onAccessibilityTap={() => go(i, i === idx)} style={{ flex: 1 }} />)}</View>
+          <View pointerEvents="none" style={{ position: 'absolute', left: PAD, right: PAD, top: 0, bottom: 0, flexDirection: 'row' }}>{TABS.map((t, i) => <View key={t.key} accessible accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: i === hover }} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => go(i, i === idx)} style={{ flex: 1 }} />)}</View>
         </View>
       </GestureDetector>
     </Animated.View>

@@ -3,7 +3,8 @@ import React, { useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useSharedValue, withTiming } from 'react-native-reanimated';
+import { useAnimatedReaction, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../theme';
 import { RootParams } from '../nav';
@@ -39,6 +40,9 @@ export default function EntryScreen() {
   const busy = useRef(false), add = useStore((s) => s.addWorkout), update = useStore((s) => s.updateWorkout), remove = useStore((s) => s.removeWorkout), set = useStore((s) => s.setSettings);
   const shorts = d.settings.durations?.length === 3 ? d.settings.durations : DURATIONS;
   const size = Math.round(Math.max(236, Math.min(width - 28, height - insets.top - space - 420, 372)));
+  // le raccourci allumé suit la valeur réelle, même pendant le geste
+  const [lit, setLit] = useState(shorts.indexOf(start));
+  useAnimatedReaction(() => shorts.indexOf(Math.round(minutes.value)), (v, p) => { if (v !== p) scheduleOnRN(setLit, v); }, [shorts]);
   const pick = (m: number) => { minutes.value = spring(m, SPRING.smooth); setValue(m); };
 
   const save = async () => {
@@ -68,7 +72,7 @@ export default function EntryScreen() {
         <Press onPress={() => setOpen('date')} label={`${dayLabel(date)}. Changer la date`} hitSlop={8} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, paddingRight: 8 }}><T v="sub">{dayLabel(date)}</T><Icon name="down" size={14} color={C.second} /></Press>
       </View>}>
       <View style={{ marginHorizontal: -22 }}><Duration minutes={minutes} kind={d.settings.picker ?? 'orbit'} size={size} onEnd={setValue} wave={wave} /></View>
-      <Row style={{ gap: 10, marginTop: 6 }}>{shorts.map((m, i) => <Chip key={`${m}-${i}`} label={dur(m)} on={value === m} onPress={() => pick(m)} onLongPress={() => { haptic.light(); setShort(i); setOpen('short'); }} style={{ flex: 1, paddingHorizontal: 6 }} />)}</Row>
+      <Row style={{ gap: 10, marginTop: 6 }}>{shorts.map((m, i) => <Chip key={`${m}-${i}`} label={dur(m)} on={lit === i} onPress={() => pick(m)} onLongPress={() => { haptic.light(); setShort(i); setOpen('short'); }} style={{ flex: 1, paddingHorizontal: 6 }} />)}</Row>
       <View style={{ marginTop: 16 }}><Effort value={rpe} onChange={setRpe} /></View>
       <Press onPress={() => setOpen('note')} label={note ? `Note : ${note}` : 'Ajouter une note'} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, borderRadius: 14, marginTop: 2 }}><Icon name="pencil" size={21} color={C.second} /><T numberOfLines={1} style={{ color: C.second, flex: 1 }}>{note || 'Ajouter une note'}</T></Press>
       <View style={{ flex: 1, minHeight: 6 }} />

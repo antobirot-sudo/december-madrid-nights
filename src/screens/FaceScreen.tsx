@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../theme';
 import { RootParams, useNav } from '../nav';
 import { useStore } from '../store';
@@ -14,6 +15,7 @@ import { FaceOrbit } from '../instruments/FaceOrbit';
 import { Button, Check, Chip, Empty, Field, IconButton, Press, Row, Section, Segmented, T, Toggle } from '../ui/base';
 import { Icon } from '../ui/Icon';
 import { island } from '../ui/Island';
+import { useNavSpace } from '../ui/NavBar';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { Screen, useData, useHero } from '../ui/Screen';
 import { DayArrows } from './WaterScreen';
@@ -21,14 +23,14 @@ import { DayArrows } from './WaterScreen';
 export const daysText = (d: Weekday[]) => (d.length === 7 ? 'Tous les jours' : d.length === 0 ? 'Jamais' : [...d].sort().map((x) => ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'][x]).join(', '));
 
 export default function FaceScreen() {
-  const d = useData(), nav = useNav(), { params } = useRoute<RouteProp<RootParams, 'Face'>>(), { width } = useWindowDimensions(), hero = useHero(params?.from), now = new Date(), today = dateKey(now);
+  const d = useData(), nav = useNav(), { params } = useRoute<RouteProp<RootParams, 'Face'>>(), { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), space = useNavSpace(), hero = useHero(params?.from), now = new Date(), today = dateKey(now);
   const [day, setDay] = useState(today), [slot, setSlot] = useState<Slot>(now.getHours() < 15 ? 'am' : 'pm'), tick = useStore((s) => s.tickSteps);
   const am = slotState(d, day, 'am'), pm = slotState(d, day, 'pm'), cur = slot === 'am' ? am : pm, reg = regularity(d, now, 30);
   const flip = (id: string, on: boolean) => { tick(day, [id], on); if (on && cur.done + 1 === cur.total) island(`Routine du ${SLOT[slot].toLowerCase()} terminée`); else haptic.light(); };
   const all = () => { const ids = cur.steps.filter((s) => !s.done).map((s) => s.step.id); tick(day, ids, true); island(`Routine du ${SLOT[slot].toLowerCase()} terminée`, { undo: () => tick(day, ids, false) }); };
   return (
     <Screen back={hero.close} title="Visage" sub={dayLabel(day)} right={<DayArrows day={day} onDay={setDay} />}>
-      <View style={{ alignItems: 'center', marginTop: 6 }} ref={hero.ref} onLayout={hero.onLayout} collapsable={false}><Animated.View style={hero.hero}><FaceOrbit size={Math.min(width - 72, 296)} am={am.steps.map((s) => s.done)} pm={pm.steps.map((s) => s.done)} focus={slot} /></Animated.View></View>
+      <View style={{ alignItems: 'center', marginTop: 6 }} ref={hero.ref} onLayout={hero.onLayout} collapsable={false}><Animated.View style={hero.hero}><FaceOrbit size={Math.round(Math.max(210, Math.min(width - 72, height - insets.top - space - 444, 296)))} am={am.steps.map((s) => s.done)} pm={pm.steps.map((s) => s.done)} focus={slot} /></Animated.View></View>
       <Animated.View style={hero.rest}>
         <Segmented value={slot} onChange={setSlot} options={[{ key: 'am', label: 'Matin' }, { key: 'pm', label: 'Soir' }]} style={{ marginTop: 14 }} />
         <View style={{ marginTop: 8 }}>
