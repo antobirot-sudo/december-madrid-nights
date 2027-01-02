@@ -86,7 +86,7 @@ function Activity({ ask, open }: { ask: Ask; open: boolean }) {
     // la coche se trace, la goutte rentre dans le bouton, puis la capsule confirme
     setTimeout(() => { close(); setTimeout(() => island(editing ? 'Modification enregistrée' : `${shortOf(sport)}  ·  ${dur(m)}`, { icon: iconOf(sport), feel: 'light', undo: editing ? () => update(id!, old!) : () => remove(id!) }), 220); }, isReduced() ? 0 : 480);
   };
-  const Opt = ({ icon, label, on, go }: { icon: string; label: string; on: boolean; go: () => void }) => <Press onPress={go} label={on ? `${label}. Modifier` : `Ajouter : ${label}`} glow={null} style={{ flex: 1, height: 44, borderRadius: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 8 }}>{on && <Liquid radius={22} bend={18} milk={0.3} swell={5} />}<Icon name={icon} size={17} color={C.ink} /><T numberOfLines={1} style={{ fontSize: 14.5, flexShrink: 1 }}>{label}</T></Press>;
+  const Opt = ({ icon, label, on, go }: { icon: string; label: string; on: boolean; go: () => void }) => <Press onPress={go} label={on ? `${label}. Modifier` : `Ajouter : ${label}`} glow={null} style={{ flex: 1, height: 44, borderRadius: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}>{on && <Liquid radius={22} bend={18} milk={0.3} swell={5} />}<Icon name={icon} size={17} color={C.ink} /><T numberOfLines={1} style={{ fontSize: 14.5, flexShrink: 1 }}>{label}</T></Press>;
 
   return (
     <>
