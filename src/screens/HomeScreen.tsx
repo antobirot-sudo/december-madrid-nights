@@ -54,7 +54,7 @@ export default function HomeScreen() {
           <Row style={{ gap: 6 }}><Icon name="moon" size={15} stroke={1.8} color={C.second} /><T v="small">Sommeil</T></Row>{sleep ? <Roll text={hm(sleep.minutes)} size={26} font="Inter_400Regular" /> : <T style={{ lineHeight: 30 }}>Noter</T>}
         </Press>
         <Press onPress={() => nav.navigate('Water', { date: sel })} label={`Eau ${water(ml, unit)}`} style={{ flex: 1, height: 62, borderRadius: 18, justifyContent: 'center' }}>
-          <Row style={{ gap: 6 }}><Icon name="drop" size={15} stroke={1.8} color={C.second} /><T v="small">Eau</T></Row><Roll text={water(ml, unit)} size={26} font="Inter_400Regular" />
+          <Row style={{ gap: 6 }}><Icon name="drop" size={15} stroke={1.8} color={C.second} /><T v="small">Eau</T></Row>{ml || sel === today ? <Roll text={water(ml, unit)} size={26} font="Inter_400Regular" /> : <T style={{ lineHeight: 30, color: C.second }}>Non notée</T>}
         </Press>
         <IconButton name="plus" label={`Ajouter ${fav.ml} millilitres`} size={46} bg={C.white} onPress={pour} />
       </Row>

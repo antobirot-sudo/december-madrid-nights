@@ -26,7 +26,7 @@ export function withSteps(data: Pick<AppData, 'routine' | 'routineLog'>, key: st
   const tmp = { ...data, routineLog: { ...data.routineLog, [key]: { done } } };
   const a = slotState(tmp, key, 'am'), p = slotState(tmp, key, 'pm'), old = data.routineLog[key], now = new Date();
   // l’heure n’est connue que si la routine se termine le jour même
-  const at = (x: SlotState, prev?: string) => (!x.complete ? undefined : prev ?? (key === dateKey(now) ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : undefined)), amAt = at(a, old?.amAt), pmAt = at(p, old?.pmAt);
+  const full = (x?: [number, number]) => !!x && x[1] > 0 && x[0] >= x[1], at = (x: SlotState, prev?: string, was?: [number, number]) => (!x.complete ? undefined : prev || full(was) ? prev : (key === dateKey(now) ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : undefined)), amAt = at(a, old?.amAt, old?.am), pmAt = at(p, old?.pmAt, old?.pm);
   return { done, am: [a.done, a.total], pm: [p.done, p.total], ...(amAt ? { amAt } : {}), ...(pmAt ? { pmAt } : {}) };
 }
 export interface Regularity { days: { key: string; am: number | null; pm: number | null }[]; am: number; pm: number; logged: number }
