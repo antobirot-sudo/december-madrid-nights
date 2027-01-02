@@ -4,11 +4,9 @@ export type TabParams = { Home: undefined; Sport: { date?: string } | undefined;
 export type RootParams = {
   Tabs: NavigatorScreenParams<TabParams> | undefined;
   Pick: { date?: string } | undefined;
-  Entry: { sport: string; date?: string; id?: string };
-  Activity: { id: string; fresh?: boolean };
+  Activity: { id: string };
   Day: { date?: string; page?: 'day' | 'recap' } | undefined;
   Water: { date?: string } | undefined;
-  WaterAdd: { date?: string } | undefined;
   Sleep: { date?: string } | undefined;
   Face: { date?: string } | undefined;
   RoutineEdit: undefined;

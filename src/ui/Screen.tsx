@@ -5,6 +5,7 @@ import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/n
 import Animated, { SharedValue, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { LinearGradient } from 'expo-linear-gradient';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { AUBE, C, F, GLACIER, S, SIZE, Tone, ToneContext } from '../theme';
@@ -55,7 +56,7 @@ function Frame({ title, sub, right, back, children, nav = true, gear = true, scr
   const pad = { paddingTop: insets.top + 4, paddingBottom: (nav ? space : insets.bottom + 24) + (footer ? SIZE.button + 16 : 0) };
   return (
     <GlassContext.Provider value={glass}><View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <GlassTarget name={glass} pointerEvents="none" style={StyleSheet.absoluteFill}><View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg }]} />{scene ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: H }, land]}><Landscape scene={scene} soft={soft} width={width} height={H} lineY={height * line} bg={palette.bg} fadeFrom={fadeFrom} drift={drift} scroll={y} night={night} sun={sun} flash={flash} />{over}</Animated.View> : null}</GlassTarget>
+      <GlassTarget name={glass} pointerEvents="none" style={StyleSheet.absoluteFill}><View style={[StyleSheet.absoluteFill, { backgroundColor: palette.bg }]} /><LinearGradient colors={[`${palette.bg}00`, palette.mist]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.42 }} />{scene ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height }, land]}><Landscape scene={scene} soft={soft} width={width} height={height} tall={H} keep={0.34} lineY={height * line} bg={palette.bg} fadeFrom={fadeFrom} drift={drift} scroll={y} night={night} sun={sun} flash={flash} />{over}</Animated.View> : null}</GlassTarget>
       <Animated.View style={[{ flex: 1 }, opening]}>
         {scroll ? <Animated.ScrollView ref={(refScroll ?? own) as never} onScroll={handler} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[pad, { flexGrow: 1 }]}>{head}<View style={[{ paddingHorizontal: S.edge, flexGrow: 1 }, style]}>{children}</View></Animated.ScrollView>
           : <View style={[{ flex: 1 }, pad]}>{head}<View style={[{ flex: 1, paddingHorizontal: S.edge }, style]}>{children}</View></View>}

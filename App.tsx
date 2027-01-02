@@ -12,25 +12,25 @@ import { useFonts } from 'expo-font';
 import { Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { C } from './src/theme';
 import { MS, setReduced } from './src/motion';
-import { RootParams, TabParams } from './src/nav';
+import { RootParams, TabParams, useNav } from './src/nav';
 import { dataOf, useStore } from './src/store';
 import { onSaveError } from './src/lib/persist';
 import { setHaptics } from './src/lib/haptics';
 import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
 import { updateAllWidgets } from './src/widgets/handler';
 import { ErrorBoundary, Trouble } from './src/ui/ErrorBoundary';
+import { AddHost, add } from './src/add/Add';
 import { Island, island } from './src/ui/Island';
+import { SheetHost, useCovered } from './src/ui/Sheet';
 import { NavBar, TABS, TabKey } from './src/ui/NavBar';
 import { tabScene, useTab } from './src/ui/Screen';
 import HomeScreen from './src/screens/HomeScreen';
 import SportScreen from './src/screens/SportScreen';
 import HealthScreen from './src/screens/HealthScreen';
 import EvolutionScreen from './src/screens/EvolutionScreen';
-import PickScreen from './src/screens/PickScreen';
-import EntryScreen from './src/screens/EntryScreen';
 import ActivityScreen from './src/screens/ActivityScreen';
 import DayScreen from './src/screens/DayScreen';
-import WaterScreen, { WaterAddScreen } from './src/screens/WaterScreen';
+import WaterScreen from './src/screens/WaterScreen';
 import SleepScreen from './src/screens/SleepScreen';
 import FaceScreen, { RoutineEditScreen } from './src/screens/FaceScreen';
 import MarkScreen, { RecordsScreen } from './src/screens/MarkScreen';
@@ -59,6 +59,13 @@ function Tabs() {
       <Tab.Screen name="Home" component={T0} /><Tab.Screen name="Sport" component={T1} /><Tab.Screen name="Health" component={T2} /><Tab.Screen name="Evolution" component={T3} />
     </Tab.Navigator>
   );
+}
+
+/** `nival://ajouter` (widgets, rappels) : revient à l’accueil et ouvre la fiche d’ajout par-dessus. */
+function QuickAdd() {
+  const nav = useNav();
+  useEffect(() => { nav.navigate('Tabs', { screen: 'Home' }); const t = setTimeout(() => add('activity'), 260); return () => clearTimeout(t); }, [nav]);
+  return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 }
 
 /* Rappels : reprogrammés quand les données utiles changent et au retour dans l’application. */
@@ -92,7 +99,7 @@ function useWidgets(on: boolean) {
 function Root() {
   const [fonts, fontError] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
   const hydrated = useStore((s) => s.hydrated), loadError = useStore((s) => s.loadError), onboarded = useStore((s) => s.settings.onboarded);
-  const [top, setTop] = useState<keyof RootParams>('Tabs'), tab = useTab((s) => s.index), [typing, setTyping] = useState(false);
+  const [top, setTop] = useState<keyof RootParams>('Tabs'), tab = useTab((s) => s.index), [typing, setTyping] = useState(false), covered = useCovered();
   const ready = (fonts || !!fontError) && hydrated;
   useReminders(hydrated && onboarded);
   useWidgets(hydrated);
@@ -111,17 +118,17 @@ function Root() {
       <NavigationContainer theme={theme} ref={ref} linking={linking} onReady={sync} onStateChange={sync}>
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade', animationDuration: MS.tab }}>
           <Stack.Screen name="Tabs" component={Tabs} />
-          <Stack.Screen name="Pick" component={PickScreen} /><Stack.Screen name="Entry" component={EntryScreen} /><Stack.Screen name="Activity" component={ActivityScreen} />
-          <Stack.Screen name="Day" component={DayScreen} /><Stack.Screen name="Water" component={WaterScreen} /><Stack.Screen name="WaterAdd" component={WaterAddScreen} /><Stack.Screen name="Sleep" component={SleepScreen} /><Stack.Screen name="Face" component={FaceScreen} /><Stack.Screen name="Records" component={RecordsScreen} /><Stack.Screen name="Mark" component={MarkScreen} />
+          <Stack.Screen name="Pick" component={QuickAdd} options={{ animation: 'none' }} /><Stack.Screen name="Activity" component={ActivityScreen} />
+          <Stack.Screen name="Day" component={DayScreen} /><Stack.Screen name="Water" component={WaterScreen} /><Stack.Screen name="Sleep" component={SleepScreen} /><Stack.Screen name="Face" component={FaceScreen} /><Stack.Screen name="Records" component={RecordsScreen} /><Stack.Screen name="Mark" component={MarkScreen} />
           <Stack.Screen name="RoutineEdit" component={RoutineEditScreen} /><Stack.Screen name="Settings" component={SettingsScreen} /><Stack.Screen name="Archives" component={ArchivesScreen} />
         </Stack.Navigator>
       </NavigationContainer>
       </GlassTarget>
-      <NavBar active={active} onGo={go} visible={!typing && (top === 'Tabs' || !!OWNER[top])} />
-      <Island />
+      <NavBar active={active} onGo={go} visible={!typing && !covered && (top === 'Tabs' || !!OWNER[top])} />
+      <AddHost />
     </View>
   );
 }
 export default function App() {
-  return <ErrorBoundary><GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}><SafeAreaProvider><StatusBar style="dark" /><Root /></SafeAreaProvider></GestureHandlerRootView></ErrorBoundary>;
+  return <ErrorBoundary><GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}><SafeAreaProvider><StatusBar style="dark" /><Root /><SheetHost /><Island /></SafeAreaProvider></GestureHandlerRootView></ErrorBoundary>;
 }

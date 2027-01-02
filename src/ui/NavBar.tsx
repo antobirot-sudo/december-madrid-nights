@@ -2,7 +2,6 @@
    La lentille est portée par deux ressorts de raideurs différentes, un par bord : l’écart entre eux l’étire dans le sens du mouvement. */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { LinearGradient as Veil } from 'expo-linear-gradient';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,8 +21,8 @@ export const useNavSpace = () => H + Math.max(12, useSafeAreaInsets().bottom) + 
 function Items({ cell, lit }: { cell: number; lit?: boolean }) {
   return <View style={{ flexDirection: 'row', width: cell * TABS.length, height: H - PAD * 2 }}>{TABS.map((t) => (
     <View key={t.key} style={{ width: cell, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-      <Icon name={t.icon} size={24} color={lit ? C.ink : '#4A5663'} stroke={lit ? 1.8 : 1.5} />
-      <Text allowFontScaling={false} style={{ fontFamily: lit ? F.title : F.medium, fontSize: 11, letterSpacing: 0, color: lit ? C.ink : '#4A5663' }}>{t.label}</Text>
+      <Icon name={t.icon} size={24} color={lit ? C.ink : '#2B3744'} stroke={lit ? 1.8 : 1.5} />
+      <Text allowFontScaling={false} style={{ fontFamily: lit ? F.title : F.medium, fontSize: 11, letterSpacing: 0, color: lit ? C.ink : '#2B3744' }}>{t.label}</Text>
     </View>
   ))}</View>;
 }
@@ -32,7 +31,7 @@ export function NavBar({ active, onGo, visible }: { active: TabKey; onGo: (k: Ta
   const { width } = useWindowDimensions(), insets = useSafeAreaInsets();
   const W = Math.min(width - 32, 460), cell = (W - PAD * 2) / TABS.length, max = cell * (TABS.length - 1), idx = TABS.findIndex((t) => t.key === active), h0 = H - PAD * 2;
   const lead = useSharedValue(idx * cell), trail = useSharedValue(idx * cell), held = useSharedValue(0), lift = useSharedValue(0), dip = useSharedValue(0), over = useSharedValue(idx);
-  const wave = useSharedValue(1), waveX = useSharedValue(0), show = useSharedValue(visible ? 0 : 1);
+  const fx = useSharedValue(0), fy = useSharedValue(0), press = useSharedValue(0), wave = useSharedValue(1), waveX = useSharedValue(0), show = useSharedValue(visible ? 0 : 1);
   const [hover, setHover] = useState(idx);
 
   const to = (x: number) => { 'worklet'; lead.value = spring(x, SPRING.firm); trail.value = spring(x, SPRING.trail); };
@@ -43,9 +42,10 @@ export function NavBar({ active, onGo, visible }: { active: TabKey; onGo: (k: Ta
   const ripple = (x: number) => { 'worklet'; if (reduced.value) return; waveX.value = x; wave.value = 0; wave.value = withTiming(1, { duration: MS.wave + 180, easing: Easing.out(Easing.quad) }); dip.value = 1; dip.value = spring(0, SPRING.smooth); };
   const pan = usePanGesture({
     minDistance: 0,
-    onBegin: (e) => { 'worklet'; held.value = 1; over.value = clamp(Math.floor((e.x - PAD) / cell), 0, TABS.length - 1); if (over.value !== idx) to(over.value * cell); },
+    onBegin: (e) => { 'worklet'; held.value = 1; fx.value = e.x; fy.value = e.y; press.value = spring(reduced.value ? 0 : 1, SPRING.jelly); over.value = clamp(Math.floor((e.x - PAD) / cell), 0, TABS.length - 1); if (over.value !== idx) to(over.value * cell); },
     onUpdate: (e) => {
       'worklet';
+      fx.value = e.x; fy.value = e.y;
       if (Math.abs(e.translationX) < 7 && held.value === 1) return;
       if (held.value !== 2) { held.value = 2; lift.value = spring(1, SPRING.firm); }
       const raw = e.x - PAD - cell / 2, x = raw < 0 ? raw * 0.25 : raw > max ? max + (raw - max) * 0.25 : raw;
@@ -55,7 +55,7 @@ export function NavBar({ active, onGo, visible }: { active: TabKey; onGo: (k: Ta
     onFinalize: (e) => {
       'worklet';
       const i = over.value, again = i === idx && held.value === 1;
-      held.value = 0; lift.value = spring(0, SPRING.smooth);
+      held.value = 0; lift.value = spring(0, SPRING.smooth); press.value = spring(0, SPRING.jelly);
       to(i * cell);
       if (again) ripple(e.x);
       scheduleOnRN(go, i, again);
@@ -75,16 +75,15 @@ export function NavBar({ active, onGo, visible }: { active: TabKey; onGo: (k: Ta
 
   return (
     <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 20 }, bar]}>
-      <Veil pointerEvents="none" colors={['rgba(250,251,254,0)', 'rgba(250,251,254,0.72)', 'rgba(250,251,254,0.96)']} locations={[0, 0.6, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(12, insets.bottom) + H * 0.55 }} />
       <GestureDetector gesture={pan}>
         <View style={{ width: W, height: H, marginBottom: Math.max(12, insets.bottom) }}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H, boxShadow: '0px 14px 34px rgba(23, 42, 64, 0.18), 0px 2px 6px rgba(23, 42, 64, 0.08)' }]} />
-          <Liquid target={APP_GLASS} radius={H / 2} blur={4} bend={32} milk={0.44} />
+          <Liquid target={APP_GLASS} radius={H / 2} blur={2.6} bend={34} milk={0.24} finger={{ x: fx, y: fy, on: press }} swell={9} />
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: H, overflow: 'hidden' }]}><Animated.View style={[{ position: 'absolute', left: 0, top: H / 2 - W / 2, width: W, height: W, borderRadius: W, borderWidth: 22, borderColor: 'rgba(255,255,255,0.85)' }, ring]} /></View>
           <View pointerEvents="none" style={{ position: 'absolute', left: PAD, top: PAD }}><Items cell={cell} /></View>
           {/* lentille : un second verre, plus clair, qui grossit ce qu’il recouvre et porte les icônes actives */}
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, boxShadow: '0px 1px 2px rgba(23,42,64,0.10), 0px 5px 14px rgba(23,42,64,0.17)' }, lens]}>
-            <Liquid target={APP_GLASS} radius={H / 2} blur={1.2} bend={24} zoom={1.16} milk={0.50} shine={1.25} />
+            <Liquid target={APP_GLASS} radius={H / 2} blur={1} bend={26} zoom={1.2} milk={0.46} shine={1.25} finger={null} />
             <View style={[StyleSheet.absoluteFill, { borderRadius: H, overflow: 'hidden' }]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Items cell={cell} lit /></Animated.View></View>
           </Animated.View>
           {/* lecteurs d’écran : quatre vrais onglets, sans gêner le geste */}

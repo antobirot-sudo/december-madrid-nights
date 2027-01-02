@@ -166,6 +166,8 @@ export interface Settings {
   favContainer?: string;
   /** ALPES : atmosphère des écrans */
   mood?: 'auto' | 'glacier' | 'aube';
+  /** transparence du verre ; absent : équilibré */
+  glass?: 'clear' | 'balanced' | 'tinted';
   /** rythme des relevés de performance, en jours */
   checkEvery?: 7 | 14;
 }

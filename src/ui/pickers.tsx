@@ -1,26 +1,27 @@
-/* Sélecteurs réutilisables : durée (Orbit ou Linear), heure, date, saisie directe. */
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+/* Sélecteurs réutilisables : durée, heure, date, saisie directe. */
+import React, { useEffect, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import { SharedValue, useDerivedValue, useSharedValue } from 'react-native-reanimated';
-import { S } from '../theme';
+import { C, F, S } from '../theme';
 import { SPRING, spring } from '../motion';
-import { Ruler } from '../instruments/Ruler';
-import { MONTHS_SHORT, addDays, dateKey, fromMin, longDate, pad, parseKey, toMin } from '../lib/time';
-import { Button, Field, Row, T } from './base';
+import { Capsule } from '../instruments/Capsule';
+import { dur } from '../lib/format';
+import { haptic } from '../lib/haptics';
+import { DAY_SHORT, MONTHS, dateKey, fromMin, longDate, pad, parseKey, toMin, weekdayOf } from '../lib/time';
+import { Arrows, Button, Field, Press, Row, T } from './base';
 import { Clock, Span } from './Digits';
+import { Liquid } from './Liquid';
 import { Sheet } from './Sheet';
 
 export const MAX_MIN = 720;
-/** Sélecteur de durée : valeur en grand, puis la règle. Sert à noter une activité terminée, jamais à lancer un chronomètre. */
-export function Duration({ minutes, onEnd, drift, gap = 20, size }: { minutes: SharedValue<number>; onEnd?: (m: number) => void; drift?: SharedValue<number>; gap?: number; size?: number }) {
-  const { width } = useWindowDimensions(), [typing, setTyping] = useState(false), W = Math.min(width, 480);
+/** Durée d’une activité terminée : ne lance jamais de chronomètre. */
+export function Duration({ minutes, onEnd }: { minutes: SharedValue<number>; onEnd?: (m: number) => void }) {
+  const [typing, setTyping] = useState(false);
   return (
-    <View style={{ alignItems: 'center' }}>
-      <Pressable onPress={() => setTyping(true)} accessibilityRole="button" accessibilityLabel="Durée. Touche pour saisir au clavier" hitSlop={10}><Span value={minutes} size={size ?? Math.min(74, W * 0.185)} /></Pressable>
-      <View style={{ height: gap }} />
-      <Ruler value={minutes} width={W} min={0} max={MAX_MIN} step={10.5} major={5} onEnd={onEnd} label="Règle de durée" drift={drift} />
+    <>
+      <Capsule value={minutes} min={1} max={MAX_MIN} step={5} full={120} onEnd={onEnd} onTap={() => setTyping(true)} label="Durée" text={(v) => dur(v)}><Span value={minutes} size={50} font={F.numReg} /></Capsule>
       <DurationSheet visible={typing} onClose={() => setTyping(false)} value={minutes} onPick={(m) => { minutes.value = spring(m, SPRING.smooth); onEnd?.(m); }} />
-    </View>
+    </>
   );
 }
 const digits = (t: string, max: number, len = 2) => { const v = t.replace(/\D/g, '').slice(0, len); return Number(v) > max ? String(max) : v; };
@@ -37,36 +38,33 @@ export function DurationSheet({ visible, onClose, value, onPick, title = 'Durée
     </Sheet>
   );
 }
-/** Heure : règle par pas de 5 minutes, ou clavier. */
+/** Heure : on glisse sur la capsule, par pas de 5 minutes, ou on l’écrit. */
 export function TimeSheet({ visible, onClose, value, onPick, title, onClear }: { visible: boolean; onClose: () => void; value: string; onPick: (t: string) => void; title: string; onClear?: () => void }) {
-  const { width } = useWindowDimensions(), v = useSharedValue(Math.round(toMin(value) / 5)), min = useDerivedValue(() => Math.max(0, Math.min(287, Math.round(v.value))) * 5), [text, setText] = useState(value), [typed, setTyped] = useState(false);
-  const labels = useMemo(() => Array.from({ length: 48 }, (_, i) => fromMin(i * 30)), []);
-  useEffect(() => { if (visible) { v.value = Math.round(toMin(value) / 5); setText(value); setTyped(false); } }, [visible, value, v]);
+  // le geste avance par crans de 5 minutes, l’affichage reste en minutes
+  const v = useSharedValue(Math.round(toMin(value) / 5)), min = useDerivedValue(() => Math.max(0, Math.min(287, Math.round(v.value))) * 5), [text, setText] = useState('');
+  useEffect(() => { if (visible) { v.value = Math.round(toMin(value) / 5); setText(''); } }, [visible, value, v]);
   const ok = /^([01]?\d|2[0-3])[:h]?([0-5]\d)$/.exec(text.trim());
   return (
-    <Sheet visible={visible} onClose={onClose} title={title} footer={<View style={{ gap: 4 }}><Button label="Valider" disabled={typed && !ok} onPress={() => { onPick(typed && ok ? `${pad(Number(ok[1]))}:${ok[2]}` : fromMin(Math.max(0, Math.min(287, Math.round(v.value))) * 5)); onClose(); }} />{onClear && <Button kind="plain" height={46} label="Retirer l’heure" onPress={() => { onClear(); onClose(); }} />}</View>}>
-      <View style={{ alignItems: 'center', paddingTop: 6 }}><Clock value={min} size={76} /></View>
-      <View style={{ marginHorizontal: -S.edge, marginTop: 14 }}><Ruler value={v} width={Math.min(width, 480)} min={0} max={287} step={17} major={6} labels={labels} onTick={() => setTyped(false)} label={title} /></View>
-      <T v="caps" style={{ marginBottom: 8 }}>Au clavier</T><Field value={typed ? text : ''} placeholder="22:30" onChangeText={(t) => { setTyped(t.length > 0); setText(t); }} keyboardType="numbers-and-punctuation" accessibilityLabel="Heure au clavier" />
+    <Sheet visible={visible} onClose={onClose} title={title} footer={<View style={{ gap: 4 }}><Button label="Valider" disabled={text.length > 0 && !ok} onPress={() => { onPick(ok ? `${pad(Number(ok[1]))}:${ok[2]}` : fromMin(Math.max(0, Math.min(287, Math.round(v.value))) * 5)); onClose(); }} />{onClear && <Button kind="plain" height={46} label="Retirer l’heure" onPress={() => { onClear(); onClose(); }} />}</View>}>
+      <Capsule value={v} min={0} max={287} step={3} full={287} pace={7} label={title} text={(x) => fromMin(x * 5)}><Clock value={min} size={48} /></Capsule>
+      <Field value={text} placeholder="Ou écris-la : 22:30" onChangeText={setText} keyboardType="numbers-and-punctuation" accessibilityLabel="Heure au clavier" style={{ marginTop: 14, textAlign: 'center' }} />
     </Sheet>
   );
 }
-/** Règle des jours. `value` : index depuis `from`. */
-export function useDays(from: string, now: Date, ahead = 3) {
-  return useMemo(() => {
-    const a = parseKey(from), today = Math.round((parseKey(dateKey(now)).getTime() - a.getTime()) / 86400000), n = today + ahead + 1;
-    return { today, labels: Array.from({ length: n }, (_, i) => String(addDays(a, i).getDate())), key: (i: number) => dateKey(addDays(a, i)), index: (k: string) => Math.round((parseKey(k).getTime() - a.getTime()) / 86400000) };
-  }, [from, dateKey(now), ahead]); // eslint-disable-line react-hooks/exhaustive-deps
-}
-export function DateSheet({ visible, onClose, value, onPick, title = 'Date', from, max }: { visible: boolean; onClose: () => void; value: string; onPick: (k: string) => void; title?: string; from?: string; max?: string }) {
-  const { width } = useWindowDimensions(), now = new Date(), days = useDays(from ?? dateKey(addDays(now, -800)), now), v = useSharedValue(days.index(value)), [sel, setSel] = useState(value);
-  useEffect(() => { if (visible) { v.value = days.index(value); setSel(value); } }, [visible, value]); // eslint-disable-line react-hooks/exhaustive-deps
-  const d = parseKey(sel), step = (n: number) => { const t = new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), 28)), i = Math.max(0, Math.min(days.today, days.index(dateKey(t)))); v.value = spring(i, SPRING.smooth); setSel(days.key(i)); };
+/** Date : un mois à la fois, le jour choisi porte la lentille. Les jours à venir ne se choisissent pas. */
+export function DateSheet({ visible, onClose, value, onPick, title = 'Date', max }: { visible: boolean; onClose: () => void; value: string; onPick: (k: string) => void; title?: string; max?: string }) {
+  const last = max ?? dateKey(new Date()), [month, setMonth] = useState(() => parseKey(value)), { width } = useWindowDimensions(), cell = Math.floor((Math.min(width - 20, 520) - S.edge * 2 + 4) / 7);
+  useEffect(() => { if (visible) setMonth(parseKey(value)); }, [visible, value]);
+  const y = month.getFullYear(), m = month.getMonth(), blank = weekdayOf(new Date(y, m, 1)), count = new Date(y, m + 1, 0).getDate(), next = dateKey(new Date(y, m + 1, 1)) <= last, cells = [...Array.from({ length: blank }, () => 0), ...Array.from({ length: count }, (_, i) => i + 1)];
   return (
-    <Sheet visible={visible} onClose={onClose} title={title} footer={<Button label="Valider" onPress={() => { onPick(max && sel > max ? max : sel); onClose(); }} />}>
-      <T v="title" style={{ fontSize: 22, textAlign: 'center', marginTop: 4 }}>{longDate(d)}</T>
-      <View style={{ marginHorizontal: -S.edge, marginTop: 14 }}><Ruler value={v} width={Math.min(width, 480)} min={0} max={days.labels.length - 1} softMax={days.today} step={52} minor={4} major={1} bulb labels={days.labels} onTick={(i) => setSel(days.key(Math.min(i, days.today)))} onEnd={(i) => setSel(days.key(i))} label={title} /></View>
-      <Row style={{ gap: 10, justifyContent: 'center' }}><Button kind="soft" height={44} label={`‹ ${MONTHS_SHORT[(d.getMonth() + 11) % 12]}`} onPress={() => step(-1)} style={{ flex: 1 }} /><Button kind="soft" height={44} label="Aujourd’hui" onPress={() => { v.value = spring(days.today, SPRING.smooth); setSel(days.key(days.today)); }} style={{ flex: 1.3 }} /><Button kind="soft" height={44} label={`${MONTHS_SHORT[(d.getMonth() + 1) % 12]} ›`} onPress={() => step(1)} style={{ flex: 1 }} /></Row>
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}><T v="strong" style={{ fontSize: 17, textTransform: 'capitalize' }}>{MONTHS[m]} {y}</T><Arrows back="Mois précédent" next="Mois suivant" onBack={() => setMonth(new Date(y, m - 1, 1))} onNext={next ? () => setMonth(new Date(y, m + 1, 1)) : undefined} /></Row>
+      <Row>{DAY_SHORT.map((d, i) => <T key={i} v="small" style={{ width: cell, textAlign: 'center', fontSize: 12.5 }}>{d}</T>)}</Row>
+      <Row style={{ flexWrap: 'wrap', minHeight: cell * 6 }}>{cells.map((d, i) => {
+        if (!d) return <View key={`v${i}`} style={{ width: cell, height: cell }} />;
+        const k = dateKey(new Date(y, m, d)), on = k === value, off = k > last;
+        return <Press key={k} disabled={off} onPress={() => { haptic.light(); onPick(k); onClose(); }} label={longDate(parseKey(k))} state={{ selected: on }} glow={null} scale={0.9} style={{ width: cell, height: cell, alignItems: 'center', justifyContent: 'center' }}>{on && <View style={{ position: 'absolute', left: 3, right: 3, top: 3, bottom: 3 }}><Liquid radius={cell} dark bend={14} swell={3} /></View>}<T style={{ fontSize: 16.5, fontFamily: on ? F.medium : F.text, color: on ? C.white : off ? 'rgba(62,76,91,0.38)' : C.ink }}>{d}</T></Press>;
+      })}</Row>
     </Sheet>
   );
 }

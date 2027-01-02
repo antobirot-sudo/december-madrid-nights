@@ -22,6 +22,9 @@ class LiquidModule : Module() {
       Prop("zoom") { view: GlassView, zoom: Float -> view.zoom = zoom }
       Prop("shine") { view: GlassView, shine: Float -> view.shine = shine }
       Prop("tint") { view: GlassView, tint: FloatArray -> view.tint = tint }
+      Prop("glow") { view: GlassView, glow: FloatArray -> view.glow = glow }
+      Prop("touch") { view: GlassView, touch: FloatArray -> if (touch.size >= 3) view.touch = touch }
+      Prop("shapes") { view: GlassView, shapes: FloatArray -> view.shapes = shapes }
       OnViewDidUpdateProps { view: GlassView -> view.refresh() }
     }
   }

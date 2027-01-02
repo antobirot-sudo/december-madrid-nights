@@ -3,6 +3,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSharedValue } from 'react-native-reanimated';
+import { add } from '../add/Add';
 import { C } from '../theme';
 import { useNav } from '../nav';
 import { useStore } from '../store';
@@ -50,7 +51,7 @@ export default function HomeScreen() {
       </Press>
       <View style={{ height: 1, backgroundColor: C.line }} />
       <Row style={{ height: 70 }}>
-        <Press onPress={() => nav.navigate('Sleep', { date: sel })} label={`Sommeil ${sleep ? hm(sleep.minutes) : 'à noter'}`} style={{ flex: 1, height: 62, borderRadius: 18, justifyContent: 'center' }}>
+        <Press onPress={() => (sleep ? nav.navigate('Sleep', { date: sel }) : add('sleep', { date: sel }))} label={`Sommeil ${sleep ? hm(sleep.minutes) : 'à noter'}`} style={{ flex: 1, height: 62, borderRadius: 18, justifyContent: 'center' }}>
           <Row style={{ gap: 6 }}><Icon name="moon" size={15} stroke={1.8} color={C.second} /><T v="small">Sommeil</T></Row>{sleep ? <Roll text={hm(sleep.minutes)} size={26} font="Inter_400Regular" /> : <T style={{ lineHeight: 30 }}>Noter</T>}
         </Press>
         <Press onPress={() => nav.navigate('Water', { date: sel })} label={`Eau ${water(ml, unit)}`} style={{ flex: 1, height: 62, borderRadius: 18, justifyContent: 'center' }}>
@@ -63,7 +64,7 @@ export default function HomeScreen() {
         <Press onPress={() => nav.navigate('Face', { date: sel })} label="Visage" style={{ height: 46, flexDirection: 'row', gap: 8, alignItems: 'center', paddingRight: 24, borderRadius: 14 }}><T>Visage</T></Press>
         <Row style={{ marginRight: -9 }}>{slot1('am')}{slot1('pm')}</Row>
       </Row>
-      <Button label="Ajouter une activité" icon="plus" onPress={() => nav.navigate('Pick', sel === today ? undefined : { date: sel })} style={{ marginTop: 6 }} hint={dayLabel(sel)} />
+      <Button label="Ajouter une activité" icon="plus" onPress={() => add('activity', { date: sel })} style={{ marginTop: 6 }} hint={dayLabel(sel)} />
     </Screen>
   );
 }

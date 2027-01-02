@@ -56,6 +56,7 @@ go sport 02-journal; go sante 03-sante; go evolution 04-evolution; tap "Sommeil"
 go eau 05-eau; tap "+ 250 ml" 1; shot 06-eau-ajoutee; sleep 4; tap "Autre quantité" 5; shot 06b-verre; adb shell input keyevent KEYCODE_BACK; sleep 3
 go sommeil 07-sommeil; go visage 08-visage; go semaine 09-journee; tap "Bilan" 5; shot 09b-bilan; go records 09c-records
 # 3. Saisie complète : choix du sport, règle réellement glissée, effort, enregistrement
+go accueil 10a-accueil; tap "Ajouter une activité" 0; shot 10b-goutte; sleep 4; shot 10c-choix; adb shell input keyevent KEYCODE_BACK; sleep 3; shot 10d-refermee
 go ajouter 10-choix; tap "Musculation" 5; shot 11-saisie
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
 python3 - > turn.sh <<'PY'
@@ -67,9 +68,9 @@ def drag(name,x0,x1,y,mid,end):
     print('adb shell "input motionevent DOWN %d %d'%(x0,y),end='')
     for i in range(1,21): print('; input motionevent MOVE %d %d'%(x0+(x1-x0)*i//20,y),end='')
     print('"'); print('shot',mid); print('adb shell input motionevent UP %d %d'%(x1,y)); print('sleep 2; shot',end)
-r=box('Règle de durée')
-if r: drag('regle',r[0]+(r[2]-r[0])*3//4,r[0]+(r[2]-r[0])//4,(r[1]*2+r[3])//3,'12-regle-en-cours','12b-regle-lachee')
-else: print('echo "INTROUVABLE : règle"')
+r=box('Durée')
+if r: drag('regle',r[0]+(r[2]-r[0])*2//5,r[0]+(r[2]-r[0])*3//5,(r[1]+r[3])//2,'12-duree-en-cours','12b-duree-lachee')
+else: print('echo "INTROUVABLE : durée"')
 e=box('Effort ressenti')
 if e: drag('effort',e[0]+30,e[0]+(e[2]-e[0])*7//10,e[1]+(e[3]-e[1])*47//100,'13-effort-en-cours','13b-effort-lache')
 else: print('echo "INTROUVABLE : effort"')

@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FS from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
+import { DURATIONS, useSports } from '../add/Add';
 import { C, SHADOW } from '../theme';
 import { useNav } from '../nav';
 import { setReduced } from '../motion';
@@ -26,16 +27,15 @@ import { Button, Chip, Field, Item, Press, Row, Section, Segmented, T, Toggle } 
 import { Icon } from '../ui/Icon';
 import { island } from '../ui/Island';
 import { DurationSheet, TimeSheet } from '../ui/pickers';
+import { Liquid } from '../ui/Liquid';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { Screen, useData } from '../ui/Screen';
-import { DURATIONS } from './EntryScreen';
 import { daysText } from './FaceScreen';
-import { useSports } from './PickScreen';
 import { BoxSheet } from './WaterScreen';
 
 export function FavSports() {
   const { all, favs } = useSports(), set = useStore((s) => s.setSettings);
-  return <Row style={{ flexWrap: 'wrap', gap: 10 }}>{all.map((x) => { const on = favs.includes(x); return <Press key={x} onPress={() => { haptic.light(); set({ favSports: on ? favs.filter((y) => y !== x) : [...favs, x].slice(-6) }); }} role="checkbox" state={{ checked: on }} label={x} style={{ width: '30%', flexGrow: 1, height: 96, borderRadius: 22, backgroundColor: on ? C.night : 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: on ? C.night : 'rgba(255,255,255,0.95)', boxShadow: SHADOW.glass, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}><Icon name={iconOf(x)} size={38} color={on ? C.white : C.ink} stroke={1.5} /><T numberOfLines={1} style={{ fontSize: 13.5, color: on ? C.white : C.ink }}>{x}</T></Press>; })}</Row>;
+  return <Row style={{ flexWrap: 'wrap', gap: 10 }}>{all.map((x) => { const on = favs.includes(x); return <Press key={x} onPress={() => { haptic.light(); set({ favSports: on ? favs.filter((y) => y !== x) : [...favs, x].slice(-6) }); }} role="checkbox" state={{ checked: on }} label={x} style={{ width: '30%', flexGrow: 1, height: 96, borderRadius: 22, boxShadow: SHADOW.contact, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }} glow={null}><Liquid radius={22} dark={on} bend={20} milk={on ? undefined : 0.3} swell={6} /><Icon name={iconOf(x)} size={38} color={on ? C.white : C.ink} stroke={1.5} /><T numberOfLines={1} style={{ fontSize: 13.5, color: on ? C.white : C.ink }}>{x}</T></Press>; })}</Row>;
 }
 type Open = 'name' | 'sports' | 'week' | 'water' | 'sleep' | 'boxes' | 'remTime' | 'import' | 'copies' | 'delete' | null;
 const OLD: [string, string, number][] = [[ALPS_BACKUP_KEY, 'Avant Alpes', 12], [ORBIT_BACKUP_KEY, 'Avant Orbit et Linear', 11], [SIGNAL_BACKUP_KEY, 'Avant Signal', 10], [BACKUP_KEY, 'Avant NIVAL', 9]];
@@ -80,7 +80,7 @@ export default function SettingsScreen() {
         <Item title="Routine visage" value={plural(d.routine.filter((r) => r.active).length, 'étape')} onPress={() => nav.navigate('RoutineEdit')} last />
       </Section>
       <Section title="Affichage et sensations">
-        <T v="small" style={{ marginTop: 4, marginBottom: 8 }}>Ambiance visuelle</T><Segmented value={st.mood ?? 'auto'} onChange={(mood) => set({ mood })} options={[{ key: 'auto', label: 'Selon l’écran' }, { key: 'glacier', label: 'Glacier' }, { key: 'aube', label: 'Aube' }]} style={{ marginBottom: 8 }} />
+        <T v="small" style={{ marginTop: 4, marginBottom: 8 }}>Transparence du verre</T><Segmented value={st.glass ?? 'balanced'} onChange={(glass) => set({ glass })} options={[{ key: 'clear', label: 'Clair' }, { key: 'balanced', label: 'Équilibré' }, { key: 'tinted', label: 'Teinté' }]} /><T v="small" style={{ marginTop: 16, marginBottom: 8 }}>Ambiance visuelle</T><Segmented value={st.mood ?? 'auto'} onChange={(mood) => set({ mood })} options={[{ key: 'auto', label: 'Selon l’écran' }, { key: 'glacier', label: 'Glacier' }, { key: 'aube', label: 'Aube' }]} style={{ marginBottom: 8 }} />
         {Sw('Vibrations', st.haptics !== false, (v) => { setHaptics(v); set({ haptics: v }); if (v) haptic.success(); })}
         {Sw('Réduire les animations', !!st.reduceMotion, (v) => { setReduced(v); set({ reduceMotion: v }); }, 'Les valeurs changent sans mouvement')}
         <T v="small" style={{ marginTop: 14, marginBottom: 8 }}>La semaine commence le</T><Segmented value={st.weekStart ?? 0} onChange={(weekStart) => set({ weekStart: weekStart as 0 | 6 })} options={[{ key: 0, label: 'Lundi' }, { key: 6, label: 'Dimanche' }]} />
@@ -118,7 +118,7 @@ export default function SettingsScreen() {
       <DurationSheet visible={short !== null} onClose={() => setShort(null)} title="Raccourci" value={shorts[short ?? 0]} onPick={(m) => set({ durations: shorts.map((x, i) => (i === short ? m : x)) })} />
       <TimeSheet visible={open === 'remTime'} onClose={close} title="Heure du rappel" value={st.sessionReminderTime ?? '20:30'} onPick={(sessionReminderTime) => set({ sessionReminderTime })} />
       <Sheet visible={!!rem && !remClock} onClose={() => setRem(null)} title={isNewR ? 'Nouveau rappel' : 'Modifier le rappel'} footer={<View style={{ gap: 4 }}><Button label="Enregistrer" disabled={!rem?.title.trim() || !rem.days.length} onPress={() => { saveR({ ...rem!, title: rem!.title.trim() }); setRem(null); haptic.success(); }} />{!isNewR && <Button kind="plain" height={46} label="Supprimer" onPress={() => { delR(rem!.id); setRem(null); }} />}</View>}>
-        {rem && <><Field value={rem.title} onChangeText={(title) => setRem({ ...rem, title })} placeholder="Boire un verre, préparer la nuit…" maxLength={60} accessibilityLabel="Texte du rappel" /><Item title="Heure" value={rem.time} onPress={() => setRemClock(true)} last /><Row style={{ justifyContent: 'space-between', marginTop: 8 }}>{DAY_SHORT.map((l, i) => { const on = rem.days.includes(i as Weekday); return <Press key={i} role="checkbox" state={{ checked: on }} label={['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'][i]} scale={0.92} onPress={() => { haptic.light(); setRem({ ...rem, days: on ? rem.days.filter((x) => x !== i) : [...rem.days, i as Weekday] }); }} style={{ width: 44, height: 44, borderRadius: 44, backgroundColor: on ? C.night : C.ice, alignItems: 'center', justifyContent: 'center' }}><T style={{ color: on ? C.white : C.ink }}>{l}</T></Press>; })}</Row></>}
+        {rem && <><Field value={rem.title} onChangeText={(title) => setRem({ ...rem, title })} placeholder="Boire un verre, préparer la nuit…" maxLength={60} accessibilityLabel="Texte du rappel" /><Item title="Heure" value={rem.time} onPress={() => setRemClock(true)} last /><Row style={{ justifyContent: 'space-between', marginTop: 8 }}>{DAY_SHORT.map((l, i) => { const on = rem.days.includes(i as Weekday); return <Press key={i} role="checkbox" state={{ checked: on }} label={['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'][i]} scale={0.92} onPress={() => { haptic.light(); setRem({ ...rem, days: on ? rem.days.filter((x) => x !== i) : [...rem.days, i as Weekday] }); }} style={{ width: 44, height: 44, borderRadius: 44, alignItems: 'center', justifyContent: 'center' }} glow={null}><Liquid radius={22} dark={on} bend={18} milk={on ? undefined : 0.3} swell={5} /><T style={{ color: on ? C.white : C.ink }}>{l}</T></Press>; })}</Row></>}
       </Sheet>
       <TimeSheet visible={remClock} onClose={() => setRemClock(false)} title="Heure du rappel" value={rem?.time ?? '21:00'} onPick={(time) => rem && setRem({ ...rem, time })} />
       <Confirm visible={!!imp} title="Importer" text={imp && (imp.added || imp.notes?.length) ? `${plural(imp.added + (imp.notes?.length ?? 0), 'élément nouveau', 'éléments nouveaux')} à ajouter. Ce que tu as déjà reste inchangé, et les doublons sont ignorés.` : 'Tout ce que contient ce fichier est déjà dans NIVAL.'} action={imp && (imp.added || imp.notes?.length) ? 'Ajouter' : 'Fermer'} onClose={() => setImp(null)} onConfirm={() => (imp && (imp.added || imp.notes?.length) ? applyImport() : setImp(null))} />

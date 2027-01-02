@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, useTone } from '../theme';
+import { add as ask } from '../add/Add';
+
 import { RootParams, useNav } from '../nav';
 import { isReduced } from '../motion';
 import { useStore } from '../store';
@@ -41,7 +42,7 @@ export default function WaterScreen() {
         <View style={{ flex: 1 }}><Roll text={water(total, unit)} size={unit === 'ml' ? 50 : 62} /><T v="small" style={{ fontSize: 15, marginTop: 2 }}>{goal ? (total >= goal ? `Objectif de ${water(goal, unit)} atteint` : `Encore ${water(goal - total, unit)} sur ${water(goal, unit)}`) : day === today ? 'bus aujourd’hui' : 'bus ce jour-là'}</T></View>
         <WaterGauge ml={total} goal={goal} height={tall} />
       </Row>
-      <Row style={{ gap: 12, marginTop: 14 }}><Button label={`+ ${fav.ml} ml`} icon="drop" onPress={pour} style={{ flex: 1 }} /><IconButton name="plus" label="Autre quantité" size={58} icon={24} onPress={() => nav.navigate('WaterAdd', { date: day })} /></Row>
+      <Row style={{ gap: 12, marginTop: 14 }}><Button label={`+ ${fav.ml} ml`} icon="drop" onPress={pour} style={{ flex: 1 }} /><IconButton name="plus" label="Autre quantité" size={58} icon={24} onPress={() => ask('water', { date: day })} /></Row>
       <Section title={day === today ? 'Derniers verres' : 'Verres de la journée'}>
         {log.length === 0 && !total ? <Empty title="Rien de noté" /> : <>{[...log].reverse().map((e, i) => <Item key={e.id} icon="drop" title={clockOf(e.at)} sub={e.label} value={`${e.ml} ml`} last={i === log.length - 1} onPress={() => setEdit(e)} />)}{total - known > 0 && <T v="small" style={{ marginTop: 8 }}>{total - known} ml notés sans horaire.</T>}</>}
       </Section>
@@ -57,27 +58,6 @@ export default function WaterScreen() {
   );
 }
 
-/** Ajout personnalisé : le niveau du verre suit exactement la quantité. */
-export function WaterAddScreen() {
-  const d = useData(), nav = useNav(), { params } = useRoute<RouteProp<RootParams, 'WaterAdd'>>(), { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), today = dateKey(new Date()), day = params?.date ?? today, fav = favContainer(d);
-  const [v, setV] = useState(fav.ml), [at, setAt] = useState(day === today ? fromMin(nowMin()) : '12:00'), [time, setTime] = useState(false), [box, setBox] = useState<WaterContainer | null>(null), [state, setState] = useState<BtnState>('idle');
-  const add = useStore((s) => s.addWater), drop = useStore((s) => s.removeWaterEntry), setBoxes = useStore((s) => s.setContainers), set = useStore((s) => s.setSettings), max = v > 500 ? (v > 1000 ? Math.ceil(v / 500) * 500 : 1000) : 500;
-  const step = (n: number) => { haptic.step(); setV(Math.max(10, Math.min(3000, Math.round((v + n) / 10) * 10))); };
-  const save = () => { if (state !== 'idle') return; setState('success'); const id = add(day, v, d.containers.find((c) => c.ml === v)?.label, atTime(parseKey(day), at).toISOString()); setTimeout(() => { nav.goBack(); island(`+ ${v} ml`, { icon: 'drop', undo: () => drop(day, id) }); }, isReduced() ? 0 : 560); };
-  const H = Math.round(Math.max(230, Math.min(380, height - insets.top - insets.bottom - 448)));
-  return (
-    <Screen back nav={false} gear={false} scene="water" tone="aube" line={0.37} tall={0.96} fadeFrom={0.7} title="Ajouter de l’eau" sub={dayLabel(day)}>
-      <View style={{ alignItems: 'center', marginTop: 6 }}><Roll text={`${v} ml`} size={60} /></View>
-      <View style={{ marginHorizontal: -22 }}><Tumbler ml={v} max={max} width={width} height={H} onDrag={setV} /></View>
-      <Row style={{ justifyContent: 'center', gap: 22, marginTop: 4 }}><IconButton name="minus" label="Moins 10 millilitres" size={58} icon={24} onPress={() => step(-10)} /><Press onPress={() => setTime(true)} label={`Heure ${at}. Modifier`} style={{ height: 50, borderRadius: 50, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="clock" size={18} /><T v="strong">{at}</T></Press><IconButton name="plus" label="Plus 10 millilitres" size={58} icon={24} onPress={() => step(10)} /></Row>
-      <Row style={{ gap: 8, marginTop: 18, flexWrap: 'wrap' }}>{d.containers.slice(0, 7).map((c) => <Chip key={c.id} small label={String(c.ml)} on={c.ml === v} onPress={() => setV(c.ml)} onLongPress={() => setBox(c)} style={{ flexGrow: 1, minWidth: 58, paddingHorizontal: 8 }} />)}<Chip small label="+" onPress={() => setBox({ id: uid(), label: '', ml: v })} style={{ width: 46, paddingHorizontal: 0 }} /></Row>
-      <View style={{ flex: 1, minHeight: 14 }} />
-      <Button label="Ajouter" state={state} onPress={save} />
-      <TimeSheet visible={time} onClose={() => setTime(false)} title="Heure" value={at} onPick={setAt} />
-      <BoxSheet box={box} isNew={!!box && !d.containers.some((c) => c.id === box.id)} fav={fav.id} onClose={() => setBox(null)} onSave={(c, main) => { setBoxes(d.containers.some((x) => x.id === c.id) ? d.containers.map((x) => (x.id === c.id ? c : x)) : [...d.containers, c].sort((a, b) => a.ml - b.ml)); if (main) set({ favContainer: c.id }); setBox(null); setV(c.ml); }} onDelete={(id) => { setBoxes(d.containers.filter((c) => c.id !== id)); setBox(null); }} />
-    </Screen>
-  );
-}
 export function BoxSheet({ box, isNew, fav, onClose, onSave, onDelete }: { box: WaterContainer | null; isNew: boolean; fav: string; onClose: () => void; onSave: (c: WaterContainer, main: boolean) => void; onDelete: (id: string) => void }) {
   const [label, setLabel] = useState(''), [v, setV] = useState('');
   useEffect(() => { if (box) { setLabel(box.label); setV(String(box.ml)); } }, [box]);

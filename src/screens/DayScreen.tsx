@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { RouteProp, useRoute } from '@react-navigation/native';
+import { add } from '../add/Add';
 import { C, S, useTone } from '../theme';
 import { RootParams, useNav } from '../nav';
 import { iconOf } from '../data/sports';
@@ -67,6 +68,6 @@ function Timeline({ day }: { day: string }) {
         <T style={{ flex: 1, marginLeft: 14 }} numberOfLines={1}>{e.title}</T><T v="strong">{e.value}</T>
       </Row>
     </Press>);
-  if (!list.length) return <Glass strong style={{ padding: 18, gap: 14 }}><View><T v="strong">Rien de noté {dayLabel(day).toLowerCase()}</T><T v="small" style={{ marginTop: 4 }}>Ce que tu enregistres apparaît ici, dans l’ordre de ta journée.</T></View><Button label="Ajouter une activité" icon="plus" onPress={() => nav.navigate('Pick', { date: day })} /></Glass>;
+  if (!list.length) return <Glass strong style={{ padding: 18, gap: 14 }}><View><T v="strong">Rien de noté {dayLabel(day).toLowerCase()}</T><T v="small" style={{ marginTop: 4 }}>Ce que tu enregistres apparaît ici, dans l’ordre de ta journée.</T></View><Button label="Ajouter une activité" icon="plus" onPress={() => add('activity', { date: day })} /></Glass>;
   return <Glass strong style={{ marginHorizontal: -S.xs, paddingHorizontal: 14, paddingVertical: 8 }}>{timed.map(row)}{loose.length > 0 && <View style={{ marginTop: timed.length ? 14 : 0 }}><T v="small" style={{ marginBottom: 2 }}>Sans horaire</T>{loose.map(row)}</View>}</Glass>;
 }

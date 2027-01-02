@@ -9,6 +9,10 @@ export const SPRING = {
   firm: { damping: 30, stiffness: 420, mass: 0.8 },
   /** déplacements d’ensemble */
   smooth: { damping: 26, stiffness: 210, mass: 1 },
+  /** gelée : dépasse un peu sa cible puis se pose */
+  jelly: { damping: 13, stiffness: 260, mass: 0.9 },
+  /** ouverture d’une fiche : la goutte s’étire, dépasse, se pose */
+  pour: { damping: 19, stiffness: 185, mass: 1 },
   /** traîne volontairement derrière `firm` : c’est l’écart qui étire le verre */
   trail: { damping: 22, stiffness: 130, mass: 1 },
 } satisfies Record<string, WithSpringConfig>;

@@ -1,13 +1,12 @@
 /* Briques communes : textes, pression, boutons, pastilles, lignes. */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GestureResponderEvent, Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Animated, { SharedValue, useAnimatedStyle, useSharedValue, withRepeat, withTiming, Easing, cancelAnimation } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { C, F, GLASS, R, S, SHADOW, SIZE, useTone } from '../theme';
-import { MS, ease, reduced } from '../motion';
+import { MS, SPRING, ease, reduced, spring } from '../motion';
 import { haptic } from '../lib/haptics';
 import { Icon } from './Icon';
-import { Liquid } from './Liquid';
+import { FingerContext, Liquid } from './Liquid';
 
 /* ───────── Textes ───────── */
 const V: Record<string, TextStyle> = {
@@ -29,22 +28,33 @@ export const lastTouch = { x: 0, y: 0, at: 0 };
 /* ───────── Pression : 97 %, lumière au point de contact, retour progressif ───────── */
 const OUTER = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom', 'zIndex', 'width'] as const;
 export interface PressProps { onPress?: (e: GestureResponderEvent) => void; onLongPress?: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; children?: React.ReactNode; label?: string; role?: 'button' | 'checkbox' | 'radio' | 'link' | 'tab'; state?: { checked?: boolean; selected?: boolean; busy?: boolean }; glow?: string | null; scale?: number; hitSlop?: number; hint?: string }
+/** Rectangle du dernier élément touché : une fiche en sort, puis y retourne. */
+export const lastRect = { x: 0, y: 0, w: 0, h: 0, at: 0 };
 export function Press({ onPress, onLongPress, disabled, style, children, label, role = 'button', state, glow = 'rgba(112, 168, 223, 0.18)', scale = 0.97, hitSlop = 0, hint }: PressProps) {
-  const down = useSharedValue(0), wave = useSharedValue(1), x = useSharedValue(0), y = useSharedValue(0), w = useSharedValue(0);
+  const down = useSharedValue(0), wave = useSharedValue(1), x = useSharedValue(0), y = useSharedValue(0), w = useSharedValue(0), on = useSharedValue(0), box = useRef<React.ComponentRef<typeof View>>(null), at = useRef({ x: 0, y: 0 }).current;
+  const finger = useMemo(() => ({ x, y, on }), [x, y, on]);
   const flat = StyleSheet.flatten(style) ?? {}, outer: Record<string, unknown> = {}, inner: Record<string, unknown> = { ...flat };
   for (const k of OUTER) if (k in inner) { outer[k] = inner[k]; delete inner[k]; }
   const a = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (1 - scale) * down.value }] }));
   const g = useAnimatedStyle(() => ({ opacity: (1 - wave.value) * 0.95, transform: [{ translateX: x.value - w.value }, { translateY: y.value - w.value }, { scale: 0.15 + 0.85 * wave.value }], width: w.value * 2, height: w.value * 2, borderRadius: w.value }));
   return (
     <Animated.View style={[outer as ViewStyle, a]}>
-      <Pressable onPress={onPress} onLongPress={onLongPress} disabled={disabled} hitSlop={hitSlop} delayLongPress={380}
+      <Pressable ref={box} onPress={onPress} onLongPress={onLongPress} disabled={disabled} hitSlop={hitSlop} delayLongPress={380}
         accessibilityRole={role} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: !!disabled, ...state }}
         onLayout={(e) => { w.value = Math.max(e.nativeEvent.layout.width, e.nativeEvent.layout.height); }}
-        onPressIn={(e) => { lastTouch.x = e.nativeEvent.pageX ?? 0; lastTouch.y = e.nativeEvent.pageY ?? 0; lastTouch.at = Date.now(); down.value = ease(1, MS.press); if (glow && !reduced.value) { x.value = e.nativeEvent.locationX ?? 0; y.value = e.nativeEvent.locationY ?? 0; wave.value = 0; wave.value = withTiming(1, { duration: MS.wave, easing: Easing.out(Easing.quad) }); } }}
-        onPressOut={() => { down.value = ease(0, MS.release); }}
+        onPressIn={(e) => {
+          lastTouch.x = e.nativeEvent.pageX ?? 0; lastTouch.y = e.nativeEvent.pageY ?? 0; lastTouch.at = Date.now();
+          const px = lastTouch.x, py = lastTouch.y;
+          // la position est calculée depuis l’élément entier : `locationX` partirait du texte touché
+          box.current?.measureInWindow((rx, ry, rw, rh) => { if (!rw) return; at.x = rx; at.y = ry; x.value = px - rx; y.value = py - ry; Object.assign(lastRect, { x: rx, y: ry, w: rw, h: rh, at: Date.now() }); });
+          down.value = ease(1, MS.press); on.value = spring(reduced.value ? 0 : 1, SPRING.jelly);
+          if (glow && !reduced.value) { wave.value = 0; wave.value = withTiming(1, { duration: MS.wave, easing: Easing.out(Easing.quad) }); }
+        }}
+        onTouchMove={(e) => { x.value = e.nativeEvent.pageX - at.x; y.value = e.nativeEvent.pageY - at.y; }}
+        onPressOut={() => { down.value = spring(0, SPRING.jelly); on.value = spring(0, SPRING.jelly); }}
         style={[inner as ViewStyle, glow ? { overflow: 'hidden' } : null]}>
         {glow ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, backgroundColor: glow }, g]} /> : null}
-        {children}
+        <FingerContext.Provider value={finger}>{children}</FingerContext.Provider>
       </Pressable>
     </Animated.View>
   );
@@ -52,7 +62,7 @@ export function Press({ onPress, onLongPress, disabled, style, children, label, 
 
 /* ───────── Boutons ───────── */
 export type BtnState = 'idle' | 'loading' | 'success' | 'error';
-/** Bouton principal noir, secondaires en verre. À l’enregistrement il se contracte, le texte s’efface et une coche se dessine. */
+/** Bouton principal en verre fumé, secondaires en verre clair. À l’enregistrement il se contracte, le texte s’efface et une coche se dessine. */
 export function Button({ label, onPress, icon, kind = 'dark', state = 'idle', disabled, style, height = SIZE.button, hint }: { label: string; onPress?: () => void; icon?: string; kind?: 'dark' | 'soft' | 'plain' | 'danger'; state?: BtnState; disabled?: boolean; style?: StyleProp<ViewStyle>; height?: number; hint?: string }) {
   const tone = useTone(), off = !!disabled && state === 'idle', dark = (kind === 'dark' && !off) || state === 'success', fg = off ? tone.second : dark ? C.white : kind === 'plain' ? tone.second : C.ink, small = height < 50, busy = state === 'loading' || state === 'success';
   const [w, setW] = useState(0), tight = useSharedValue(0), draw = useSharedValue(0);
@@ -64,9 +74,8 @@ export function Button({ label, onPress, icon, kind = 'dark', state = 'idle', di
     <Press onPress={busy ? undefined : onPress} disabled={disabled} label={state === 'error' ? `Réessayer. ${label}` : label} hint={hint} state={{ busy: state === 'loading' }} glow={null} scale={0.97}
       style={[{ height, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.72 : 1 }, style]}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-        {kind !== 'plain' || busy ? <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, borderRadius: R.pill, overflow: 'visible', backgroundColor: dark ? C.night : undefined, boxShadow: disabled ? undefined : dark ? SHADOW.button : SHADOW.glass }, shape]}>
-          {!dark && <Liquid radius={height / 2} blur={1.5} bend={26} milk={off ? 0.16 : 0.26} />}
-          {dark && <LinearGradient colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0)']} locations={[0, 0.55]} style={[StyleSheet.absoluteFill, { borderRadius: R.pill }]} />}
+        {kind !== 'plain' || busy ? <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, borderRadius: R.pill, overflow: 'visible', boxShadow: disabled ? undefined : dark ? SHADOW.button : SHADOW.glass }, shape]}>
+          <Liquid radius={height / 2} dark={dark} bend={Math.min(28, height * 0.46)} milk={dark ? undefined : off ? 0.14 : 0.22} />
         </Animated.View> : null}
       </View>
       <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: small ? 6 : 10, paddingHorizontal: small ? 10 : 20 }, text]}>
@@ -90,11 +99,11 @@ export function Spinner({ color = C.blue, size = 22 }: { color?: string; size?: 
 }
 export function IconButton({ name, onPress, label, size = 44, color = C.ink, bg = GLASS.fill, icon = 21 }: { name: string; onPress?: () => void; label: string; size?: number; color?: string; bg?: string; icon?: number }) {
   const bare = bg === 'transparent', dark = bg === C.night, liquid = bg === GLASS.fill || bg === C.white;
-  return <Press onPress={onPress} label={label} scale={0.95} hitSlop={Math.max(0, (48 - size) / 2)} style={{ width: size, height: size, borderRadius: size, backgroundColor: liquid ? undefined : bg, boxShadow: bare ? undefined : dark ? SHADOW.button : SHADOW.glass, alignItems: 'center', justifyContent: 'center' }} glow={liquid ? null : undefined}>{liquid && <Liquid radius={size / 2} blur={0.8} bend={size * 0.46} zoom={1.1} milk={0.20} shine={1.1} />}<Icon name={name} size={icon} color={dark ? C.white : color} stroke={1.6} /></Press>;
+  return <Press onPress={onPress} label={label} scale={0.95} hitSlop={Math.max(0, (48 - size) / 2)} style={{ width: size, height: size, borderRadius: size, backgroundColor: liquid || dark ? undefined : bg, boxShadow: bare ? undefined : dark ? SHADOW.button : SHADOW.glass, alignItems: 'center', justifyContent: 'center' }} glow={null}>{(liquid || dark) && <Liquid radius={size / 2} dark={dark} blur={0.6} bend={size * 0.46} zoom={1.1} milk={dark ? undefined : 0.12} shine={1.1} swell={6} />}<Icon name={name} size={icon} color={dark ? C.white : color} stroke={1.6} /></Press>;
 }
 /** Surface en verre posée sur le paysage. */
 export function Glass({ children, style, strong }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; strong?: boolean }) {
-  return <View style={[{ borderRadius: R.lg, boxShadow: SHADOW.glass }, style]}><Liquid radius={(StyleSheet.flatten(style)?.borderRadius as number) ?? R.lg} blur={strong ? 7 : 3.5} bend={28} milk={strong ? 0.52 : 0.32} />{children}</View>;
+  return <View style={[{ borderRadius: R.lg, boxShadow: SHADOW.glass }, style]}><Liquid radius={(StyleSheet.flatten(style)?.borderRadius as number) ?? R.lg} blur={strong ? 5 : 2.2} bend={30} milk={strong ? 0.42 : 0.22} swell={5} />{children}</View>;
 }
 /** Deux flèches dans une même capsule : navigation dans le temps, distincte du bouton Retour. */
 export function Arrows({ back, next, onBack, onNext }: { back: string; next: string; onBack: () => void; onNext?: () => void }) {
@@ -109,8 +118,8 @@ export function Arrows({ back, next, onBack, onNext }: { back: string; next: str
 export function Chip({ label, on, onPress, onLongPress, style, icon, small }: { label: string; on?: boolean; onPress?: () => void; onLongPress?: () => void; style?: StyleProp<ViewStyle>; icon?: string; small?: boolean }) {
   return (
     <Press onPress={() => { haptic.light(); onPress?.(); }} onLongPress={onLongPress} label={label} state={{ selected: !!on }} glow={null} hitSlop={4}
-      style={[{ height: small ? 38 : 44, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: on ? C.night : undefined, boxShadow: on ? SHADOW.button : SHADOW.glass, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 }, style]}>
-      {!on && <Liquid radius={small ? 19 : 22} blur={1.2} bend={small ? 16 : 20} milk={0.30} />}
+      style={[{ height: small ? 38 : 44, paddingHorizontal: 16, borderRadius: R.pill, boxShadow: on ? SHADOW.button : SHADOW.glass, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 }, style]}>
+      <Liquid radius={small ? 19 : 22} dark={on} bend={small ? 16 : 20} milk={on ? undefined : 0.22} swell={6} />
       {icon && <Icon name={icon} size={18} color={on ? C.white : C.ink} />}
       <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontFamily: F.text, fontSize: small ? 14.5 : 15.5, color: on ? C.white : C.ink }}>{label}</Text>
     </Press>
@@ -124,8 +133,8 @@ export function Segmented<K extends string | number>({ value, options, onChange,
   const a = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ height: 48, borderRadius: R.pill, boxShadow: SHADOW.glass, padding: 3, flexDirection: 'row' }, style]}>
-      <Liquid radius={24} blur={1.5} bend={22} milk={0.22} />
-      {cell > 0 && <Animated.View style={[{ position: 'absolute', left: 3, top: 3, bottom: 3, width: cell, borderRadius: R.pill, backgroundColor: 'rgba(255,255,255,0.92)', borderWidth: 1, borderColor: '#FFFFFF', boxShadow: SHADOW.lens }, a]} />}
+      <Liquid radius={24} blur={1.2} bend={22} milk={0.16} />
+      {cell > 0 && <Animated.View style={[{ position: 'absolute', left: 3, top: 3, bottom: 3, width: cell, borderRadius: R.pill, boxShadow: '0px 1px 2px rgba(23,42,64,0.10), 0px 4px 12px rgba(23,42,64,0.16)' }, a]}><Liquid radius={21} blur={0.8} bend={18} zoom={1.1} milk={0.52} shine={1.2} /></Animated.View>}
       {options.map((o) => <Pressable key={o.key} accessibilityRole="tab" accessibilityState={{ selected: o.key === value }} accessibilityLabel={o.label} onPress={() => { if (o.key !== value) { haptic.light(); onChange(o.key); } }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text numberOfLines={1} style={{ fontFamily: o.key === value ? F.medium : F.text, fontSize: 14.5, color: o.key === value ? C.ink : tone.second }}>{o.label}</Text></Pressable>)}
     </View>
   );
@@ -170,6 +179,6 @@ export function Item({ title, sub, value, icon, right, onPress, last, tall, labe
 }
 export function Field({ style, ...p }: TextInputProps) {
   const [f, setF] = useState(false);
-  return <TextInput placeholderTextColor={C.steel} selectionColor={C.blue} {...p} onFocus={(e) => { setF(true); p.onFocus?.(e); }} onBlur={(e) => { setF(false); p.onBlur?.(e); }} style={[{ minHeight: 52, borderRadius: R.md, backgroundColor: 'rgba(255,255,255,0.72)', borderWidth: 1.2, borderColor: f ? C.alpine : C.line, paddingHorizontal: 16, fontFamily: F.text, fontSize: 16.5, color: C.ink }, style]} />;
+  return <TextInput placeholderTextColor="rgba(62,76,91,0.62)" selectionColor={C.blue} {...p} onFocus={(e) => { setF(true); p.onFocus?.(e); }} onBlur={(e) => { setF(false); p.onBlur?.(e); }} style={[{ minHeight: 52, borderRadius: R.md, backgroundColor: 'rgba(255,255,255,0.72)', borderWidth: 1.2, borderColor: f ? C.alpine : C.line, paddingHorizontal: 16, fontFamily: F.text, fontSize: 16.5, color: C.ink }, style]} />;
 }
 export function Empty({ title, text }: { title: string; text?: string }) { return <View style={{ paddingVertical: 22 }}><T v="strong">{title}</T>{text ? <T v="small" style={{ marginTop: 4 }}>{text}</T> : null}</View>; }

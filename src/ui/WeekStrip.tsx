@@ -14,14 +14,14 @@ import { DAY_NAME, DAY_SHORT, dateKey, weekdayOf } from '../lib/time';
 const H = 70, PAD = 5;
 export function WeekStrip({ days, value, today, marked, onPick, drift }: { days: Date[]; value: string; today: string; marked: Set<string>; onPick: (k: string) => void; drift?: SharedValue<number> }) {
   const [w, setW] = useState(0), cell = (w - PAD * 2) / 7, keys = days.map(dateKey), i = Math.max(0, keys.indexOf(value)), last = Math.max(0, keys.filter((k) => k <= today).length - 1);
-  const lead = useSharedValue(i * 48), trail = useSharedValue(i * 48), cur = useSharedValue(i), lift = useSharedValue(0), dx = useSharedValue(0), bad = useSharedValue(0);
+  const lead = useSharedValue(i * 48), trail = useSharedValue(i * 48), cur = useSharedValue(i), lift = useSharedValue(0), dx = useSharedValue(0), fx = useSharedValue(0), fy = useSharedValue(0), bad = useSharedValue(0);
   const to = (x: number) => { 'worklet'; lead.value = spring(x, SPRING.firm); trail.value = spring(x, SPRING.trail); };
   useEffect(() => { if (w) { if (!lead.value && !trail.value && i) { lead.value = i * cell; trail.value = i * cell; } else to(i * cell); } cur.value = i; if (drift) drift.value = spring((3 - i) * 1.9, SPRING.trail); }, [i, w]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (n: number) => { haptic.light(); onPick(keys[n]); };
   const pan = usePanGesture({
     minDistance: 0, failOffsetY: [-16, 16],
-    onBegin: () => { 'worklet'; dx.value = 0; bad.value = 0; lift.value = spring(1, SPRING.firm); },
-    onUpdate: (e) => { 'worklet'; dx.value = Math.max(dx.value, Math.abs(e.translationX)); bad.value = Math.abs(e.translationY); const x = clamp(e.x - PAD - cell / 2, -4, last * cell + 4), n = clamp(Math.round(x / cell), 0, last); if (Math.abs(e.translationX) > 6) { lead.value = spring(x, SPRING.firm); trail.value = spring(x, SPRING.trail); if (n !== cur.value) { cur.value = n; scheduleOnRN(pick, n); } } },
+    onBegin: (e) => { 'worklet'; fx.value = e.x; fy.value = e.y; dx.value = 0; bad.value = 0; lift.value = spring(1, SPRING.firm); },
+    onUpdate: (e) => { 'worklet'; fx.value = e.x; fy.value = e.y; dx.value = Math.max(dx.value, Math.abs(e.translationX)); bad.value = Math.abs(e.translationY); const x = clamp(e.x - PAD - cell / 2, -4, last * cell + 4), n = clamp(Math.round(x / cell), 0, last); if (Math.abs(e.translationX) > 6) { lead.value = spring(x, SPRING.firm); trail.value = spring(x, SPRING.trail); if (n !== cur.value) { cur.value = n; scheduleOnRN(pick, n); } } },
     onFinalize: (e) => { 'worklet'; lift.value = spring(0, SPRING.smooth); if (e.canceled || bad.value > 14) { to(cur.value * cell); return; } const n = clamp(Math.floor((e.x - PAD) / cell), 0, 6); if (dx.value <= 6 && n <= last && n !== cur.value) { cur.value = n; scheduleOnRN(pick, n); } to(cur.value * cell); },
   });
   const lens = useAnimatedStyle(() => { const a = Math.min(lead.value, trail.value), s = Math.abs(lead.value - trail.value), t = Math.min(6, s * 0.08) - lift.value * 2; return { left: PAD + a - lift.value * 2, width: cell + s + lift.value * 4, top: PAD + t, bottom: PAD + t }; }, [cell]);
@@ -35,11 +35,11 @@ export function WeekStrip({ days, value, today, marked, onPick, drift }: { days:
   return (
     <GestureDetector gesture={pan}>
       <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: H, borderRadius: H, boxShadow: SHADOW.glass }}>
-        <Liquid radius={H / 2} blur={2.5} bend={28} milk={0.44} />
+        <Liquid radius={H / 2} blur={1.6} bend={30} milk={0.34} finger={{ x: fx, y: fy, on: lift }} swell={8} />
         {w > 0 && <>
           <View pointerEvents="none" style={{ position: 'absolute', left: PAD, top: PAD }}><Row /></View>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, overflow: 'hidden', backgroundColor: 'rgba(253,254,255,0.95)' }, lens]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Row lit /></Animated.View></Animated.View>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, borderWidth: 1, borderColor: '#FFFFFF', boxShadow: `0px 5px 14px rgba(23,42,64,0.16), ${SHADOW.lens}` }, lens]} />
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, boxShadow: '0px 1px 2px rgba(23,42,64,0.10), 0px 5px 14px rgba(23,42,64,0.17)' }, lens]}><Liquid radius={H / 2} blur={1} bend={22} zoom={1.15} milk={0.55} shine={1.2} finger={null} /></Animated.View>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, overflow: 'hidden' }, lens]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Row lit /></Animated.View></Animated.View>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { flexDirection: 'row', paddingHorizontal: PAD }]}>{days.map((d, n) => <View key={n} accessible accessibilityRole="tab" accessibilityLabel={`${DAY_NAME[weekdayOf(d)]} ${d.getDate()}${marked.has(keys[n]) ? ', activité notée' : ''}`} accessibilityState={{ selected: n === i, disabled: n > last }} accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => n <= last && pick(n)} style={{ flex: 1 }} />)}</View>
         </>}
       </View>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { add as ask } from '../add/Add';
 import { C, useTone } from '../theme';
 import { useNav } from '../nav';
 import { useStore } from '../store';
@@ -29,7 +30,7 @@ export default function HealthScreen() {
     <Screen scene="dawn" tone="aube" line={0.30} tall={0.8} fadeFrom={0.5} title="Santé" sub={longDate(now)}>
       <View style={{ flex: 1, minHeight: Math.max(150, height * 0.235) }} />
       <View style={{ gap: 12 }}>
-        <Press onPress={() => nav.navigate('Sleep')} glow={null} scale={0.98} label={`Sommeil, ${sleep ? hm(sleep.minutes) : 'à noter'}. Ouvrir`}><Glass style={{ padding: 18 }}>
+        <Press onPress={() => (sleep ? nav.navigate('Sleep') : ask('sleep'))} glow={null} scale={0.98} label={`Sommeil, ${sleep ? hm(sleep.minutes) : 'à noter'}. Ouvrir`}><Glass style={{ padding: 18 }}>
           <Head icon="moon" title="Sommeil" />
           <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>{sleep ? <Roll text={hm(sleep.minutes)} size={42} /> : <T v="sub" style={{ lineHeight: 48 }}>Noter ma nuit</T>}{sleep?.bed && sleep.wake ? <T v="small" style={{ marginBottom: 9 }}>{sleep.bed} – {sleep.wake}</T> : null}</Row>
           <View style={{ height: 8, borderRadius: 8, backgroundColor: 'rgba(95,116,190,0.14)', marginTop: 8 }}>{n1 > n0 ? <View style={{ position: 'absolute', left: `${n0 * 100}%`, width: `${(n1 - n0) * 100}%`, top: 0, bottom: 0, borderRadius: 8, overflow: 'hidden' }}><LinearGradient colors={['#8FA3E3', '#C9B8E4', '#FFCBA8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /></View> : null}</View>

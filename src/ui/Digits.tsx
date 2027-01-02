@@ -43,18 +43,18 @@ function ClockColumn({ value, col, ...p }: { value: SharedValue<number>; col: 0 
   return <Column pos={pos} base={base} {...p} />;
 }
 
-/** « 1 h 15 min » piloté directement par le geste. Les heures s’effacent sous une heure, sans à-coup. */
+/** « 45 min », puis « 1 h 15 », piloté directement par le geste. Les heures s’effacent sous une heure, sans à-coup. */
 export function Span({ value, size, color = C.ink, font = F.num }: { value: SharedValue<number>; size: number; color?: string; font?: string }) {
   const p = { size, color, font }, w = Math.round(size * WIDE), unit = size * 0.36, hours = w + unit * 0.72 + size * 0.36, box = Math.round(size * TALL);
   const h = useDerivedValue(() => (Math.round(value.value) >= 60 ? 1 : 0)), ten = useDerivedValue(() => (Math.round(value.value) >= 600 ? 1 : 0)), o = useSharedValue(h.value), d = useSharedValue(ten.value);
   useAnimatedReaction(() => h.value, (v, q) => { if (q !== null && v !== q) o.value = ease(v, MS.digits); });
   useAnimatedReaction(() => ten.value, (v, q) => { if (q !== null && v !== q) d.value = ease(v, MS.digits); });
-  const hs = useAnimatedStyle(() => ({ width: (hours + d.value * w) * o.value, opacity: o.value })), ts = useAnimatedStyle(() => ({ width: w * d.value, opacity: d.value }));
+  const hs = useAnimatedStyle(() => ({ width: (hours + d.value * w) * o.value, opacity: o.value })), ts = useAnimatedStyle(() => ({ width: w * d.value, opacity: d.value })), ms = useAnimatedStyle(() => ({ width: unit * 2.3 * (1 - o.value), opacity: 1 - o.value }));
   const Unit = ({ t }: { t: string }) => <Text allowFontScaling={false} style={{ fontFamily: F.text, fontSize: unit, lineHeight: box, color, includeFontPadding: false, marginLeft: size * 0.07, transform: [{ translateY: size * 0.215 }] }}>{t}</Text>;
   return (
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', height: box, alignItems: 'center' }}>
       <Animated.View style={[{ overflow: 'hidden', height: box }, hs]}><View style={{ flexDirection: 'row', width: hours + w }}><Animated.View style={[{ overflow: 'hidden' }, ts]}><ClockColumn value={value} col={0} {...p} /></Animated.View><ClockColumn value={value} col={1} {...p} /><Unit t="h" /></View></Animated.View>
-      <ClockColumn value={value} col={2} {...p} /><ClockColumn value={value} col={3} {...p} /><Unit t="min" />
+      <ClockColumn value={value} col={2} {...p} /><ClockColumn value={value} col={3} {...p} /><Animated.View style={[{ overflow: 'hidden' }, ms]}><View style={{ width: unit * 2.3 }}><Unit t="min" /></View></Animated.View>
     </View>
   );
 }
