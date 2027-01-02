@@ -33,7 +33,7 @@ import re
 m=re.search(r'class=\"android.widget.EditText\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',open('ui.xml',encoding='utf8').read())
 if m: a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)")
   if [ -n "$xy" ]; then adb shell input tap $xy; else echo "INTROUVABLE : champ"; fi; sleep 2; }
-type_in() { field; adb shell input text "$1"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; }
+type_in() { field; adb shell input text "$1"; sleep 2; adb shell input keyevent KEYCODE_ENTER; sleep 3; }
 open_app() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep "${1:-25}"; alive "ouverture"; }
 # Taille du Galaxy A36 (384 dp de large), en demi-définition car l'émulateur calcule l'image sans carte graphique
 adb shell wm size 540x1170; adb shell wm density 225; adb shell settings put secure immersive_mode_confirmations confirmed
