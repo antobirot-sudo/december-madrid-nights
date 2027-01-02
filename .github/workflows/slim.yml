@@ -1,0 +1,23 @@
+name: Version allégée
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version publiée à alléger
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  slim:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release download "$TAG" -p NIVAL.apk
+      - run: bash scripts/slim.sh NIVAL.apk NIVAL-A36.apk
+      - run: gh release upload "$TAG" NIVAL-A36.apk --clobber

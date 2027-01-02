@@ -110,9 +110,14 @@ jobs:
     needs: smoke
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: NIVAL
+
+      - name: Version allégée pour le Galaxy A36
+        run: bash scripts/slim.sh NIVAL.apk NIVAL-A36.apk
 
       - name: Publier dans « Releases »
         uses: softprops/action-gh-release@v2
@@ -120,7 +125,9 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: NIVAL · build ${{ github.run_number }}
           body: |
-            APK à installer sur ton Samsung. Ouvre cette page depuis le téléphone et touche **NIVAL.apk**.
+            APK à installer sur ton Samsung. Ouvre cette page depuis le téléphone et touche **NIVAL-A36.apk** (NIVAL.apk contient en plus le code d'autres téléphones).
             Les mises à jour s'installent par-dessus la version précédente : tes données sont conservées.
-          files: NIVAL.apk
+          files: |
+            NIVAL-A36.apk
+            NIVAL.apk
           make_latest: true
