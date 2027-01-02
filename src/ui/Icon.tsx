@@ -46,7 +46,7 @@ const SPORT: Record<string, string> = {
 export function Icon({ name, size = 24, color = C.ink, stroke = 1.6, fill = 'none' }: { name: string; size?: number; color?: string; stroke?: number; fill?: string }) {
   const sport = SPORT[name], box = sport ? 32 : 24;
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} fill={fill}>
+    <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} fill={fill} style={{ position: 'relative' }}>
       <Path d={sport ?? UI[name] ?? UI.more} stroke={color} strokeWidth={name === 'more' ? stroke * 1.7 : (stroke * box) / 24 / (sport ? 1.15 : 1)} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );

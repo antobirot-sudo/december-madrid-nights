@@ -26,7 +26,14 @@ PY
   if [ -n "$xy" ]; then adb shell input tap $xy; else echo "INTROUVABLE : $1"; fi; sleep "${2:-4}"; alive "$1"
 }
 go() { adb shell am start -a android.intent.action.VIEW -d "nival://$1" $PKG >/dev/null; sleep 6; alive "$1"; shot "$2"; }
-type_in() { tap "$1" 2; adb shell input text "$2"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; }
+# le titre de l'étape porte le même texte que le champ : on vise le champ de saisie lui-même
+field() { local xy; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+  xy=$(python3 -c "
+import re
+m=re.search(r'class=\"android.widget.EditText\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',open('ui.xml',encoding='utf8').read())
+if m: a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)")
+  if [ -n "$xy" ]; then adb shell input tap $xy; else echo "INTROUVABLE : champ"; fi; sleep 2; }
+type_in() { field; adb shell input text "$1"; sleep 2; adb shell input keyevent KEYCODE_BACK; sleep 2; }
 open_app() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep "${1:-25}"; alive "ouverture"; }
 # Taille du Galaxy A36 (384 dp de large), en demi-définition car l'émulateur calcule l'image sans carte graphique
 adb shell wm size 540x1170; adb shell wm density 225; adb shell settings put secure immersive_mode_confirmations confirmed
@@ -35,7 +42,7 @@ adb logcat -c
 # 1. Ancienne version avec des données, si elle est fournie : la mise à jour doit tout retrouver
 if [ -f ancienne.apk ]; then
   adb install -r ancienne.apk; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-  open_app 35; tap "Commencer" 4; type_in "Ton prénom" Antony; for _ in 1 2 3 4 5 6; do tap "Continuer" 3; done; tap "Entrer dans NIVAL" 7
+  open_app 35; tap "Commencer" 4; type_in Antony; for _ in 1 2 3 4 5 6; do tap "Continuer" 3; done; tap "Entrer dans NIVAL" 7
   go ajouter 00a-ancienne-choix; tap "Musculation" 5; tap "Enregistrer" 7; shot 00b-ancienne-activite
   go eau 00c-ancienne-eau; tap "+ 250 ml" 3; tap "+ 250 ml" 4; shot 00d-ancienne-eau
   adb shell input keyevent KEYCODE_HOME; sleep 5
@@ -44,7 +51,7 @@ fi
 adb install -r NIVAL.apk || exit 1
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 open_app 35; shot 01-accueil
-if [ ! -f ancienne.apk ]; then tap "Commencer" 4; type_in "Ton prénom" Antony; tap "Continuer" 4; tap "Entrer dans NIVAL" 6; fi
+if [ ! -f ancienne.apk ]; then tap "Commencer" 5; type_in Antony; tap "Continuer" 4; tap "Entrer dans NIVAL" 6; fi
 go sport 02-journal; go sante 03-sante; go evolution 04-evolution; tap "Sommeil" 4; shot 04b-evolution-sommeil
 go eau 05-eau; tap "+ 250 ml" 1; shot 06-eau-ajoutee; sleep 4; tap "Autre quantité" 5; shot 06b-verre; adb shell input keyevent KEYCODE_BACK; sleep 3
 go sommeil 07-sommeil; go visage 08-visage; go semaine 09-journee; tap "Bilan" 5; shot 09b-bilan; go records 09c-records

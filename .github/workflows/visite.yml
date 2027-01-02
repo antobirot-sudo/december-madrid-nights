@@ -1,0 +1,60 @@
+name: Visite de l'application
+# Rejoue la visite complète dans l'émulateur sur un APK déjà compilé, sans le recompiler.
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: 'Numéro interne de la compilation', required: true }
+permissions: { contents: write, actions: read }
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Récupérer l'APK à visiter
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh run download ${{ inputs.run }} -n NIVAL -D .
+
+      # Dernière version publiée avant « Alpes » : sert à vérifier que la mise à jour garde les données
+      - name: Récupérer l'ancienne version
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.0.32 -p NIVAL.apk -O ancienne.apk
+
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Démarrage dans l'émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            bash scripts/smoke.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test
+          path: |
+            shots/
+            logcat.txt
+
+      # Captures de la version (installation neuve, aucune donnée personnelle), sur une branche séparée.
+      - name: Déposer les captures
+        if: always()
+        continue-on-error: true
+        run: |
+          cd shots && git init -q -b captures
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Captures du build ${{ inputs.run }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" captures
+
