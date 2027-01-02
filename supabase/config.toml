@@ -1,5 +1,0 @@
-project_id = "nival"
-[auth]
-enable_signup = false
-[functions.echo]
-verify_jwt = true

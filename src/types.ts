@@ -147,6 +147,21 @@ export interface Settings {
   signalIntro?: boolean;
   bedGoal?: string;
   wakeGoal?: string;
+  /** ORBIT & LINEAR */
+  picker?: 'orbit' | 'linear';
+  /** raccourcis de durée, en minutes */
+  durations?: number[];
+  /** objectif personnel de sport par semaine, en minutes ; absent = aucun objectif */
+  weekGoalMin?: number;
+  /** objectif personnel de sommeil, en minutes ; absent = aucun objectif */
+  sleepGoalMin?: number;
+  /** 0 = lundi, 6 = dimanche */
+  weekStart?: 0 | 6;
+  favSports?: string[];
+  waterUnit?: 'L' | 'ml';
+  loadUnit?: 'kg' | 'lb';
+  /** contenant du bouton principal */
+  favContainer?: string;
 }
 
 export type SceneName = 'dawn' | 'day' | 'evening' | 'night' | 'cafe';
@@ -235,3 +250,8 @@ export interface EchoConversation { id: string; title: string; createdAt: string
 export interface EchoSettings { enabled: boolean; memory: boolean; shareSensitive: boolean; url?: string; key?: string }
 export interface EchoState { settings: EchoSettings; memories: EchoMemory[]; conversations: EchoConversation[]; ledger: Record<string, { at: string; result: string }> }
 export interface HealthNote { id: string; date: string; kind: string; text: string }
+
+/* ───────── NIVAL · ORBIT & LINEAR ───────── */
+export interface RoutineStep { id: string; name: string; slot: 'am' | 'pm'; days: Weekday[]; active: boolean }
+/** Gestes faits un jour ; `am` et `pm` : [faits, prévus] au moment de la saisie */
+export interface RoutineDay { done: string[]; am?: [number, number]; pm?: [number, number] }

@@ -6,16 +6,20 @@ import { DEFAULT_REWARDS } from './data/advent';
 import { DEFAULT_PROGRAM } from './data/nival';
 import { AppData, adventPoints, emptyLog } from './lib/logic';
 import { toNival } from './lib/migrate';
-import { EchoConversation, EchoMemory, EchoSettings, Experiment, Reminder, SkinDay, SkinProduct, WaterContainer, DayLog, DayOverride, Goal, Meal, Measure, Mode, PlanExercise, ProgramDay, RecordDef, RecordEntry, Recovery, Settings, SleepEntry, WorkoutEntry } from './types';
+import { toOrbit } from './lib/orbit';
+import { storage } from './lib/persist';
+import { DEFAULT_ROUTINE, withSteps } from './lib/routine';
+import { Mode, RecordDef, RecordEntry, Reminder, RoutineStep, Settings, SleepEntry, WaterContainer, WaterEntry, WorkoutEntry } from './types';
 import { dateKey, uid } from './lib/time';
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 export const BACKUP_KEY = 'nival-backup-before-v10';
 export const SIGNAL_BACKUP_KEY = 'nival-backup-before-signal';
+export const ORBIT_BACKUP_KEY = 'nival-backup-before-orbit';
 export const STORE_KEY = 'december-madrid-nights';
+export const VERSION = 12;
 
 export const DEFAULT_CONTAINERS: WaterContainer[] = [{ id: 'c150', label: 'Petit verre', ml: 150 }, { id: 'c250', label: 'Verre', ml: 250 }, { id: 'c330', label: 'Canette', ml: 330 }, { id: 'c500', label: 'Gourde', ml: 500 }];
-export const DEFAULT_PRESETS = [30, 45, 60, 90, 120, 180, 300];
 
 /** Copie de sécurité écrite une seule fois : un import ne peut pas la remplacer. */
 function backupOnce(key: string, state: unknown) {
@@ -24,7 +28,9 @@ function backupOnce(key: string, state: unknown) {
 }
 
 export const initialData = (): AppData => ({
-  settings: { ...clone(DEFAULT_SETTINGS), sheetAuto: false, sessionReminder: false, sessionReminderTime: '17:30', adventReminder: true },
+  settings: { ...clone(DEFAULT_SETTINGS), sheetAuto: false, sessionReminder: false, sessionReminderTime: '20:30', adventReminder: false },
+  routine: clone(DEFAULT_ROUTINE),
+  routineLog: {},
   program: clone(DEFAULT_PROGRAM),
   groupEx: {},
   overrides: {},
@@ -42,7 +48,7 @@ export const initialData = (): AppData => ({
   skin: { products: [], days: {} },
   reminders: [],
   experiments: [],
-  timerPresets: [...DEFAULT_PRESETS],
+  timerPresets: [],
   echo: { settings: { enabled: false, memory: true, shareSensitive: false }, memories: [], conversations: [], ledger: {} },
   workouts: [],
   advent: {},
@@ -63,93 +69,58 @@ export const initialData = (): AppData => ({
   prs: [],
 });
 
-const KEYS: (keyof AppData)[] = ['settings', 'program', 'groupEx', 'overrides', 'recordDefs', 'recordEntries', 'sleep', 'goals', 'measures', 'hydration', 'meals', 'recovery', 'reports', 'waterLog', 'containers', 'skin', 'reminders', 'experiments', 'timerPresets', 'echo', 'workouts', 'advent', 'adventOpened', 'rewards', 'redemptions', 'face', 'disciplines', 'modes', 'sessions', 'habits', 'logs', 'shopping', 'journal', 'sheetRows', 'sheetSync', 'boxing', 'prs'];
+const KEYS: (keyof AppData)[] = ['settings', 'routine', 'routineLog', 'program', 'groupEx', 'overrides', 'recordDefs', 'recordEntries', 'sleep', 'goals', 'measures', 'hydration', 'meals', 'recovery', 'reports', 'waterLog', 'containers', 'skin', 'reminders', 'experiments', 'timerPresets', 'echo', 'workouts', 'advent', 'adventOpened', 'rewards', 'redemptions', 'face', 'disciplines', 'modes', 'sessions', 'habits', 'logs', 'shopping', 'journal', 'sheetRows', 'sheetSync', 'boxing', 'prs'];
 
 interface Actions {
   setSettings: (p: Partial<Settings>) => void;
-  // programme
-  setProgramDay: (i: number, d: ProgramDay) => void;
-  setOverride: (date: string, o: DayOverride | null) => void;
-  saveGroupExercise: (group: string, e: PlanExercise) => void;
-  removeGroupExercise: (group: string, id: string) => void;
-  // séances
+  // sport
   addWorkout: (w: Omit<WorkoutEntry, 'id'>) => string;
   updateWorkout: (id: string, p: Partial<WorkoutEntry>) => void;
   removeWorkout: (id: string) => void;
+  /** remet une activité supprimée à l’identique */
+  restoreWorkout: (w: WorkoutEntry, entries?: RecordEntry[]) => void;
   addDiscipline: (name: string) => void;
   removeDiscipline: (name: string) => void;
-  // records
+  // repères
   addRecordDef: (d: Omit<RecordDef, 'id' | 'createdAt'>) => string;
   updateRecordDef: (id: string, p: Partial<RecordDef>) => void;
   removeRecordDef: (id: string) => void;
-  addRecordEntry: (e: Omit<RecordEntry, 'id'>) => void;
+  addRecordEntry: (e: Omit<RecordEntry, 'id'>) => string;
+  updateRecordEntry: (id: string, p: Partial<RecordEntry>) => void;
   removeRecordEntry: (id: string) => void;
   // santé
   setSleep: (date: string, e: SleepEntry | null) => void;
-  setRecovery: (date: string, p: Partial<Recovery>) => void;
-  addMeal: (m: Omit<Meal, 'id'>) => void;
-  removeMeal: (id: string) => void;
-  toggleHabit: (day: string, habitId: string) => void;
-  addFacePhoto: (date: string, uri: string) => void;
-  removeFacePhoto: (uri: string) => void;
-  // progression
-  saveGoal: (g: Goal) => void;
-  removeGoal: (id: string) => void;
-  addMeasure: (m: Omit<Measure, 'id'>) => void;
-  removeMeasure: (id: string) => void;
-  addWater: (date: string, ml: number, label?: string) => string;
+  addWater: (date: string, ml: number, label?: string, at?: string) => string;
+  editWaterEntry: (date: string, id: string, p: { ml?: number; at?: string }) => void;
   removeWaterEntry: (date: string, id: string) => void;
-  editWaterEntry: (date: string, id: string, ml: number) => void;
-  // SIGNAL
+  restoreWaterEntry: (date: string, e: WaterEntry) => void;
   setContainers: (c: WaterContainer[]) => void;
-  setPresets: (p: number[]) => void;
-  saveSkinProduct: (p: SkinProduct) => void;
-  setSkinDay: (date: string, p: Partial<SkinDay>) => void;
+  setRoutine: (r: RoutineStep[]) => void;
+  tickSteps: (date: string, ids: string[], on: boolean) => void;
+  // rappels
   saveReminder: (r: Reminder) => void;
   removeReminder: (id: string) => void;
-  saveExperiment: (e: Experiment) => void;
-  removeExperiment: (id: string) => void;
-  setEcho: (p: Partial<EchoSettings>) => void;
-  saveMemory: (m: EchoMemory) => void;
-  removeMemory: (id: string) => void;
-  saveConversation: (c: EchoConversation) => void;
-  removeConversation: (id: string) => void;
-  ledger: (id: string, result: string) => void;
   importData: (d: Partial<AppData>) => void;
-  saveReport: (month: string, text: string) => void;
-  removeReport: (month: string) => void;
-  // avent
-  openAdvent: (day: number) => void;
-  completeAdvent: (day: number, today: string, late: boolean) => void;
-  undoAdvent: (day: number) => void;
-  redeem: (rewardId: string, today: string) => void;
-  cancelRedemption: (id: string) => void;
-  addReward: (title: string, cost: number) => void;
-  removeReward: (id: string) => void;
 }
 
-export type Store = AppData & Actions & { hydrated: boolean };
+export type Store = AppData & Actions & { hydrated: boolean; loadError: string | null };
+
+const upsert = <T extends { id: string }>(list: T[], x: T) => (list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x]);
+/** Le total du jour fait foi ; le détail horaire l’accompagne. */
+const water = (s: AppData, date: string, diff: number, list: WaterEntry[]) => {
+  const hydration = { ...s.hydration }, next = Math.max(0, Math.round((hydration[date] ?? 0) + diff));
+  if (next > 0) hydration[date] = next; else delete hydration[date];
+  return { hydration, waterLog: { ...s.waterLog, [date]: [...list].sort((a, b) => a.at.localeCompare(b.at)) } };
+};
 
 export const useStore = create<Store>()(
   persist(
     (set) => ({
       ...initialData(),
       hydrated: false,
+      loadError: null,
 
       setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
-
-      setProgramDay: (i, d) => set((s) => ({ program: s.program.map((x, j) => (j === i ? d : x)) })),
-      setOverride: (date, o) => set((s) => {
-        const overrides = { ...s.overrides };
-        if (o) overrides[date] = o; else delete overrides[date];
-        return { overrides };
-      }),
-      saveGroupExercise: (group, e) => set((s) => {
-        const list = s.groupEx[group] ?? [];
-        const next = list.some((x) => x.id === e.id) ? list.map((x) => (x.id === e.id ? e : x)) : [...list, e];
-        return { groupEx: { ...s.groupEx, [group]: next } };
-      }),
-      removeGroupExercise: (group, id) => set((s) => ({ groupEx: { ...s.groupEx, [group]: (s.groupEx[group] ?? []).filter((x) => x.id !== id) } })),
 
       addWorkout: (w) => {
         const id = uid();
@@ -162,6 +133,7 @@ export const useStore = create<Store>()(
       },
       updateWorkout: (id, p) => set((s) => ({ workouts: s.workouts.map((w) => (w.id === id ? { ...w, ...p } : w)) })),
       removeWorkout: (id) => set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id), recordEntries: s.recordEntries.filter((e) => e.workoutId !== id) })),
+      restoreWorkout: (w, entries = []) => set((s) => (s.workouts.some((x) => x.id === w.id) ? s : { workouts: [w, ...s.workouts], recordEntries: [...s.recordEntries, ...entries.filter((e) => !s.recordEntries.some((x) => x.id === e.id))] })),
       addDiscipline: (name) => set((s) => (s.disciplines.some((d) => d.toLowerCase() === name.toLowerCase()) ? s : { disciplines: [...s.disciplines, name] })),
       removeDiscipline: (name) => set((s) => ({ disciplines: s.disciplines.filter((d) => d !== name) })),
 
@@ -172,7 +144,8 @@ export const useStore = create<Store>()(
       },
       updateRecordDef: (id, p) => set((s) => ({ recordDefs: s.recordDefs.map((d) => (d.id === id ? { ...d, ...p } : d)) })),
       removeRecordDef: (id) => set((s) => ({ recordDefs: s.recordDefs.filter((d) => d.id !== id), recordEntries: s.recordEntries.filter((e) => e.recId !== id) })),
-      addRecordEntry: (e) => set((s) => ({ recordEntries: [...s.recordEntries, { ...e, id: uid() }] })),
+      addRecordEntry: (e) => { const id = uid(); set((s) => ({ recordEntries: [...s.recordEntries, { ...e, id }] })); return id; },
+      updateRecordEntry: (id, p) => set((s) => ({ recordEntries: s.recordEntries.map((e) => (e.id === id ? { ...e, ...p } : e)) })),
       removeRecordEntry: (id) => set((s) => ({ recordEntries: s.recordEntries.filter((e) => e.id !== id) })),
 
       setSleep: (date, e) => set((s) => {
@@ -180,91 +153,33 @@ export const useStore = create<Store>()(
         if (e) sleep[date] = e; else delete sleep[date];
         return { sleep };
       }),
-      setRecovery: (date, p) => set((s) => ({ recovery: { ...s.recovery, [date]: { ...(s.recovery[date] ?? {}), ...p } } })),
-      addMeal: (m) => set((s) => ({ meals: [{ ...m, id: uid() }, ...s.meals] })),
-      removeMeal: (id) => set((s) => ({ meals: s.meals.filter((m) => m.id !== id) })),
-      toggleHabit: (day, habitId) => set((s) => {
-        const l: DayLog = clone(s.logs[day] ?? emptyLog());
-        if (l.habits[habitId]) delete l.habits[habitId]; else l.habits[habitId] = true;
-        return { logs: { ...s.logs, [day]: l } };
-      }),
-      addFacePhoto: (date, uri) => set((s) => ({ face: { ...s.face, photos: [...s.face.photos, { date, uri }].sort((a, b) => a.date.localeCompare(b.date)) } })),
-      removeFacePhoto: (uri) => set((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })),
-
-      saveGoal: (g) => set((s) => ({ goals: s.goals.some((x) => x.id === g.id) ? s.goals.map((x) => (x.id === g.id ? g : x)) : [...s.goals, g] })),
-      removeGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
-      addMeasure: (m) => set((s) => ({ measures: [...s.measures, { ...m, id: uid() }].sort((a, b) => a.date.localeCompare(b.date)) })),
-      removeMeasure: (id) => set((s) => ({ measures: s.measures.filter((m) => m.id !== id) })),
-      addWater: (date, ml, label) => {
+      addWater: (date, ml, label, at) => {
         const id = uid();
-        set((s) => {
-          const before = s.hydration[date] ?? 0;
-          const next = Math.max(0, Math.round(before + ml));
-          const hydration = { ...s.hydration };
-          if (next > 0) hydration[date] = next; else delete hydration[date];
-          const list = s.waterLog?.[date] ?? [];
-          const entry = { id, ml: next - before, at: new Date().toISOString(), ...(label ? { label } : {}) };
-          return { hydration, waterLog: entry.ml ? { ...s.waterLog, [date]: [...list, entry] } : s.waterLog };
-        });
+        set((s) => water(s, date, ml, [...(s.waterLog[date] ?? []), { id, ml, at: at ?? new Date().toISOString(), ...(label ? { label } : {}) }]));
         return id;
       },
+      editWaterEntry: (date, id, p) => set((s) => {
+        const list = s.waterLog[date] ?? [], e = list.find((x) => x.id === id);
+        if (!e || (p.ml !== undefined && !(p.ml > 0))) return {};
+        return water(s, date, (p.ml ?? e.ml) - e.ml, list.map((x) => (x.id === id ? { ...x, ...p } : x)));
+      }),
       removeWaterEntry: (date, id) => set((s) => {
-        const list = s.waterLog?.[date] ?? [], e = list.find((x) => x.id === id);
-        if (!e) return {};
-        const next = Math.max(0, (s.hydration[date] ?? 0) - e.ml), hydration = { ...s.hydration };
-        if (next > 0) hydration[date] = next; else delete hydration[date];
-        return { hydration, waterLog: { ...s.waterLog, [date]: list.filter((x) => x.id !== id) } };
+        const list = s.waterLog[date] ?? [], e = list.find((x) => x.id === id);
+        return e ? water(s, date, -e.ml, list.filter((x) => x.id !== id)) : {};
       }),
-      editWaterEntry: (date, id, ml) => set((s) => {
-        const list = s.waterLog?.[date] ?? [], e = list.find((x) => x.id === id);
-        if (!e || !(ml > 0)) return {};
-        return { hydration: { ...s.hydration, [date]: Math.max(0, (s.hydration[date] ?? 0) - e.ml + ml) }, waterLog: { ...s.waterLog, [date]: list.map((x) => (x.id === id ? { ...x, ml } : x)) } };
-      }),
+      restoreWaterEntry: (date, e) => set((s) => ((s.waterLog[date] ?? []).some((x) => x.id === e.id) ? {} : water(s, date, e.ml, [...(s.waterLog[date] ?? []), e]))),
       setContainers: (containers) => set({ containers }),
-      setPresets: (timerPresets) => set({ timerPresets }),
-      saveSkinProduct: (p) => set((s) => ({ skin: { ...s.skin, products: s.skin.products.some((x) => x.id === p.id) ? s.skin.products.map((x) => (x.id === p.id ? p : x)) : [...s.skin.products, p] } })),
-      setSkinDay: (date, p) => set((s) => ({ skin: { ...s.skin, days: { ...s.skin.days, [date]: { ...(s.skin.days[date] ?? {}), ...p } } } })),
-      saveReminder: (r) => set((s) => ({ reminders: s.reminders.some((x) => x.id === r.id) ? s.reminders.map((x) => (x.id === r.id ? r : x)) : [...s.reminders, r] })),
-      removeReminder: (id) => set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) })),
-      saveExperiment: (e) => set((s) => ({ experiments: s.experiments.some((x) => x.id === e.id) ? s.experiments.map((x) => (x.id === e.id ? e : x)) : [...s.experiments, e] })),
-      removeExperiment: (id) => set((s) => ({ experiments: s.experiments.filter((e) => e.id !== id) })),
-      setEcho: (p) => set((s) => ({ echo: { ...s.echo, settings: { ...s.echo.settings, ...p } } })),
-      saveMemory: (m) => set((s) => ({ echo: { ...s.echo, memories: s.echo.memories.some((x) => x.id === m.id) ? s.echo.memories.map((x) => (x.id === m.id ? m : x)) : [m, ...s.echo.memories] } })),
-      removeMemory: (id) => set((s) => ({ echo: { ...s.echo, memories: s.echo.memories.filter((m) => m.id !== id) } })),
-      saveConversation: (c) => set((s) => ({ echo: { ...s.echo, conversations: [c, ...s.echo.conversations.filter((x) => x.id !== c.id)].slice(0, 60) } })),
-      removeConversation: (id) => set((s) => ({ echo: { ...s.echo, conversations: s.echo.conversations.filter((c) => c.id !== id) } })),
-      ledger: (id, result) => set((s) => {
-        const keep = Object.entries(s.echo.ledger).slice(-150);
-        return { echo: { ...s.echo, ledger: { ...Object.fromEntries(keep), [id]: { at: new Date().toISOString(), result } } } };
-      }),
-      importData: (d) => set(() => ({ ...d })),
-      saveReport: (month, text) => set((s) => ({ reports: { ...s.reports, [month]: { text, savedAt: new Date().toISOString() } } })),
-      removeReport: (month) => set((s) => {
-        const reports = { ...s.reports };
-        delete reports[month];
-        return { reports };
-      }),
+      setRoutine: (routine) => set({ routine }),
+      tickSteps: (date, ids, on) => set((s) => ({ routineLog: { ...s.routineLog, [date]: withSteps(s, date, ids, on) } })),
 
-      openAdvent: (day) => set((s) => ({ adventOpened: { ...s.adventOpened, [day]: true } })),
-      completeAdvent: (day, today, late) => set((s) => ({ advent: { ...s.advent, [day]: { date: today, late, points: adventPoints(day, late) } } })),
-      undoAdvent: (day) => set((s) => {
-        const a = { ...s.advent };
-        delete a[day];
-        return { advent: a };
-      }),
-      redeem: (rewardId, today) => set((s) => {
-        const r = s.rewards.find((x) => x.id === rewardId);
-        if (!r) return {};
-        return { redemptions: [{ id: uid(), rewardId, title: r.title, cost: r.cost, date: today }, ...s.redemptions] };
-      }),
-      cancelRedemption: (id) => set((s) => ({ redemptions: s.redemptions.filter((r) => r.id !== id) })),
-      addReward: (title, cost) => set((s) => ({ rewards: [...s.rewards, { id: uid(), title, cost }] })),
-      removeReward: (id) => set((s) => ({ rewards: s.rewards.filter((r) => r.id !== id) })),
+      saveReminder: (r) => set((s) => ({ reminders: upsert(s.reminders, r) })),
+      removeReminder: (id) => set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) })),
+      importData: (d) => set(() => ({ ...d })),
     }),
     {
       name: STORE_KEY,
-      version: 11,
-      storage: createJSONStorage(() => AsyncStorage),
+      version: VERSION,
+      storage: createJSONStorage(() => storage),
       migrate: (persisted: unknown, version: number) => {
         const p = (persisted ?? {}) as Partial<AppData> & Record<string, any>;
         if (version < 2) {
@@ -352,16 +267,22 @@ export const useStore = create<Store>()(
           const init = initialData();
           for (const k of ['waterLog', 'containers', 'skin', 'reminders', 'experiments', 'timerPresets', 'echo'] as const) if ((p as any)[k] === undefined) (p as any)[k] = init[k];
         }
+        if (version < 12) {
+          // ORBIT & LINEAR : copie intégrale, puis ajout des routines, favoris et objectifs explicites. Rien n’est supprimé.
+          if (version >= 1 && p.settings) backupOnce(ORBIT_BACKUP_KEY, persisted);
+          toOrbit(p as Record<string, any>);
+        }
         return p;
       },
       partialize: (s) => Object.fromEntries(KEYS.map((k) => [k, s[k]])) as unknown as Store,
       // les nouveaux réglages reçoivent leur valeur par défaut sans écraser les anciens
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Store>;
-        return { ...current, ...p, echo: { ...current.echo, ...(p.echo ?? {}), settings: { ...current.echo.settings, ...(p.echo?.settings ?? {}) } }, settings: { ...current.settings, ...(p.settings ?? {}) } };
+        return { ...current, ...p, settings: { ...current.settings, ...(p.settings ?? {}) } };
       },
-      onRehydrateStorage: () => () => {
-        useStore.setState({ hydrated: true });
+      onRehydrateStorage: () => (_s, error) => {
+        // une lecture ratée n’est jamais confondue avec une application vide
+        useStore.setState(error ? { hydrated: false, loadError: String((error as Error)?.message ?? error) } : { hydrated: true, loadError: null });
       },
     },
   ),
@@ -370,3 +291,5 @@ export const useStore = create<Store>()(
 /** Instantané des données (sans les actions) pour la logique pure. */
 export const dataOf = (s: Store): AppData => Object.fromEntries(KEYS.map((k) => [k, s[k]])) as unknown as AppData;
 export const DATA_KEYS = KEYS;
+/** Convertit un état ancien (import, copie) avec les mêmes migrations que l’application. */
+export const migrateState = (state: unknown, version: number) => useStore.persist.getOptions().migrate!(state, version) as Partial<AppData>;

@@ -1,160 +1,125 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, View } from 'react-native';
+import { AppState, Keyboard, Linking, Platform, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer, DarkTheme, LinkingOptions, createNavigationContainerRef } from '@react-navigation/native';
+import { DefaultTheme, LinkingOptions, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
-import { updateAllWidgets } from './src/widgets/handler';
-import { useFonts, Figtree_500Medium, Figtree_600SemiBold } from '@expo-google-fonts/figtree';
-import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
-import { GeistMono_500Medium } from '@expo-google-fonts/geist-mono';
-
+import { Manrope_300Light, Manrope_400Regular, useFonts } from '@expo-google-fonts/manrope';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { C } from './src/theme';
-import { FieldRoot } from './src/signal/Field';
-import { engine } from './src/signal/engine';
-import { ToastHost } from './src/components/toast';
-import TimerScreen, { MiniTimer } from './src/screens/TimerScreen';
-import EchoScreen from './src/screens/EchoScreen';
-import EchoSetupScreen from './src/screens/EchoSetupScreen';
-import EchoMemoryScreen from './src/screens/EchoMemoryScreen';
-import RetroScreen from './src/screens/RetroScreen';
-import { useTimer } from './src/timers';
-import { setHaptics } from './src/lib/haptics';
-import { dataOf, useStore } from './src/store';
+import { MS, setReduced } from './src/motion';
 import { RootParams, TabParams } from './src/nav';
-import { TabBar } from './src/components/TabBar';
+import { dataOf, useStore } from './src/store';
+import { onSaveError } from './src/lib/persist';
+import { setHaptics } from './src/lib/haptics';
+import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
+import { updateAllWidgets } from './src/widgets/handler';
+import { ErrorBoundary, Trouble } from './src/ui/ErrorBoundary';
+import { Island, island } from './src/ui/Island';
+import { NavBar, TABS, TabKey } from './src/ui/NavBar';
+import { tabScene, useTab } from './src/ui/Screen';
 import HomeScreen from './src/screens/HomeScreen';
 import SportScreen from './src/screens/SportScreen';
-import ProgressScreen from './src/screens/ProgressScreen';
 import HealthScreen from './src/screens/HealthScreen';
-import AdventScreen from './src/screens/AdventScreen';
-import SessionScreen from './src/screens/SessionScreen';
+import EvolutionScreen from './src/screens/EvolutionScreen';
+import PickScreen from './src/screens/PickScreen';
+import EntryScreen from './src/screens/EntryScreen';
+import ActivityScreen from './src/screens/ActivityScreen';
+import WeekScreen from './src/screens/WeekScreen';
+import WaterScreen from './src/screens/WaterScreen';
 import SleepScreen from './src/screens/SleepScreen';
-import RecordScreen from './src/screens/RecordScreen';
-import ReportScreen from './src/screens/ReportScreen';
+import FaceScreen, { RoutineEditScreen } from './src/screens/FaceScreen';
+import MarkScreen from './src/screens/MarkScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import ArchivesScreen from './src/screens/ArchivesScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
-import { NOTIF_SUPPORTED, configureNotifications, reschedule, snooze } from './src/lib/notifications';
-import { cleanupBackgroundTask } from './src/lib/background';
-import { ErrorBoundary } from './src/components/ErrorBoundary';
 
 const Stack = createNativeStackNavigator<RootParams>();
 const Tab = createBottomTabNavigator<TabParams>();
-const navRef = createNavigationContainerRef<RootParams>();
+const ref = createNavigationContainerRef<RootParams>();
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, card: C.bg, primary: C.blue, text: C.ink, border: C.line } };
+const linking: LinkingOptions<RootParams> = {
+  prefixes: ['nival://'],
+  config: { initialRouteName: 'Tabs', screens: { Tabs: { screens: { Home: 'accueil', Sport: 'sport', Health: 'sante', Evolution: 'evolution' } }, Pick: 'ajouter', Week: 'semaine', Water: 'eau', Sleep: 'sommeil', Face: 'visage', Settings: 'reglages', Archives: 'archives' } },
+};
+/** Écrans ouverts par-dessus : onglet auquel ils appartiennent. Absents d’ici, ils masquent la navigation. */
+const OWNER: Partial<Record<keyof RootParams, TabKey>> = { Pick: 'Sport', Entry: 'Sport', Activity: 'Sport', Week: 'Home', Water: 'Health', Sleep: 'Health', Face: 'Health', Mark: 'Evolution' };
 
-// fonds transparents : la toile de particules reste visible derrière chaque écran
-const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent', card: 'transparent', primary: C.accent, text: C.text, border: 'transparent' } };
-const linking: LinkingOptions<RootParams> = { prefixes: ['nival://'], config: { screens: { Tabs: { screens: { Home: 'accueil', Sport: 'sport', Health: 'sante', Progress: 'evolution', Echo: 'echo' } }, Timer: 'minuteur', Session: 'seance' } } };
-
+const T0 = tabScene(HomeScreen, 0), T1 = tabScene(SportScreen, 1), T2 = tabScene(HealthScreen, 2), T3 = tabScene(EvolutionScreen, 3);
 function Tabs() {
+  // l’accueil s’affiche d’abord, les autres onglets se préparent juste après
+  const [warm, setWarm] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setWarm(true), 900); return () => clearTimeout(t); }, []);
   return (
-    <Tab.Navigator tabBar={(p) => <TabBar {...p} />} screenOptions={{ headerShown: false, lazy: true, freezeOnBlur: true, animation: 'fade', sceneStyle: { backgroundColor: 'transparent' } }}>
-      <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Sport" component={SportScreen} />
-      <Tab.Screen name="Health" component={HealthScreen} />
-      <Tab.Screen name="Progress" component={ProgressScreen} />
-      <Tab.Screen name="Echo" component={EchoScreen} />
+    <Tab.Navigator tabBar={() => null} screenOptions={{ headerShown: false, lazy: !warm, freezeOnBlur: true, animation: 'none', sceneStyle: { backgroundColor: C.bg } }}>
+      <Tab.Screen name="Home" component={T0} /><Tab.Screen name="Sport" component={T1} /><Tab.Screen name="Health" component={T2} /><Tab.Screen name="Evolution" component={T3} />
     </Tab.Navigator>
   );
 }
 
-/* Reprogramme les rappels quand les données changent (anti-rebond) et au retour dans l’appli. */
-function useNotificationEngine(enabled: boolean) {
+/* Rappels : reprogrammés quand les données utiles changent et au retour dans l’application. */
+function useReminders(on: boolean) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (!enabled || !NOTIF_SUPPORTED) return;
+    if (!on || !NOTIF_SUPPORTED) return;
     configureNotifications();
-    cleanupBackgroundTask();
-    const run = () => reschedule(dataOf(useStore.getState())).catch(() => {});
+    const run = () => { reschedule(dataOf(useStore.getState())).catch(() => {}); };
     run();
-    const unsub = useStore.subscribe((s, prev) => {
-      if (s.settings === prev.settings && s.program === prev.program && s.overrides === prev.overrides && s.workouts === prev.workouts && s.advent === prev.advent && s.reminders === prev.reminders) return;
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(run, 900);
+    const un = useStore.subscribe((s, p) => { if (s.settings === p.settings && s.workouts === p.workouts && s.reminders === p.reminders) return; if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(run, 900); });
+    const app = AppState.addEventListener('change', (st) => st === 'active' && run());
+    const resp = Notifications.addNotificationResponseReceivedListener(async (r) => {
+      const min = { snooze5: 5, snooze15: 15, snooze30: 30 }[r.actionIdentifier as 'snooze5'], uri = r.notification.request.content.data?.uri;
+      if (min) await snooze(r.notification.request.content, min); else if (typeof uri === 'string' && uri.startsWith('nival://')) Linking.openURL(uri).catch(() => {});
+      if (Platform.OS === 'android') Notifications.dismissNotificationAsync(r.notification.request.identifier).catch(() => {});
     });
-    const appSub = AppState.addEventListener('change', (st) => st === 'active' && run());
-    const handle = async (resp: Notifications.NotificationResponse) => {
-      const a = resp.actionIdentifier;
-      if (a === 'snooze5' || a === 'snooze15' || a === 'snooze30') await snooze(resp.notification.request.content, a === 'snooze5' ? 5 : a === 'snooze15' ? 15 : 30);
-      if (Platform.OS === 'android') Notifications.dismissNotificationAsync(resp.notification.request.identifier).catch(() => {});
-    };
-    const respSub = Notifications.addNotificationResponseReceivedListener(handle);
-    return () => {
-      unsub();
-      appSub.remove();
-      respSub.remove();
-    };
-  }, [enabled]);
+    return () => { un(); app.remove(); resp.remove(); };
+  }, [on]);
 }
-
-/* Garde les widgets de l’écran d’accueil à jour (anti-rebond) et au retour dans l’appli. */
-function useWidgetSync(enabled: boolean) {
+function useWidgets(on: boolean) {
   useEffect(() => {
-    if (!enabled || Platform.OS !== 'android') return;
-    let t: ReturnType<typeof setTimeout> | null = null;
-    const run = () => updateAllWidgets();
+    if (!on || Platform.OS !== 'android') return;
+    let t: ReturnType<typeof setTimeout> | null = null; const run = () => updateAllWidgets();
     run();
-    const unsub = useStore.subscribe(() => {
-      if (t) clearTimeout(t);
-      t = setTimeout(run, 1500);
-    });
-    const unT = useTimer.subscribe((a, b) => { if (a.timer !== b.timer || a.done !== b.done) updateAllWidgets(['Minuteur']); });
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && run());
-    return () => { unsub(); unT(); sub.remove(); if (t) clearTimeout(t); };
-  }, [enabled]);
+    const un = useStore.subscribe(() => { if (t) clearTimeout(t); t = setTimeout(run, 1500); }), sub = AppState.addEventListener('change', (st) => st === 'active' && run());
+    return () => { un(); sub.remove(); if (t) clearTimeout(t); };
+  }, [on]);
 }
 
 function Root() {
-  const [fonts, fontError] = useFonts({ Figtree_500Medium, Figtree_600SemiBold, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, GeistMono_500Medium });
-  const hydrated = useStore((s) => s.hydrated);
-  const onboarded = useStore((s) => s.settings.onboarded);
-  const [route, setRoute] = useState('Tabs');
-  const [intro, setIntro] = useState(true);
+  const [fonts, fontError] = useFonts({ Manrope_300Light, Manrope_400Regular, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const hydrated = useStore((s) => s.hydrated), loadError = useStore((s) => s.loadError), onboarded = useStore((s) => s.settings.onboarded);
+  const [top, setTop] = useState<keyof RootParams>('Tabs'), tab = useTab((s) => s.index), [typing, setTyping] = useState(false);
   const ready = (fonts || !!fontError) && hydrated;
-  useNotificationEngine(hydrated && onboarded);
-  useWidgetSync(hydrated);
-  useEffect(() => { if (hydrated) { setHaptics(useStore.getState().settings.haptics !== false); useTimer.getState().restore(); engine.preload(['home', 'sport', 'drop', 'evo', 'echo', 'timer', 'moon', 'face', 'body', 'calm']); } }, [hydrated]);
-  // ouverture : les points forment le N, puis la montagne (moins d’une seconde et demie, une fois par lancement)
-  useEffect(() => { if (!ready || !onboarded) return; const t = setTimeout(() => setIntro(false), engine.reduce ? 0 : 950); return () => clearTimeout(t); }, [ready, onboarded]);
-  useEffect(() => { engine.navShow(ready && onboarded && !intro && route === 'Tabs'); }, [ready, onboarded, intro, route]);
-  const sync = () => { const r = navRef.getRootState(); if (r) setRoute(r.routes[r.index].name); };
-
+  useReminders(hydrated && onboarded);
+  useWidgets(hydrated);
+  useEffect(() => { if (!hydrated) return; const s = useStore.getState().settings; setHaptics(s.haptics !== false); setReduced(!!s.reduceMotion); }, [hydrated]);
+  useEffect(() => onSaveError(() => island('Erreur de sauvegarde', { icon: 'alert', feel: 'error' })), []);
+  useEffect(() => { const a = Keyboard.addListener('keyboardDidShow', () => setTyping(true)), b = Keyboard.addListener('keyboardDidHide', () => setTyping(false)); return () => { a.remove(); b.remove(); }; }, []);
+  const sync = () => { const s = ref.getRootState(); if (s) setTop(s.routes[s.index].name as keyof RootParams); };
+  const active = OWNER[top] ?? TABS[tab].key;
+  const go = (k: TabKey, again: boolean) => { if (!ref.isReady()) return; if (again && top === 'Tabs') return; ref.navigate('Tabs', { screen: k } as RootParams['Tabs']); };
+  if (loadError) return <Trouble title="Lecture impossible" detail={loadError} onRetry={() => { useStore.setState({ loadError: null }); useStore.persist.rehydrate(); }} />;
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
+  if (!onboarded) return <OnboardingScreen />;
   return (
-    <SafeAreaProvider>
-      <StatusBar style="light" />
-      <FieldRoot>
-        {!ready ? null : !onboarded ? <OnboardingScreen /> : intro ? <View style={{ flex: 1 }} /> : (
-          <>
-            <NavigationContainer theme={theme} ref={navRef} linking={linking} onReady={sync} onStateChange={sync}>
-              <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade', animationDuration: 220, gestureEnabled: true }}>
-                <Stack.Screen name="Tabs" component={Tabs} />
-                <Stack.Screen name="Session" component={SessionScreen} />
-                <Stack.Screen name="Sleep" component={SleepScreen} />
-                <Stack.Screen name="Record" component={RecordScreen} />
-                <Stack.Screen name="Report" component={ReportScreen} />
-                <Stack.Screen name="Retro" component={RetroScreen} />
-                <Stack.Screen name="Timer" component={TimerScreen} />
-                <Stack.Screen name="Settings" component={SettingsScreen} />
-                <Stack.Screen name="EchoSetup" component={EchoSetupScreen} />
-                <Stack.Screen name="EchoMemory" component={EchoMemoryScreen} />
-                <Stack.Screen name="Advent" component={AdventScreen} />
-              </Stack.Navigator>
-            </NavigationContainer>
-            {route !== 'Timer' && <MiniTimer onPress={() => navRef.navigate('Timer', {})} />}
-            <ToastHost />
-          </>
-        )}
-      </FieldRoot>
-    </SafeAreaProvider>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <NavigationContainer theme={theme} ref={ref} linking={linking} onReady={sync} onStateChange={sync}>
+        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade_from_bottom', animationDuration: MS.sheet }}>
+          <Stack.Screen name="Tabs" component={Tabs} />
+          <Stack.Screen name="Pick" component={PickScreen} /><Stack.Screen name="Entry" component={EntryScreen} /><Stack.Screen name="Activity" component={ActivityScreen} options={({ route: r }) => ({ animation: r.params.fresh ? 'fade' : 'fade_from_bottom' })} />
+          {/* ces écrans dessinent eux-mêmes leur ouverture quand on sait d’où ils partent */}
+          <Stack.Screen name="Week" component={WeekScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} /><Stack.Screen name="Water" component={WaterScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} /><Stack.Screen name="Sleep" component={SleepScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} /><Stack.Screen name="Face" component={FaceScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} />
+          <Stack.Screen name="RoutineEdit" component={RoutineEditScreen} /><Stack.Screen name="Mark" component={MarkScreen} /><Stack.Screen name="Settings" component={SettingsScreen} /><Stack.Screen name="Archives" component={ArchivesScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+      <NavBar active={active} onGo={go} visible={!typing && (top === 'Tabs' || !!OWNER[top])} />
+      <Island />
+    </View>
   );
 }
-
 export default function App() {
-  return (
-    <ErrorBoundary>
-      <Root />
-    </ErrorBoundary>
-  );
+  return <ErrorBoundary><GestureHandlerRootView style={{ flex: 1, backgroundColor: C.bg }}><SafeAreaProvider><StatusBar style="dark" /><Root /></SafeAreaProvider></GestureHandlerRootView></ErrorBoundary>;
 }

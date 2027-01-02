@@ -1,26 +1,27 @@
-# NIVAL · Signal
+# NIVAL · Orbit & Linear
 
-Application personnelle de sport, de santé et de progression pour Android. Expo SDK 58, React Native, TypeScript.
+Journal personnel de sport et de santé pour Android. Expo SDK 58, React Native, TypeScript, Skia, Reanimated, Gesture Handler, SQLite. Hors ligne, sans compte, sans serveur.
 
 **Installer :** ouvrir la page [Releases](../../releases/latest) sur le téléphone et toucher `NIVAL.apk`. La mise à jour se pose par-dessus l’ancienne version, sans rien effacer.
 
 | Dossier | Rôle |
 |---|---|
-| `src/signal/` | Moteur graphique WebGL : scènes, shaders, chiffres en points, navigation en verre |
-| `src/screens/`, `src/components/` | Écrans et composants |
-| `src/lib/` | Logique pure et testée : statistiques, minuteurs, import, export |
-| `src/store.ts`, `src/vault.ts` | Données sur le téléphone, migrations, coffre chiffré |
-| `src/echo/` | Conversation, outils exécutés localement, analyses sans IA |
-| `src/widgets/` | Sept widgets Android |
-| `supabase/` | Serveur ECHO, base et règles d’accès |
+| `src/theme.ts`, `src/motion.ts` | Couleurs, typographies, espacements, ombres, ressorts et durées |
+| `src/lib/haptics.ts` | Hiérarchie des vibrations |
+| `src/instruments/` | `OrbitDial`, `Ruler` (Linear), `WeekOrbit`, `WaterOrb`, `SleepDial`, `FaceOrbit`, `Effort`, `Chart`, `Dots` |
+| `src/ui/` | Boutons, fiches, chiffres défilants, navigation en verre, capsule dynamique |
+| `src/screens/` | Écrans |
+| `src/lib/` | Logique pure et testée : cadrans, statistiques, routines, import, export |
+| `src/lib/db.ts`, `src/store.ts` | Base SQLite, copies quotidiennes, migrations |
+| `src/widgets/` | Six widgets Android |
 
 ```bash
 npm ci
-npm test            # logique, statistiques, serveur et base
+npm test
 npx tsc --noEmit
-npx expo start
+npx expo run:android
 ```
 
-Chaque envoi sur `main` lance les tests, compile l’APK, l’ouvre dans un téléphone virtuel, puis le publie. Activer l’IA : [docs/ECHO.md](docs/ECHO.md).
+Chaque envoi sur `main` lance les tests, compile l’APK, l’installe dans un téléphone virtuel par-dessus la version précédente, parcourt l’application, puis publie.
 
-Règle de base : une mise à jour ajoute et convertit, elle n’efface jamais une donnée. Une copie complète est faite avant chaque changement de format.
+Règles : une mise à jour ajoute et convertit, elle n’efface jamais une donnée ; une donnée absente n’est jamais affichée comme un zéro ; aucun objectif n’est inventé.

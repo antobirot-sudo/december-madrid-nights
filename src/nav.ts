@@ -1,25 +1,19 @@
 import { NavigationProp, NavigatorScreenParams, useNavigation } from '@react-navigation/native';
-import type { TimerKind } from './lib/timerLogic';
+import type { Rect } from './ui/Screen';
 
-export type HealthTab = 'eau' | 'sommeil' | 'visage' | 'recup' | 'repas' | 'journal';
-export type TabParams = {
-  Home: undefined;
-  Sport: { sport?: string } | undefined;
-  Health: { tab?: HealthTab } | undefined;
-  Progress: undefined;
-  Echo: { ask?: string } | undefined;
-};
+export type TabParams = { Home: undefined; Sport: { date?: string } | undefined; Health: undefined; Evolution: undefined };
 export type RootParams = {
   Tabs: NavigatorScreenParams<TabParams> | undefined;
-  Session: { date: string };
-  Sleep: undefined;
-  Record: { id: string };
-  Report: { month: string };
-  Retro: { mode?: 'month' | 'year' } | undefined;
-  Timer: { kind?: TimerKind; preset?: number } | undefined;
+  Pick: { date?: string } | undefined;
+  Entry: { sport: string; date?: string; id?: string };
+  Activity: { id: string; fresh?: boolean };
+  Week: { from?: Rect; date?: string } | undefined;
+  Water: { from?: Rect; date?: string } | undefined;
+  Sleep: { from?: Rect; date?: string } | undefined;
+  Face: { from?: Rect } | undefined;
+  RoutineEdit: undefined;
+  Mark: { id: string };
   Settings: undefined;
-  EchoSetup: undefined;
-  EchoMemory: undefined;
-  Advent: undefined;
+  Archives: undefined;
 };
 export const useNav = () => useNavigation<NavigationProp<RootParams>>();

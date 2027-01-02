@@ -35,22 +35,39 @@ adb logcat -c
 # 1. Ancienne version avec des données, si elle est fournie : la mise à jour doit tout retrouver
 if [ -f ancienne.apk ]; then
   adb install -r ancienne.apk; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-  open_app 25; type_in "Prénom" Anto; tap "Entrer" 8; tap "Enregistrer" 5; tap "Santé" 6; tap "+ 250 ml" 2; tap "+ 250 ml" 4; shot 00-ancienne-version
+  open_app 35; type_in "Ton prénom" Antony; tap "Passer le reste" 9
+  go sport 00a-ancienne-sport; tap "Enregistrer" 6
+  go sante 00b-ancienne-sante; tap "+ 250 ml" 3; tap "+ 250 ml" 4; shot 00c-ancienne-eau
   adb shell input keyevent KEYCODE_HOME; sleep 5
 fi
 # 2. Mise à jour par-dessus
 adb install -r NIVAL.apk || exit 1
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-open_app 35; shot 01-ouverture
-[ -f ancienne.apk ] || type_in "Ton prénom" Anto
-tap "Passer le reste" 9; shot 02-accueil
-go sport 03-sport; go sante 04-sante; go evolution 05-evolution; go echo 06-conseiller; go minuteur 07-minuteur
-tap "Démarrer" 5; shot 08-minuteur-lance
-adb shell input keyevent KEYCODE_HOME; sleep 6
-echo "===== ALARMES ====="; adb shell dumpsys alarm | grep -B2 -A6 "$PKG" | grep -iE "$PKG|when=|window=" | head -8
-# 3. Fermeture forcée puis relance : le minuteur et les données doivent revenir
-adb shell am force-stop $PKG; sleep 2; open_app 25; shot 09-relance
-adb shell input keyevent KEYCODE_HOME; sleep 65; adb shell cmd statusbar expand-notifications; sleep 3; shot 10-notification; adb shell cmd statusbar collapse
+open_app 35; shot 01-accueil
+if [ ! -f ancienne.apk ]; then tap "Commencer" 4; type_in "Ton prénom" Antony; for _ in 1 2 3 4 5 6; do tap "Continuer" 4; done; tap "Entrer dans NIVAL" 6; fi
+go sport 02-journal; go sante 03-sante; go evolution 04-evolution
+go eau 05-eau; tap "+ 250 ml" 1; shot 06-eau-ajoutee
+go sommeil 07-sommeil; go visage 08-visage; go semaine 09-semaine
+# 3. Saisie complète : choix du sport, rotation réelle de la couronne, enregistrement
+go ajouter 10-choix; tap "Musculation" 5; shot 11-saisie
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+python3 - > turn.sh <<'PY'
+import re,math,html
+x=html.unescape(open('ui.xml',encoding='utf8').read()); m=re.search(r'content-desc="Durée\. Touche[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+if not m: print('echo "INTROUVABLE : couronne"')
+else:
+    a=list(map(int,m.groups())); cx,cy=(a[0]+a[2])/2,(a[1]+a[3])/2; r=180
+    p=lambda q:(int(cx+math.sin(math.radians(q))*r),int(cy-math.cos(math.radians(q))*r))
+    print('adb shell "input motionevent DOWN %d %d'%p(90),end='')
+    for q in range(96,300,6): print('; input motionevent MOVE %d %d'%p(q),end='')
+    print('"'); print('shot 12-couronne-en-cours'); print('adb shell input motionevent UP %d %d'%p(294)); print('sleep 2; shot 13-couronne-lachee')
+PY
+source turn.sh; alive "couronne"
+tap "Enregistrer" 1; shot 14-enregistrement; sleep 4; shot 15-confirmation
+go sport 16-journal-apres; go reglages 17-reglages; go archives 18-archives
+# 4. Fermeture forcée puis relance : tout doit revenir depuis la base
+adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am force-stop $PKG; sleep 2; open_app 25; shot 19-relance
+adb shell dumpsys gfxinfo $PKG | grep -E "Total frames|Janky frames|50th|90th" | head -6
 dump
-if grep -q "FATAL EXCEPTION" logcat.txt; then exit 1; fi
+if grep -q "FATAL EXCEPTION\|Fatal signal" logcat.txt; then grep -n "Fatal signal" -A25 logcat.txt | head -60; exit 1; fi
 echo "APPLI VIVANTE"

@@ -1,190 +1,95 @@
-/* Tests de la logique pure de NIVAL et de la migration des données. Lancer : npm test */
+/* Tests de NIVAL : cadrans, calculs, migrations, import/export, rappels, archives. Lancer : npm test */
 import assert from 'node:assert/strict';
+import { angleAt, angleDelta, clockDigit, dayAngle, fling, nightLength, rollTo, snapDay, TAU, weekScale } from '../src/lib/dial';
+import { bedStats, change, isBest, kindOf, lastDays, markOf, previous, series, showValue, span, summary } from '../src/lib/analysis';
 import { toNival } from '../src/lib/migrate';
-import { DEFAULT_PROGRAM } from '../src/data/nival';
-import { periodSeries, periodStats, waterGoal, waterMonth, waterOf, fmtLiters, sportTrend, activityShare, beats, bestOf, entriesOf, monthSummary, planFor, recordsSince, sleepAverage, sleepOf, weeklyMinutes, workoutsOn } from '../src/lib/nival';
+import { toOrbit } from '../src/lib/orbit';
+import { readImport, toCsv, toJson } from '../src/lib/io';
 import { buildPlan } from '../src/lib/notifPlan';
-import { monthlyReportText } from '../src/ai/prompts';
-import { adventPoints, adventState, AppData } from '../src/lib/logic';
-import { ADVENT } from '../src/data/advent';
+import { DEFAULT_ROUTINE, regularity, slotState, withSteps } from '../src/lib/routine';
+import { archives } from '../src/lib/archives';
+import { canon, iconOf } from '../src/data/sports';
+import { dayLabel, dur, favContainer, water } from '../src/lib/format';
+import { sleepOf, waterGoal, weekDates, workoutsOn } from '../src/lib/nival';
+import { AppData } from '../src/lib/logic';
+import { addDays, dateKey } from '../src/lib/time';
+import { widgetData } from '../src/widgets/data';
+import { sleepSvg, waterSvg, weekSvg } from '../src/widgets/draw';
+import { RecordDef } from '../src/types';
 
-let passed = 0;
-const test = (name: string, fn: () => void) => { fn(); passed++; console.log('✓', name); };
+let n = 0;
+const t = (name: string, f: () => void) => { try { f(); n++; } catch (e) { console.error('✗', name); throw e; } };
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+const now = new Date(2027, 0, 2, 18, 0), day = (k: number) => dateKey(addDays(now, -k));
+const base = (): AppData => ({ settings: { name: 'A', photos: {} } as any, routine: clone(DEFAULT_ROUTINE), routineLog: {}, program: [], groupEx: {}, overrides: {}, recordDefs: [], recordEntries: [], sleep: {}, goals: [], measures: [], hydration: {}, meals: [], recovery: {}, reports: {}, waterLog: {}, containers: [], skin: { products: [], days: {} }, reminders: [], experiments: [], timerPresets: [], echo: { settings: { enabled: false, memory: true, shareSensitive: false, url: 'https://x.supabase.co', key: 'k' }, memories: [], conversations: [], ledger: {} }, workouts: [], advent: {}, adventOpened: {}, rewards: [], redemptions: [], face: { goals: [], photos: [], weeklyReminder: false }, disciplines: [], modes: {} as any, sessions: [], habits: [], logs: {}, shopping: [], journal: {}, sheetRows: [], sheetSync: {}, boxing: { date: '', checkins: {}, sessions: [], tests: [] }, prs: [] });
+const w = (id: string, k: number, min: number, rpe?: number, sport = 'Musculation') => ({ id, date: day(k), sessionId: 'nival', title: sport, sport, status: 'done' as const, durationSec: min * 60, rpe, setsDone: 0, setsPlanned: 0 });
 
-/* Données réalistes au format de l’ancienne appli (version 9). */
-const OLD = {
-  settings: { name: 'Antony', onboarded: true, sleepTargetH: 8.5, sheetAuto: true, photos: {} },
-  logs: {
-    '2026-12-08': { done: {}, postponed: {}, habits: { 'h-cleanse': true }, sleep: { bed: '23:00', wake: '07:00' } },
-    '2026-12-09': { done: {}, postponed: {}, habits: {}, sleep: { bed: '22:30', wake: '06:45' } },
-  },
-  workouts: [
-    { id: 'w1', date: '2026-12-07', sessionId: 'l-chest', title: 'Pecs', status: 'done', durationSec: 2700, rpe: 7, setsDone: 12, setsPlanned: 12, exercises: [{ name: 'Développé couché', sets: 4, reps: 8, kg: 60 }, { name: 'Pompes', sets: 3, reps: 20 }] },
-    { id: 'w2', date: '2026-12-09', sessionId: 'custom', title: 'Natation', status: 'done', durationSec: 2400, rpe: 5, setsDone: 0, setsPlanned: 0 },
-    { id: 'w3', date: '2026-12-10', sessionId: 'rest', title: 'Récupération', status: 'rest', durationSec: 0, setsDone: 0, setsPlanned: 0 },
-  ],
-  prs: [{ id: 'p1', name: 'développé couché', kg: 70, reps: 3, date: '2026-11-20' }],
-  boxing: { date: '2026-12-22', checkins: { '2026-12-08': { energy: 4, soreness: 2 } }, sessions: [], tests: [{ date: '2026-12-10', id: 'pushups', value: 32 }, { date: '2026-12-10', id: 'reflex', value: 310 }] },
-  advent: { 1: { date: '2026-12-01', late: false, points: 10 }, 5: { date: '2026-12-06', late: true, points: 35 } },
-  adventOpened: { 1: true, 5: true },
-  redemptions: [], rewards: [], face: { goals: [], photos: [{ date: '2026-12-01', uri: 'file:///visage-1.jpg' }], weeklyReminder: true },
-  disciplines: ['Foot'],
-};
+/* ───────── Cadrans ───────── */
+t('Couronne : midi se franchit sans saut, dans les deux sens', () => {
+  assert.ok(Math.abs(angleAt(100, 0, 100, 100)) < 1e-9); assert.ok(Math.abs(angleAt(200, 100, 100, 100) - Math.PI / 2) < 1e-9);
+  assert.ok(Math.abs(angleDelta(TAU - 0.1, 0.1) - 0.2) < 1e-9); assert.ok(Math.abs(angleDelta(0.1, TAU - 0.1) + 0.2) < 1e-9);
+  // trois tours complets en avant puis en arrière : on revient exactement au départ
+  let m = 0, a = 0; for (let i = 0; i < 360 * 3; i++) { const b = (a + TAU / 360) % TAU; m += (angleDelta(a, b) / TAU) * 60; a = b; } assert.ok(Math.abs(m - 180) < 1e-6);
+  for (let i = 0; i < 360 * 3; i++) { const b = (a - TAU / 360 + TAU) % TAU; m += (angleDelta(a, b) / TAU) * 60; a = b; } assert.ok(Math.abs(m) < 1e-6);
+});
+t('Chiffres : 00:59 → 01:00, et seules les colonnes concernées bougent', () => {
+  const at = (x: number) => [0, 1, 2, 3].map((c) => clockDigit(x, c as 0)).join('');
+  assert.equal(at(59), '0059'); assert.equal(at(60), '0100'); assert.equal(at(59.6), '0100'); assert.equal(at(65), '0105'); assert.equal(at(720), '1200'); assert.equal(at(-3), '0000');
+  assert.equal(at(64).slice(0, 3), at(65).slice(0, 3));
+});
+t('Défilement d’un chiffre : toujours par le chemin le plus court', () => { assert.equal(rollTo(9, 0, 10), 10); assert.equal(rollTo(0, 9, 10), -1); assert.equal(rollTo(5, 0, 6), 6); assert.equal(rollTo(12, 3, 10), 13); });
+t('Règle : arrivée exacte sur un cran et bornée', () => { assert.equal(fling(45.3, 0, 0, 720).to, 45); assert.ok(Number.isInteger(fling(45.3, 37, 0, 720).to)); assert.equal(fling(2, -400, 0, 720).to, 0); assert.equal(fling(700, 900, 0, 720).to, 720); assert.ok(fling(0, 9999, 0, 720).ms <= 1300); });
+t('Cadran de 24 h : sommeil à cheval sur minuit', () => { assert.equal(nightLength(22 * 60 + 30, 7 * 60), 510); assert.equal(nightLength(30, 8 * 60), 450); assert.equal(nightLength(0, 0), 1440); assert.equal(snapDay(dayAngle(1350), 5), 1350); assert.equal(snapDay(TAU - 0.0001, 5), 0); });
+t('Semaine : échelle fixe sans objectif, objectif sinon', () => { assert.equal(weekScale(0, null), 600); assert.equal(weekScale(225, null), 600); assert.equal(weekScale(601, null), 1200); assert.equal(weekScale(225, 300), 300); });
 
-const migrated = () => toNival(clone(OLD) as Record<string, any>, '2026-12-11') as unknown as AppData;
+/* ───────── Calculs ───────── */
+t('Rien d’enregistré : aucun chiffre inventé', () => { const d = base(), s = summary(d, lastDays(now, 30)); assert.equal(s.sleep.avg, null); assert.equal(s.water.avg, null); assert.equal(s.sport.avg, null); assert.equal(s.sport.rpe, null); assert.equal(s.water.goalDays, null); assert.equal(waterGoal(d), null); });
+t('Un jour absent reste absent, jamais zéro', () => { const d = base(); d.hydration = { [day(0)]: 1000 }; d.workouts = [w('a', 1, 60)]; for (const [m, k] of [['water', 1], ['sport', 1], ['sleep', 0], ['routine', 0]] as const) { const p = series(d, m, lastDays(now, 7)).points; assert.equal(p.length, 7); assert.equal(p.filter((x) => x.value !== null).length, k, m); assert.ok(p.every((x) => x.value !== 0)); } });
+t('Périodes contiguës, jours → semaines → mois', () => { const a = lastDays(now, 30), b = previous(a); assert.equal(b.to, dateKey(addDays(new Date(2026, 11, 4), -1))); assert.equal(a.from, '2026-12-04'); assert.equal(span('2026-12-01', '2026-12-31').days, 31); assert.equal(series(base(), 'sport', lastDays(now, 90)).unit, 'semaine'); assert.equal(series(base(), 'sport', lastDays(now, 365)).unit, 'mois'); assert.equal(lastDays(new Date(2026, 9, 26), 7).from, '2026-10-20', 'changement d’heure'); });
+t('Résumé : totaux, moyenne, effort sur les seules activités renseignées, anciens noms regroupés', () => { const d = base(); d.workouts = [w('a', 1, 60, 5), w('b', 2, 30), w('c', 3, 90, 8, 'Sport à l’école'), w('d', 4, 30, undefined, 'EPS'), { ...w('r', 1, 0), status: 'rest' as const }]; const s = summary(d, lastDays(now, 7)).sport; assert.equal(s.count, 4); assert.equal(s.minutes, 210); assert.equal(s.avg, 53); assert.equal(s.rpe, 6.5); assert.equal(s.rpeN, 2); assert.deepEqual(s.share[0], { label: 'EPS', count: 2, minutes: 120 }); });
+t('Coucher moyen autour de minuit', () => { const s = bedStats(['23:50', '00:10', '00:00']); assert.equal(s.avg, '00:00'); assert.equal(s.spread, 10); assert.equal(bedStats([]).avg, null); });
+t('Semaine commençant le dimanche ou le lundi', () => { assert.equal(dateKey(weekDates(now)[0]), '2026-12-28'); assert.equal(dateKey(weekDates(now, 6)[0]), '2026-12-27'); assert.equal(dateKey(weekDates(new Date(2027, 0, 3), 6)[0]), '2027-01-03'); });
 
-test('Migration : Avent, séances, photos et anciennes données conservées à l’identique', () => {
-  const p = migrated();
-  assert.deepEqual(p.advent, OLD.advent);
-  assert.deepEqual(p.adventOpened, OLD.adventOpened);
-  assert.equal(p.workouts.length, 3);
-  assert.deepEqual(p.workouts[0], OLD.workouts[0]);
-  assert.deepEqual(p.face.photos, OLD.face.photos);
-  assert.deepEqual(p.logs, OLD.logs);
-  assert.deepEqual(p.prs, OLD.prs);
-  assert.deepEqual(p.boxing.tests, OLD.boxing.tests);
-  assert.deepEqual(p.disciplines, ['Foot']);
+/* ───────── Repères ───────── */
+const def = (unit: string, better: 'up' | 'down' = 'up'): RecordDef => ({ id: 'r', name: 'X', unit, better, createdAt: day(40) }), e = (value: number, k: number, reps?: number) => ({ id: `${value}-${k}`, recId: 'r', value, reps, date: day(k) });
+t('Repères : 6 → 8 tractions donne +2 répétitions', () => { const c = change(def('rép.'), e(6, 9), e(8, 0)); assert.deepEqual(c, { lines: ['+2 répétitions'], trend: 'up' }); assert.deepEqual(change(def('rép.'), e(8, 9), e(7, 0)).lines, ['−1 répétition']); });
+t('Repères : charge et répétitions séparées, sens contraires = pas de conclusion', () => { const k = def('kg'); assert.deepEqual(change(k, e(30, 9, 8), e(32.5, 0, 6)), { lines: ['Charge +2,5 kg', '−2 répétitions'], trend: null }); assert.deepEqual(change(k, e(30, 9, 8), e(30, 0, 10)), { lines: ['Même charge', '+2 répétitions'], trend: 'up' }); assert.equal(change(k, e(30, 9, 8), e(32.5, 0, 8)).trend, 'up'); assert.equal(change(k, e(30, 9), e(40, 0, 5)).trend, null); });
+t('Repères : un temps plus court est un progrès', () => { const d5 = def('s', 'down'); assert.equal(kindOf(d5), 'time'); assert.deepEqual(change(d5, e(1620, 9), e(1560, 0)), { lines: ['−1 min'], trend: 'up' }); assert.equal(showValue(d5, e(1575, 0)), '26 min 15'); assert.equal(kindOf(def('s')), 'duration'); });
+t('Nouveau repère personnel : jamais pour la première mesure, ni à égalité', () => { const k = def('kg'); assert.equal(isBest(k, [], e(30, 0, 8)), false); assert.equal(isBest(k, [e(30, 3, 8)], e(30, 0, 8)), false); assert.equal(isBest(k, [e(30, 3, 8)], e(30, 0, 9)), true); assert.equal(isBest(k, [e(40, 3, 8)], e(30, 0, 8)), false); assert.equal(isBest(k, [e(40, 3, 5)], e(30, 0, 8)), true); assert.equal(isBest(def('s', 'down'), [e(1620, 3)], e(1600, 0)), true); const d = base(); d.recordDefs = [k]; d.recordEntries = [e(30, 0, 9), e(30, 5, 8)]; assert.equal(markOf(d, k).last!.reps, 9); });
+
+/* ───────── Routine visage ───────── */
+t('Routine : total du jour figé, jours choisis respectés', () => {
+  const d = base(), k = day(0); let x = { ...d, routineLog: { [k]: withSteps(d, k, ['r-clean-am', 'r-moist-am'], true) } }; assert.deepEqual(x.routineLog[k].am, [2, 3]); assert.equal(slotState(x, k, 'am').complete, false);
+  x = { ...x, routineLog: { [k]: withSteps(x, k, ['r-spf-am'], true) } }; assert.equal(slotState(x, k, 'am').complete, true); const r = regularity(x, now, 30); assert.equal(r.am, 1); assert.equal(r.logged, 1); assert.equal(r.days.filter((q) => q.am === null).length, 29);
+  x.routine = [...x.routine, { id: 'z', name: 'Sérum', slot: 'am', days: [0], active: true }]; assert.equal(slotState(x, k, 'am').total, 3, 'samedi : le geste du lundi n’apparaît pas'); assert.equal(regularity(x, now, 30).am, 1);
+  assert.deepEqual(withSteps(x, k, ['r-spf-am'], false).am, [2, 3]);
 });
 
-test('Migration : anciens records, charges des séances et tests de boxe → records NIVAL', () => {
-  const p = migrated();
-  const dc = p.recordDefs.find((d) => d.name.toLowerCase() === 'développé couché' && d.unit === 'kg')!;
-  assert.ok(dc);
-  assert.deepEqual(entriesOf(p, dc.id).map((e) => e.value), [70, 60]);
-  assert.equal(bestOf(dc, entriesOf(p, dc.id))!.value, 70);
-  const pompes = p.recordDefs.find((d) => d.name === 'Pompes' && d.unit === 'rép.')!;
-  assert.equal(entriesOf(p, pompes.id)[0].value, 20);
-  const reflex = p.recordDefs.find((d) => d.name === 'Réflexes')!;
-  assert.equal(reflex.better, 'down');
-  assert.equal(p.recordDefs.find((d) => d.name === 'Pompes max')!.unit, 'rép.');
+/* ───────── Migrations ───────── */
+const OLD = { settings: { name: 'Antony', onboarded: true, sleepTargetH: 8.5, sheetAuto: true, photos: {} }, logs: { '2026-12-08': { done: {}, postponed: {}, habits: { 'h-cleanse': true, 'h-spf': true }, sleep: { bed: '23:00', wake: '07:00' } }, '2026-12-09': { done: {}, postponed: {}, habits: { 'h-spf': true } } }, workouts: [{ id: 'w1', date: '2026-12-07', sessionId: 'l-chest', title: 'Pecs', status: 'done', durationSec: 2700, rpe: 7, setsDone: 12, setsPlanned: 12, exercises: [{ name: 'Développé couché', sets: 4, reps: 8, kg: 60 }] }, { id: 'w2', date: '2026-12-09', sessionId: 'disc-Foot', title: 'Foot', status: 'done', durationSec: 2400, setsDone: 0, setsPlanned: 0 }, { id: 'w3', date: '2026-12-10', sessionId: 'rest', title: 'Récupération', status: 'rest', durationSec: 0, setsDone: 0, setsPlanned: 0 }], prs: [{ id: 'p1', name: 'développé couché', kg: 70, reps: 3, date: '2026-11-20' }], boxing: { date: '2026-12-22', checkins: { '2026-12-08': { energy: 4, soreness: 2 } }, sessions: [], tests: [{ date: '2026-12-10', id: 'pushups', value: 32 }] }, advent: { 1: { date: '2026-12-01', late: false, points: 10 } }, adventOpened: { 1: true }, redemptions: [], rewards: [], face: { goals: [], photos: [{ date: '2026-12-01', uri: 'file:///visage-1.jpg' }], weeklyReminder: true }, disciplines: ['Foot'] };
+t('v9 → v12 : tout est conservé, rien n’est perdu en route', () => {
+  const p = toOrbit(toNival(clone(OLD) as any, '2026-12-11')) as AppData;
+  assert.deepEqual(p.workouts, OLD.workouts); assert.deepEqual(p.advent, OLD.advent); assert.deepEqual(p.face.photos, OLD.face.photos); assert.deepEqual(p.logs, OLD.logs); assert.deepEqual(p.disciplines, ['Foot']);
+  assert.equal(sleepOf(p, '2026-12-08')!.minutes, 480); assert.equal(p.recordDefs.find((x) => x.name === 'Pompes max')!.unit, 'rép.'); assert.equal(p.recovery['2026-12-08'].energy, 4);
+  assert.deepEqual(p.routineLog['2026-12-08'].am, [3, 3]); assert.deepEqual(p.routineLog['2026-12-08'].pm, [1, 1]); assert.deepEqual(p.routineLog['2026-12-09'].am, [2, 3]);
+  assert.equal(p.settings.sleepGoalMin, undefined, 'la valeur par défaut ne devient pas un objectif'); assert.deepEqual(p.settings.favSports, ['Musculation', 'Foot', 'Natation']);
 });
+t('Migration relancée : aucun doublon', () => { const a = toOrbit(toNival(clone(OLD) as any, '2026-12-11')), b = toOrbit(toNival(clone(a), '2026-12-12')); assert.deepEqual(b, a); });
+t('Anciens soins du visage → gestes, avec leur historique', () => { const p = toOrbit({ settings: { sleepTargetH: 9 }, skin: { products: [{ id: 'a', name: 'Gel', slot: 'both', freq: '', since: '' }, { id: 'b', name: 'Crème', slot: 'pm', freq: '', since: '', until: 'x' }], days: { '2026-12-30': { done: ['am:a', 'pm:a'] } } }, workouts: [], logs: {} }) as AppData; assert.deepEqual(p.routine.map((r) => [r.id, r.active]), [['am:a', true], ['pm:a', true], ['pm:b', false]]); assert.deepEqual(p.routineLog['2026-12-30'].pm, [1, 2]); assert.equal(p.settings.sleepGoalMin, 540); });
 
-test('Migration : sommeil, récupération, objectif Road to Boxing, synchro du Sheet coupée', () => {
-  const p = migrated();
-  assert.equal(p.sleep['2026-12-08'].minutes, 480);
-  assert.equal(p.sleep['2026-12-09'].minutes, 495);
-  assert.deepEqual(p.recovery['2026-12-08'], { energy: 4, soreness: 2 });
-  assert.equal(p.goals[0].title, 'Road to Boxing');
-  assert.equal(p.goals[0].date, '2026-12-22');
-  assert.equal(p.settings.sheetAuto, false);
-  assert.equal(p.program.length, 7);
+/* ───────── Import, export, archives ───────── */
+t('Export puis import : rien en double, rien d’écrasé, clé du serveur absente', () => {
+  const d = base(); d.workouts = [w('a', 1, 60, 5)]; d.sleep = { [day(0)]: { minutes: 480 } }; d.routineLog = { [day(0)]: { done: ['r-clean-am'], am: [1, 3], pm: [0, 2] } }; const txt = toJson(d, []); assert.ok(!txt.includes('supabase.co'));
+  assert.equal(readImport(txt, d, (s) => s).added, 0); const cur = base(); cur.sleep = { [day(0)]: { minutes: 300 } }; const r = readImport(txt, cur, (s) => s); assert.equal(r.added, 2); assert.equal(r.patch!.sleep, undefined); assert.equal(r.patch!.workouts!.length, 1); assert.deepEqual(r.patch!.routineLog, d.routineLog);
+  assert.equal(readImport('{"a":1}', cur, (s) => s).ok, false); assert.equal(readImport('pas du json', cur, (s) => s).ok, false);
 });
+t('Import : un repère du même nom est rattaché, pas dupliqué', () => { const a = base(), b = base(); a.recordDefs = [{ ...def('rép.'), id: 'A', name: 'Tractions' }]; b.recordDefs = [{ ...def('rép.'), id: 'B', name: 'tractions' }]; b.recordEntries = [{ id: 'e', recId: 'B', value: 8, date: day(1) }]; const r = readImport(toJson(b, []), a, (s) => s); assert.equal(r.patch!.recordDefs, undefined); assert.equal(r.patch!.recordEntries![0].recId, 'A'); });
+t('CSV : guillemets et formules neutralisés', () => { const d = base(); d.workouts = [{ ...w('a', 1, 60, 5), notes: '=SOMME(A1), "ok"' }]; assert.ok(toCsv(d).seances.includes('"\'=SOMME(A1), ""ok"""')); });
+t('Archives : tout ce qui n’a plus d’écran reste lisible', () => { const d = toOrbit(toNival(clone(OLD) as any, '2026-12-11')) as AppData; d.meals = [{ id: 'm', date: '2026-12-09', time: '13:00', text: 'Pâtes' }]; const a = archives(d, [{ id: 'n', date: '2026-12-10', kind: 'Observation', text: 'ok' }]), ids = a.map((x) => x.id); for (const x of ['advent', 'notes', 'recovery', 'meals', 'goals', 'program']) assert.ok(ids.includes(x), x); assert.ok(a.every((x) => x.rows.every((r) => r.title && !/undefined|NaN/.test(JSON.stringify(r))))); assert.deepEqual(archives(base(), []), []); });
 
-test('Migration : relancée deux fois, rien n’est dupliqué', () => {
-  const once = migrated();
-  const twice = toNival(clone(once) as Record<string, any>, '2026-12-12') as unknown as AppData;
-  assert.equal(twice.recordDefs.length, once.recordDefs.length);
-  assert.equal(twice.recordEntries.length, once.recordEntries.length);
-  assert.equal(twice.goals.length, 1);
-});
-
-test('Programme : répartition officielle et ajustements d’un jour', () => {
-  const p = migrated();
-  assert.deepEqual(DEFAULT_PROGRAM[0].groups, ['Biceps', 'Abdominaux', 'Pectoraux']);
-  const fri = new Date(2026, 11, 11);
-  assert.deepEqual(planFor(p, fri).groups, ['Pectoraux', 'Biceps et triceps', 'Abdominaux']);
-  p.overrides['2026-12-11'] = { status: 'cancel' };
-  assert.equal(planFor(p, fri).status, 'cancel');
-  p.overrides['2026-12-11'] = { status: 'replace', groups: ['Cardio'] };
-  assert.deepEqual(planFor(p, fri).groups, ['Cardio']);
-  p.overrides['2026-12-11'] = { status: 'light' };
-  assert.equal(planFor(p, fri).status, 'light');
-});
-
-test('Séances : le repos noté n’est pas une séance, minutes par semaine exactes', () => {
-  const p = migrated();
-  assert.equal(workoutsOn(p, '2026-12-10').length, 0);
-  const w = weeklyMinutes(p, new Date(2026, 11, 11), 2);
-  assert.equal(w[1].minutes, 85); // lun. 7 (45 min) + mer. 9 (40 min)
-  assert.equal(w[0].minutes, 0);
-  const share = activityShare(p, '2026-12-01', '2026-12-31');
-  assert.deepEqual(share.map((s) => s.label).sort(), ['Musculation', 'Natation']);
-});
-
-test('Sommeil : nuit du jour et moyennes', () => {
-  const p = migrated();
-  p.sleep['2026-12-10'] = { minutes: 450, quality: 4 };
-  assert.equal(sleepOf(p, '2026-12-10')!.quality, 4);
-  const avg = sleepAverage(p, new Date(2026, 11, 10), 7)!;
-  assert.equal(avg.count, 3);
-  assert.equal(avg.minutes, Math.round((480 + 495 + 450) / 3));
-  assert.equal(avg.quality, 4);
-});
-
-test('Records : sens du record et records battus dans une période', () => {
-  const p = migrated();
-  const reflex = p.recordDefs.find((d) => d.name === 'Réflexes')!;
-  assert.equal(beats(reflex, entriesOf(p, reflex.id), 300), true);
-  assert.equal(beats(reflex, entriesOf(p, reflex.id), 320), false);
-  const dec = recordsSince(p, '2026-12-01', '2026-12-31').map((r) => r.def.name);
-  assert.ok(dec.includes('Pompes max'));
-  assert.ok(!dec.includes('développé couché') && !dec.includes('Développé couché'), 'le 60 kg de décembre ne bat pas le 70 kg de novembre');
-});
-
-test('Bilan mensuel : uniquement des chiffres réels, consigne de ne rien inventer', () => {
-  const p = migrated();
-  const s = monthSummary(p, '2026-12', new Date(2026, 11, 11));
-  assert.equal(s.sessions, 2);
-  assert.equal(s.minutes, 85);
-  assert.equal(s.avgRpe, 6);
-  assert.equal(s.sleep!.count, 2);
-  const txt = monthlyReportText(s, { age: 16, goals: [{ title: 'Road to Boxing', date: '2026-12-22' }] });
-  assert.ok(txt.includes('N’invente aucun chiffre'));
-  assert.ok(txt.includes('Séances réalisées : 2 (85 min'));
-  assert.ok(txt.includes('Âge : 16 ans'));
-  assert.ok(!txt.includes('visage-1.jpg'));
-});
-
-test('Avent : points et états inchangés', () => {
-  assert.equal(adventPoints(5, true), 35);
-  assert.equal(adventState(migrated(), 1, new Date(2026, 11, 11)), 'done');
-  assert.equal(ADVENT.length, 24);
-});
-
-test('Rappels : séance du jour (si rien noté) et défi de la veille', () => {
-  const p = migrated();
-  p.settings.sessionReminder = true;
-  p.settings.sessionReminderTime = '17:30';
-  p.settings.adventReminder = true;
-  const plan = buildPlan(p, new Date(2026, 11, 11, 9, 0), 2);
-  assert.ok(plan.some((n) => n.key === '2026-12-11_session'));
-  assert.ok(plan.some((n) => n.key === '2026-12-11_advent-next'));
-  p.workouts.push({ id: 'w9', date: '2026-12-11', sessionId: 'nival', title: 'Pecs', status: 'done', durationSec: 1800, setsDone: 0, setsPlanned: 0 });
-  assert.ok(!buildPlan(p, new Date(2026, 11, 11, 9, 0), 1).some((n) => n.key === '2026-12-11_session'));
-});
-
-test('Hydratation : objectif, moyenne mensuelle, migration sans clé', () => {
-  const p = migrated();
-  assert.equal(waterGoal(p), 2500);
-  assert.equal(waterOf(p, '2026-12-11'), 0); // données migrées sans hydratation
-  p.hydration = { '2026-12-10': 2500, '2026-12-11': 1250 };
-  assert.equal(waterMonth(p, '2026-12'), 75);
-  assert.equal(waterMonth(p, '2026-11'), null);
-  assert.equal(fmtLiters(1900), '1,9 L');
-  assert.equal(sportTrend(p, new Date(2026, 11, 11)), null); // pas de mois précédent : aucun pourcentage inventé
-});
-
-test('Statistiques 7 j / 30 j : séries et agrégats sans valeur inventée', () => {
-  const p = migrated();
-  p.hydration = { '2026-12-10': 2500, '2026-12-11': 1250 };
-  const now = new Date(2026, 11, 11);
-  const s7 = periodSeries(p, now, 7);
-  const s30 = periodSeries(p, now, 30);
-  assert.equal(s7.length, 7);
-  assert.equal(s30.length, 30);
-  assert.equal(s7[6].key, '2026-12-11');
-  assert.equal(s7[0].key, '2026-12-05');
-  const st = periodStats(s7, 2500);
-  assert.equal(st.waterDays, 1);
-  assert.equal(st.waterAvg, 1875);
-  assert.equal(st.waterBest, 2500);
-  assert.equal(st.sessions, s7.reduce((a, d) => a + d.sessions.length, 0));
-  const empty = periodStats(periodSeries(p, new Date(2025, 0, 10), 7), 2500);
-  assert.equal(empty.sessions, 0);
-  assert.equal(empty.sleepAvg, null);
-  assert.equal(empty.waterAvg, null);
-  assert.equal(empty.avgPerSession, null);
-});
-
-console.log(`\n${passed} tests OK`);
+/* ───────── Divers ───────── */
+t('Écriture des valeurs', () => { assert.equal(dur(45), '45 min'); assert.equal(dur(60), '1 h'); assert.equal(dur(65), '1 h 05'); assert.equal(water(1500), '1,50 L'); assert.equal(water(1500, 'ml'), '1500 ml'); assert.equal(dayLabel(day(0), now), 'Aujourd’hui'); assert.equal(dayLabel(day(1), now), 'Hier'); assert.equal(dayLabel(day(2), now), 'Jeudi'); assert.equal(favContainer(base()).ml, 250); });
+t('Sports : anciens intitulés rattachés, sport inconnu accepté', () => { assert.equal(canon('Sport à l’école'), 'EPS'); assert.equal(iconOf('Course'), 'run'); assert.equal(iconOf('Curling'), 'other'); });
+t('Rappels : bons jours, et aucun rappel de sport si l’activité est déjà notée', () => { const d = base(); d.settings.sessionReminder = true; d.settings.sessionReminderTime = '20:30'; d.reminders = [{ id: 'r', title: 'Étirements', time: '20:00', days: [5], enabled: true }, { id: 's', title: 'Non', time: '20:00', days: [0, 1, 2, 3, 4, 5, 6], enabled: false }]; assert.equal(buildPlan(d, now, 14).length, 16); d.workouts = [w('a', 0, 60)]; assert.equal(buildPlan(d, now, 14).length, 15); });
+t('Widgets : valides avec et sans données', () => { const d = base(); for (const x of [base(), Object.assign(d, { workouts: [w('a', 0, 65), w('b', 1, 800)], sleep: { [day(0)]: { minutes: 510, bed: '22:30', wake: '07:00' } }, hydration: { [day(0)]: 1500 } })]) { const v = widgetData(x, now); for (const s of [weekSvg(140, v.week.parts, v.week.goal), sleepSvg(140, v.sleep?.bed ?? -1, v.sleep?.wake ?? -1), waterSvg(140, v.water.ratio)]) { assert.ok(!/NaN|undefined|Infinity/.test(s)); assert.ok(s.length < 90000); } } assert.equal(workoutsOn(d, day(0)).length, 1); });
+console.log(`NIVAL : ${n} tests OK`);

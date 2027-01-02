@@ -54,27 +54,13 @@ export function fmtDuration(min: number): string {
 
 export const DAY_SHORT = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 export const DAY_NAME = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+export const FULL_DAYS = DAY_NAME;
 export const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 export const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 export function longDate(d: Date): string {
   return `${DAY_NAME[weekdayOf(d)]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-}
-
-export function daysUntilChristmas(now: Date): number {
-  let xmas = new Date(now.getFullYear(), 11, 25);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (today > xmas) xmas = new Date(now.getFullYear() + 1, 11, 25);
-  return Math.round((xmas.getTime() - today.getTime()) / 86400000);
-}
-
-export function deviceTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'inconnu';
-  } catch {
-    return 'inconnu';
-  }
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);

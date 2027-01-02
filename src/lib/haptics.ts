@@ -1,4 +1,4 @@
-/* Vibrations de NIVAL : un vocabulaire court et constant, limité en fréquence, entièrement désactivable. */
+/* Hiérarchie des vibrations. Très léger → léger → moyen → double. Désactivable, et Android garde le dernier mot. */
 import { Platform } from 'react-native';
 import * as H from 'expo-haptics';
 
@@ -8,16 +8,23 @@ let last = 0;
 const A = H.AndroidHaptics;
 const run = (droid: H.AndroidHaptics, other: () => Promise<void>, gap = 0) => {
   if (!enabled || Platform.OS === 'web') return;
-  const t = Date.now(); if (t - last < gap) return; last = t;
+  const t = Date.now();
+  if (t - last < gap) return;
+  last = t;
   (Platform.OS === 'android' ? H.performAndroidHapticsAsync(droid) : other()).catch(() => {});
 };
+const impact = (s: H.ImpactFeedbackStyle) => () => H.impactAsync(s);
+
 export const haptic = {
-  /** changement de valeur */ value: () => run(A.Clock_Tick, H.selectionAsync, 24),
-  /** passage d’une graduation */ tick: () => run(A.Segment_Tick, H.selectionAsync, 28),
-  /** changement d’onglet */ tab: () => run(A.Virtual_Key, () => H.impactAsync(H.ImpactFeedbackStyle.Light), 40),
-  /** validation */ confirm: () => run(A.Confirm, () => H.notificationAsync(H.NotificationFeedbackType.Success)),
-  /** appui prolongé reconnu */ long: () => run(A.Long_Press, () => H.impactAsync(H.ImpactFeedbackStyle.Medium)),
-  /** erreur */ error: () => run(A.Reject, () => H.notificationAsync(H.NotificationFeedbackType.Error)),
-  /** confirmation importante */ double: () => { haptic.confirm(); setTimeout(haptic.confirm, 130); },
-  /** fin de minuteur : trois impulsions */ timerEnd: () => { [0, 220, 440].forEach((d) => setTimeout(() => { if (enabled && Platform.OS !== 'web') H.notificationAsync(H.NotificationFeedbackType.Success).catch(() => {}); }, d)); },
+  /** très léger : graduation, changement de date, curseur */
+  tick: () => run(A.Segment_Frequent_Tick, H.selectionAsync, 26),
+  /** passage d’une graduation longue (heure, mois) */
+  mark: () => run(A.Clock_Tick, impact(H.ImpactFeedbackStyle.Light), 30),
+  /** léger : onglet, sport, case */
+  light: () => run(A.Virtual_Key, impact(H.ImpactFeedbackStyle.Light), 40),
+  /** moyen : enregistrement, routine terminée */
+  success: () => run(A.Confirm, impact(H.ImpactFeedbackStyle.Medium)),
+  /** double impulsion discrète : nouveau repère personnel */
+  double: () => { haptic.success(); setTimeout(haptic.success, 140); },
+  error: () => run(A.Reject, () => H.notificationAsync(H.NotificationFeedbackType.Error)),
 };

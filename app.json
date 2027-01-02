@@ -2,15 +2,15 @@
   "expo": {
     "name": "NIVAL",
     "slug": "december-madrid-nights",
-    "version": "3.0.0",
+    "version": "4.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#000000",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFFFF",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#000000"
+      "backgroundColor": "#FFFFFF"
     },
     "ios": {
       "supportsTablet": false,
@@ -18,9 +18,9 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 30,
+      "versionCode": 40,
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,7 +32,13 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,23 +48,15 @@
       [
         "expo-notifications",
         {
-          "color": "#C9AEFF"
+          "color": "#166ADC",
+          "icon": "./assets/notification.png"
         }
       ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "NIVAL utilise la photo que tu choisis pour ton profil ou ton suivi de peau.",
-          "cameraPermission": "NIVAL utilise l’appareil photo pour ton suivi de peau. Les photos restent sur ton téléphone."
-        }
-      ],
-      "expo-image",
-      "expo-background-task",
       [
         "expo-build-properties",
         {
           "android": {
-            "extraProguardRules": "# WorkManager / Room (tâche de fond de synchro du Google Sheet)\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-dontwarn androidx.work.**\n# Widgets de l’écran d’accueil\n-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.antony.december.widget.** { *; }\n# Moteur graphique : GLView est créée par réflexion et appelée depuis le C++\n-keep class expo.modules.gl.** { *; }"
+            "extraProguardRules": "# WorkManager / Room (widgets et notifications)\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-dontwarn androidx.work.**\n# Widgets de l’écran d’accueil\n-keep class com.reactnativeandroidwidget.** { *; }\n-keep class com.antony.december.widget.** { *; }\n# Moteur graphique et gestes : classes appelées depuis le C++ ou créées par réflexion\n-keep class com.shopify.reactnative.skia.** { *; }\n-keep class com.swmansion.** { *; }\n-keep class expo.modules.sqlite.** { *; }"
           }
         }
       ],
@@ -66,15 +64,15 @@
         "react-native-android-widget",
         {
           "fonts": [
-            "./node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf",
-            "./node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf",
-            "./node_modules/@expo-google-fonts/manrope/500Medium/Manrope_500Medium.ttf"
+            "./node_modules/@expo-google-fonts/manrope/300Light/Manrope_300Light.ttf",
+            "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"
           ],
           "widgets": [
             {
               "name": "Hydratation",
               "label": "NIVAL · Eau",
-              "description": "La goutte du jour, +250 ml d’un geste",
+              "description": "Ton eau du jour, +250 ml d’un geste",
               "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
@@ -88,7 +86,7 @@
             {
               "name": "Sommeil",
               "label": "NIVAL · Sommeil",
-              "description": "Ta nuit sous la lune",
+              "description": "Ta dernière nuit sur 24 heures",
               "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 2,
@@ -100,23 +98,9 @@
               "previewImage": "./assets/widgets/preview_sommeil.png"
             },
             {
-              "name": "Minuteur",
-              "label": "NIVAL · Minuteur",
-              "description": "Repos, chrono et heure de fin",
-              "minWidth": "110dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 2,
-              "targetCellHeight": 2,
-              "maxResizeWidth": "220dp",
-              "maxResizeHeight": "220dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000,
-              "previewImage": "./assets/widgets/preview_minuteur.png"
-            },
-            {
               "name": "Seance",
               "label": "NIVAL · Sport",
-              "description": "L’activité prévue, à noter en dix secondes",
+              "description": "Ta semaine de sport, et un accès direct à la saisie",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
@@ -130,7 +114,7 @@
             {
               "name": "Bilan",
               "label": "NIVAL · Santé",
-              "description": "Sommeil, eau et énergie",
+              "description": "Sommeil, eau et routine visage",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
@@ -144,7 +128,7 @@
             {
               "name": "Records",
               "label": "NIVAL · Repères",
-              "description": "Tes derniers résultats",
+              "description": "Tes derniers repères",
               "minWidth": "180dp",
               "minHeight": "250dp",
               "targetCellWidth": 3,
@@ -158,7 +142,7 @@
             {
               "name": "Journee",
               "label": "NIVAL · Journée",
-              "description": "Toute ta journée en un regard",
+              "description": "Le cadran de la semaine et ta journée",
               "minWidth": "250dp",
               "minHeight": "250dp",
               "targetCellWidth": 4,
@@ -172,27 +156,10 @@
           ]
         }
       ],
-      [
-        "expo-audio",
-        {
-          "microphonePermission": false
-        }
-      ],
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "ECHO écoute ta voix seulement quand tu touches le micro.",
-          "speechRecognitionPermission": "ECHO transcrit ta question.",
-          "androidSpeechServicePackages": [
-            "com.google.android.googlequicksearchbox",
-            "com.google.android.as",
-            "com.samsung.android.bixby.agent"
-          ]
-        }
-      ],
       "expo-secure-store",
       "expo-document-picker",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-sqlite"
     ],
     "scheme": "nival"
   }

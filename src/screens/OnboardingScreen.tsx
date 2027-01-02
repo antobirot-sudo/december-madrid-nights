@@ -1,56 +1,70 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+/* Première ouverture : huit étapes courtes, presque toutes facultatives. Rien n’est envoyé, aucun compte. */
+import React, { useEffect, useMemo, useState } from 'react';
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Canvas } from '@shopify/react-native-skia';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, F, S, ToneName } from '../theme';
-import { ToneProvider } from '../signal/tone';
-import { engine } from '../signal/engine';
-import type { SceneName } from '../signal/shapes';
-import { Btn, Chip, Field, Glass, Row, SettingRow, Stepper, T, Toggle } from '../components/ui';
-import { MultiChips } from '../components/forms';
-import { SleepDial } from '../components/controls';
-import { DEFAULT_CONTAINERS, useStore } from '../store';
-import { NOTIF_SUPPORTED, requestPermission } from '../lib/notifications';
+import { C, F, S } from '../theme';
+import { ease, isReduced, setReduced } from '../motion';
+import { useStore } from '../store';
+import { dur, favContainer } from '../lib/format';
+import { nightLength } from '../lib/dial';
+import { fromMin, toMin } from '../lib/time';
 import { haptic, setHaptics } from '../lib/haptics';
-import { uid } from '../lib/time';
-import { ACTIVITIES } from './SportScreen';
+import { Morph, N_LINES, along } from '../instruments/Dots';
+import { SleepDial } from '../instruments/SleepDial';
+import { Ring, geometry } from '../instruments/parts';
+import { Button, Field, IconButton, Item, Press, Row, T, Toggle } from '../ui/base';
+import { Roll } from '../ui/Digits';
+import { Rise, useData } from '../ui/Screen';
+import { RoutineEditor } from './FaceScreen';
+import { FavSports, PickerChoice } from './SettingsScreen';
 
-const MARKS = [['Développé couché', 'kg', 'up'], ['Tractions', 'rép.', 'up'], ['Pompes', 'rép.', 'up'], ['Gainage', 's', 'up'], ['Course 5 km', 's', 'down'], ['Natation 100 m', 's', 'down']] as const;
-/* Première ouverture : le noir, les points, le N, la montagne, puis quelques questions toutes facultatives. */
+/** Points dispersés sur un anneau, puis rassemblés en monogramme. */
+export function LogoDots({ size, run = true }: { size: number; run?: boolean }) {
+  const t = useSharedValue(isReduced() ? 1 : 0), reveal = useSharedValue(0), g = useMemo(() => geometry(size), [size]);
+  useEffect(() => { if (!run) return; reveal.value = ease(1, 900); t.value = withDelay(260, withTiming(1, { duration: isReduced() ? 1 : 1500, easing: Easing.inOut(Easing.quad) })); }, [run, t, reveal]);
+  const [from, to, bead0, bead1] = useMemo(() => {
+    const h = size * 0.3, w = h * 1.02, x0 = size / 2 - (w * 0.78) / 2, y0 = size / 2 - h / 2, n = [26, 32, 19];
+    const b = N_LINES.flatMap((l, i) => along(l.map(([x, y]) => [x0 + x * w, y0 + y * h] as [number, number]), n[i])), c = size / 2;
+    const a = b.map((_, i) => { const k = (i * 2.399963) % (Math.PI * 2); return [c + Math.sin(k) * g.R, c - Math.cos(k) * g.R] as [number, number]; });
+    return [a, b, [[c, c - g.R]] as [number, number][], [[x0 + 0.78 * w, y0 + 0.01 * h]] as [number, number][]];
+  }, [size, g]);
+  return <Canvas style={{ width: size, height: size }}><Ring g={g} reveal={reveal} dim={0.75} /><Morph from={from} to={to} t={t} size={size * 0.0165} color={C.ink} stagger={0.45} /><Morph from={bead0} to={bead1} t={t} size={size * 0.042} color={C.blue} stagger={0} /></Canvas>;
+}
+
+const LAST = 7;
 export default function OnboardingScreen() {
-  const insets = useSafeAreaInsets(), s0 = useStore.getState(), set = useStore((s) => s.setSettings), st = useStore((s) => s.settings);
-  const [step, setStep] = useState(-1), [name, setName] = useState(s0.settings.name ?? ''), [age, setAge] = useState(s0.settings.age ?? 15), [sports, setSports] = useState<string[]>(s0.settings.sports ?? []), [marks, setMarks] = useState<string[]>([]), [bed, setBed] = useState(s0.settings.bedGoal ?? '22:30'), [wake, setWake] = useState(s0.settings.wakeGoal ?? '07:15'), [cont, setCont] = useState<number[]>(s0.containers.map((c) => c.ml)), [prod, setProd] = useState<string[]>([]);
-  const a = useRef(new Animated.Value(0)).current;
-  const show = () => { a.setValue(0); Animated.spring(a, { toValue: 1, damping: 20, stiffness: 130, mass: 0.9, useNativeDriver: true }).start(); };
-  const keep = s0.workouts.length > 0; // des données existent déjà : rien ne sera touché
-  useEffect(() => { engine.navShow(false, true); engine.setFade(0, true); engine.setScene('calm', true); const t = [setTimeout(() => { engine.setFade(1); engine.setScene('logo'); }, 350), setTimeout(() => engine.setScene('home'), 2300), setTimeout(() => { setStep(0); show(); }, 2900)]; return () => t.forEach(clearTimeout); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const finish = () => {
-    const s = useStore.getState(), today = new Date().toISOString().slice(0, 10);
-    for (const m of MARKS.filter((x) => marks.includes(x[0]))) if (!s.recordDefs.some((d) => d.name === m[0])) s.addRecordDef({ name: m[0], unit: m[1], better: m[2] });
-    if (cont.length) s.setContainers([...s.containers.filter((c) => cont.includes(c.ml)), ...DEFAULT_CONTAINERS.filter((c) => cont.includes(c.ml) && !s.containers.some((x) => x.ml === c.ml))].sort((x, y) => x.ml - y.ml));
-    for (const p of prod) if (!s.skin.products.some((x) => x.name === p)) s.saveSkinProduct({ id: uid(), name: p, slot: /SPF|solaire/i.test(p) ? 'am' : 'both', freq: 'Tous les jours', since: today });
-    haptic.double(); set({ onboarded: true, name: name.trim() || 'Antony', age, ...(sports.length ? { sports } : {}), bedGoal: bed, wakeGoal: wake, signalIntro: true });
-  };
-  const pages: { scene: SceneName; tone: ToneName; title: string; sub: string; body: React.ReactNode; ok?: boolean }[] = [
-    { scene: 'home', tone: 'home', title: keep ? `Content de te revoir${name ? `, ${name}` : ''}` : 'Bienvenue', sub: keep ? 'Toutes tes données sont là. Rien ne sera effacé.' : 'Deux minutes, et presque tout est facultatif.', ok: !!name.trim(), body: <><Field value={name} onChangeText={setName} placeholder="Ton prénom" /><SettingRow label="Âge" hint="Pour des conseils adaptés" right={<Stepper value={age} onChange={setAge} min={10} max={99} format={(n) => `${n} ans`} />} /></> },
-    { scene: 'sport', tone: 'sport', title: 'Tes sports', sub: 'Ils passeront en premier quand tu notes une séance.', body: <MultiChips value={sports} options={ACTIVITIES} onChange={setSports} addLabel="Autre" /> },
-    { scene: 'evo', tone: 'evo', title: 'Tes repères', sub: 'Quelques exercices à mesurer une fois par semaine.', body: <View style={st1.wrap}>{MARKS.map((m) => <Chip key={m[0]} label={m[0]} active={marks.includes(m[0]) || s0.recordDefs.some((d) => d.name === m[0])} onPress={() => setMarks((x) => (x.includes(m[0]) ? x.filter((y) => y !== m[0]) : [...x, m[0]]))} />)}</View> },
-    { scene: 'moon', tone: 'health', title: 'Tes nuits', sub: 'Tes horaires habituels : ils préremplissent la saisie.', body: <SleepDial bed={bed} wake={wake} size={250} onChange={(b, w) => { setBed(b); setWake(w); }} /> },
-    { scene: 'drop', tone: 'health', title: 'Eau et visage', sub: 'Tes contenants, et tes soins si tu en as.', body: <><View style={st1.wrap}>{DEFAULT_CONTAINERS.map((c) => <Chip key={c.ml} label={`${c.label} ${c.ml} ml`} active={cont.includes(c.ml)} onPress={() => setCont((x) => (x.includes(c.ml) ? x.filter((y) => y !== c.ml) : [...x, c.ml]))} />)}</View><View style={{ height: 16 }} /><MultiChips value={prod} options={['Nettoyant', 'Crème hydratante', 'Protection SPF']} onChange={setProd} addLabel="Autre produit" /></> },
-    { scene: 'echo', tone: 'echo', title: 'À ta façon', sub: 'Tout se change ensuite dans ton profil.', body: <><SettingRow label="Vibrations" right={<Toggle value={st.haptics !== false} onChange={(v) => { setHaptics(v); set({ haptics: v }); }} />} /><SettingRow label="Mouvements réduits" right={<Toggle value={!!st.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />} />{NOTIF_SUPPORTED && <SettingRow label="Notifications" hint="Minuteurs et rappels choisis" onPress={() => requestPermission().catch(() => {})} />}<T v="small" style={{ marginTop: 8 }}>Tes données restent sur ce téléphone. ECHO, l’assistant IA, est coupé : tu l’activeras plus tard, si tu veux.</T></> },
-  ];
-  const p = pages[Math.max(0, step)];
-  const go = (n: number) => { haptic.tab(); setStep(n); engine.setScene(pages[n].scene); if (pages[n].scene === 'drop') engine.setLevel(0.55); show(); };
-  if (step < 0) return <View style={{ flex: 1 }} />;
+  const d = useData(), st = d.settings, set = useStore((s) => s.setSettings), { width } = useWindowDimensions(), insets = useSafeAreaInsets(), [step, setStep] = useState(0), [name, setName] = useState(st.name ?? ''), [leaving, setLeaving] = useState(false);
+  const bed = useSharedValue(toMin(st.bedGoal ?? '22:30')), wake = useSharedValue(toMin(st.wakeGoal ?? '07:00')), [sleep, setSleep] = useState({ b: bed.value, w: wake.value }), again = d.workouts.length > 0, fav = favContainer(d);
+  useEffect(() => { const s = BackHandler.addEventListener('hardwareBackPress', () => { if (step > 0) { setStep(step - 1); return true; } return false; }); return () => s.remove(); }, [step]);
+  const out = useSharedValue(0), fade = useAnimatedStyle(() => ({ opacity: 1 - out.value, transform: [{ scale: 1 + out.value * 0.04 }] }));
+  const finish = () => { if (leaving) return; setLeaving(true); haptic.success(); out.value = ease(1, 320); setTimeout(() => set({ onboarded: true, signalIntro: true, name: name.trim() || st.name }), isReduced() ? 0 : 330); };
+  const next = () => { haptic.light(); if (step === 1) set({ name: name.trim() }); if (step === 3) set({ bedGoal: fromMin(sleep.b), wakeGoal: fromMin(sleep.w) }); if (step === LAST) finish(); else setStep(step + 1); };
+  const W = [
+    null,
+    { t: 'Ton prénom', s: 'Pour te dire bonjour. Il reste sur ce téléphone.', c: <Field value={name} onChangeText={setName} placeholder="Ton prénom" maxLength={24} autoFocus={Platform.OS !== 'web'} accessibilityLabel="Ton prénom" returnKeyType="next" onSubmitEditing={() => name.trim() && next()} /> },
+    { t: 'Tes sports', s: 'Choisis ceux que tu pratiques le plus. Ils passeront en tête de liste.', c: <FavSports /> },
+    { t: 'Ton sommeil', s: 'Tes horaires habituels serviront de point de départ à chaque saisie.', c: <View style={{ alignItems: 'center' }}><SleepDial size={Math.min(width - 28, 344)} bed={bed} wake={wake} onEnd={(b, w) => setSleep({ b, w })}><View pointerEvents="none" style={{ alignItems: 'center', marginTop: -14 }}><T v="caps">Durée</T><Roll text={dur(nightLength(sleep.b, sleep.w))} size={46} /></View></SleepDial><T v="sub">{fromMin(sleep.b)} – {fromMin(sleep.w)}</T></View> },
+    { t: 'Ton eau', s: 'Quel contenant utilises-tu le plus ? Un seul geste l’ajoutera.', c: <Row style={{ flexWrap: 'wrap', gap: 12 }}>{d.containers.map((c) => { const on = c.id === fav.id; return <Press key={c.id} onPress={() => { haptic.light(); set({ favContainer: c.id }); }} role="radio" state={{ checked: on }} label={`${c.label}, ${c.ml} millilitres`} style={{ width: '46%', flexGrow: 1, borderRadius: 24, backgroundColor: on ? C.night : C.ice, padding: 20 }}><T v="small" style={{ color: on ? C.mist : C.second }}>{c.label}</T><T v="num" style={{ color: on ? C.white : C.ink }}>{c.ml} ml</T></Press>; })}</Row> },
+    { t: 'Ta routine visage', s: 'Garde les gestes que tu fais vraiment. Tout se modifie plus tard.', c: <RoutineEditor /> },
+    { t: 'Ta façon de saisir', s: 'Essaie les deux, puis garde celle que tu préfères.', c: <PickerChoice value={st.picker ?? 'orbit'} onChange={(picker) => set({ picker })} /> },
+    { t: 'Tes sensations', s: 'Tu pourras changer d’avis dans les réglages.', c: <View><Item title="Vibrations" sub="Un cran léger quand une valeur change" right={<Toggle value={st.haptics !== false} label="Vibrations" onChange={(v) => { setHaptics(v); set({ haptics: v }); if (v) haptic.success(); }} />} /><Item title="Réduire les animations" sub="Les valeurs changent sans mouvement" right={<Toggle value={!!st.reduceMotion} label="Réduire les animations" onChange={(v) => { setReduced(v); set({ reduceMotion: v }); }} />} last /></View> },
+  ][step];
+  const pad = { flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 18 };
+  if (!W) return (
+    <Animated.View style={[pad, { paddingHorizontal: S.edge }, fade]}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><LogoDots size={Math.min(width - 50, 330)} /><Rise delay={1350}><T accessibilityLabel="NIVAL" style={{ fontFamily: F.title, fontSize: 25, lineHeight: 34, letterSpacing: 9, textAlign: 'center', marginTop: 22, marginLeft: 9 }}>NIVAL</T><T v="sub" style={{ textAlign: 'center', marginTop: 6 }}>Ton sport. Ta santé. Ton évolution.</T></Rise></View>
+      <Rise delay={1550}><Button label={again ? 'Continuer' : 'Commencer'} onPress={next} /><View style={{ height: 50, justifyContent: 'center' }}>{again ? <Button kind="plain" height={48} label="Passer" onPress={finish} /> : <T v="small" style={{ textAlign: 'center' }}>Sans compte. Tes données restent ici.</T>}</View></Rise>
+    </Animated.View>
+  );
   return (
-    <ToneProvider name={p.tone}><KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Animated.View style={{ paddingHorizontal: S.lg, paddingBottom: insets.bottom + 20, maxHeight: '80%', opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }}>
-        <Text style={st1.t}>{p.title}</Text><T v="body" style={{ marginBottom: 16 }}>{p.sub}</T>
-        <Glass strong style={{ flexShrink: 1, padding: 0 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18 }} showsVerticalScrollIndicator={false}>{p.body}</ScrollView></Glass>
-        <Row style={{ justifyContent: 'center', gap: 7, marginVertical: 16 }}>{pages.map((_, i) => <View key={i} style={[st1.dot, i === step && { width: 20, backgroundColor: C.text }]} />)}</Row>
-        <Btn label={step === pages.length - 1 ? 'Commencer' : 'Continuer'} trailing="arrow" disabled={p.ok === false} onPress={() => (step === pages.length - 1 ? finish() : go(step + 1))} />
-        <Row style={{ justifyContent: 'center', gap: 26, marginTop: 6 }}>{step > 0 && <Chip label="Retour" onPress={() => go(step - 1)} />}{p.ok !== false && step < pages.length - 1 && <Chip label="Passer le reste" onPress={finish} />}</Row>
-      </Animated.View>
-    </KeyboardAvoidingView></ToneProvider>
+    <Animated.View style={[pad, fade]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1 }}>
+        <Row style={{ height: 52, paddingHorizontal: S.edge - 8, justifyContent: 'space-between' }}><IconButton name="back" label="Étape précédente" bg="transparent" icon={24} onPress={() => setStep(step - 1)} /><Row style={{ gap: 6 }}>{Array.from({ length: LAST }, (_, i) => <View key={i} style={{ width: i + 1 === step ? 20 : 6, height: 6, borderRadius: 6, backgroundColor: i + 1 === step ? C.blue : i + 1 < step ? C.steel : C.mist }} />)}</Row>{step > 1 && step < LAST ? <Press onPress={next} label="Passer cette étape" hitSlop={10} style={{ paddingHorizontal: 8, height: 40, justifyContent: 'center', borderRadius: 12 }}><T v="small">Passer</T></Press> : <View style={{ width: 44 }} />}</Row>
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: S.edge, paddingBottom: 24 }}><Rise key={step}><T v="title" accessibilityRole="header" style={{ marginTop: 10 }}>{W.t}</T><T v="sub" style={{ marginTop: 4, marginBottom: 22, fontSize: 16 }}>{W.s}</T>{W.c}</Rise></ScrollView>
+        <View style={{ paddingHorizontal: S.edge, paddingTop: 8 }}><Button label={step === LAST ? 'Entrer dans NIVAL' : 'Continuer'} disabled={step === 1 && !name.trim()} onPress={next} /></View>
+      </KeyboardAvoidingView>
+    </Animated.View>
   );
 }
-const st1 = StyleSheet.create({ t: { fontFamily: F.display, fontSize: 34, color: C.text, letterSpacing: -0.7, marginBottom: 4 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.fillStrong } });

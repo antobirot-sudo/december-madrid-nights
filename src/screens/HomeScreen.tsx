@@ -1,88 +1,64 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { C, F, TONES } from '../theme';
-import { TabPage, useData } from '../components/layout';
-import { Btn, Glass, Row, T, useNow } from '../components/ui';
-import { Press } from '../components/anim';
-import { Icon } from '../components/Icon';
-import { CalendarSheet } from '../components/controls';
-import { SleepSheet } from '../components/sheets';
-import { WaterSheet, pour } from '../components/water';
+import React, { useCallback, useState } from 'react';
+import { View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { C } from '../theme';
 import { useNav } from '../nav';
-import { engine } from '../signal/engine';
+import { useStore } from '../store';
+import { dayLabel, favContainer, hm, plural, water } from '../lib/format';
+import { minutesOf, sleepOf, waterOf, weekDates, workoutsOn } from '../lib/nival';
+import { SLOT, Slot, slotState } from '../lib/routine';
+import { dateKey, longDate } from '../lib/time';
 import { haptic } from '../lib/haptics';
-import { planFor, planTitle, sleepOf, waterOf, workoutsOn, minutesOf } from '../lib/nival';
-import { addDays, dateKey, fmtDuration, longDate, parseKey } from '../lib/time';
-
-export const liters = (ml: number) => `${(ml / 1000).toFixed(2).replace('.', ',').replace(/0$/, '')} L`;
+import { WeekOrbit } from '../instruments/WeekOrbit';
+import { Button, Check, IconButton, Line, Press, Row, T } from '../ui/base';
+import { Roll } from '../ui/Digits';
+import { Icon } from '../ui/Icon';
+import { island } from '../ui/Island';
+import { useNavSpace } from '../ui/NavBar';
+import { Screen, useData, useSource } from '../ui/Screen';
 
 export default function HomeScreen() {
-  const data = useData(), nav = useNav(), now = useNow(), today = dateKey(now);
-  const { height } = useWindowDimensions();
-  const [day, setDay] = useState(today), [cal, setCal] = useState(false), [sleepOpen, setSleepOpen] = useState(false), [water, setWater] = useState(false);
-  const shift = useRef(new Animated.Value(0)).current, dayRef = useRef(day); dayRef.current = day;
-  // minuit : si l’appli affichait aujourd’hui, elle passe au nouveau jour
-  const prev = useRef(today); useEffect(() => { if (prev.current !== today) { if (dayRef.current === prev.current) setDay(today); prev.current = today; } }, [today]);
-  useEffect(() => { engine.setHour(now.getHours()); }, [now.getHours()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const move = (n: number) => { const k = dateKey(addDays(parseKey(dayRef.current), n)); if (k > dateKey(new Date())) { haptic.error(); return false; } haptic.tick(); setDay(k); return true; };
-  const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
-    onPanResponderMove: (_, g) => shift.setValue(g.dx * 0.5),
-    onPanResponderRelease: (_, g) => { const dir = g.dx < 0 ? 1 : -1; if (Math.abs(g.dx) > 50 && move(dir)) shift.setValue(dir * 46); Animated.spring(shift, { toValue: 0, damping: 18, stiffness: 220, mass: 0.7, useNativeDriver: true }).start(); },
-    onPanResponderTerminate: () => Animated.spring(shift, { toValue: 0, damping: 18, stiffness: 220, mass: 0.7, useNativeDriver: true }).start(),
-  })).current;
-
-  const isToday = day === today, d = parseKey(day), plan = planFor(data, d), done = workoutsOn(data, day), sl = sleepOf(data, day), ml = waterOf(data, day);
-  const h = now.getHours(), hello = h >= 18 || h < 5 ? 'Bonsoir' : 'Bonjour';
-  const first = data.containers[1] ?? data.containers[0] ?? { ml: 250, label: 'Verre' };
-  const title = done.length ? done.map((w) => w.title).join(' + ') : planTitle(plan);
-  const slide = { opacity: shift.interpolate({ inputRange: [-120, 0, 120], outputRange: [0.25, 1, 0.25], extrapolate: 'clamp' }), transform: [{ translateX: shift }] };
+  const d = useData(), nav = useNav(), { width, height } = useWindowDimensions(), insets = useSafeAreaInsets(), space = useNavSpace();
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(useCallback(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []));
+  const today = dateKey(now), dial = useSource();
+  const week = weekDates(now, d.settings.weekStart ?? 0).flatMap((x) => workoutsOn(d, dateKey(x)).slice().reverse());
+  const sleep = sleepOf(d, today), ml = waterOf(d, today), fav = favContainer(d), unit = d.settings.waterUnit ?? 'L';
+  // le cadran prend toute la place disponible sans jamais pousser le bouton hors de l’écran
+  const size = Math.round(Math.max(232, Math.min(width - 16, height - insets.top - space - 372, 400)));
+  const openWeek = () => { haptic.light(); dial.measure((from) => nav.navigate('Week', { from })); };
+  const addWater = useStore((s) => s.addWater), drop = useStore((s) => s.removeWaterEntry), tick = useStore((s) => s.tickSteps);
+  const pour = () => { const id = addWater(today, fav.ml, fav.label); island(`${water(ml + fav.ml, unit)} aujourd’hui`, { icon: 'drop', undo: () => drop(today, id) }); };
+  const face = (slot: Slot) => {
+    const st = slotState(d, today, slot); if (!st.total) return nav.navigate('RoutineEdit');
+    const ids = st.steps.filter((x) => (st.complete ? true : !x.done)).map((x) => x.step.id); tick(today, ids, !st.complete);
+    if (st.complete) haptic.light(); else island(`Routine du ${SLOT[slot].toLowerCase()} terminée`, { icon: 'check', undo: () => tick(today, ids, false) });
+  };
+  const Slot1 = ({ slot }: { slot: Slot }) => { const st = slotState(d, today, slot); return <Press onPress={() => face(slot)} role="checkbox" state={{ checked: st.complete }} label={`Routine du ${SLOT[slot].toLowerCase()}, ${st.done} sur ${st.total}`} style={{ height: 48, paddingHorizontal: 10, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 9 }}><T v="small" style={{ fontSize: 15.5 }}>{SLOT[slot]}{st.done > 0 && !st.complete ? ` ${st.done}/${st.total}` : ''}</T><Check on={st.complete} size={22} /></Press>; };
   return (
-    <TabPage route="Home" tone="home" scene="home" titleNode={
-      <View {...pan.panHandlers}>
-        <Text style={s.hello} accessibilityRole="header">{hello},{'\n'}{data.settings.name || 'toi'}</Text>
-        <Animated.View style={slide}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${longDate(d)}. Ouvrir le calendrier`} accessibilityHint="Glisse à droite pour les jours précédents" hitSlop={10} onPress={() => { haptic.value(); setCal(true); }} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
-            <Row style={{ gap: 7 }}><Text style={s.date}>{isToday ? longDate(d) : `${longDate(d)}`}</Text>{!isToday && <View style={s.past}><Text style={s.pastTxt}>jour passé</Text></View>}</Row>
-          </Pressable>
-        </Animated.View>
-      </View>}>
-      <View {...pan.panHandlers} style={{ flexGrow: 1, minHeight: Math.max(170, height * 0.255) }} />
-      <Animated.View style={slide}>
-        <Press scaleTo={0.985} accessibilityLabel="Ouvrir l’activité du jour" onPress={() => { haptic.value(); nav.navigate('Session', { date: day }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8, borderRadius: 26 }}>
-          <View style={{ flex: 1 }}>
-            <T v="eyebrow" style={{ color: C.text }}>{done.length ? (isToday ? 'Fait aujourd’hui' : 'Fait ce jour-là') : isToday ? 'Aujourd’hui' : 'Prévu ce jour-là'}</T>
-            <Text style={[s.plan, title.length > 22 && { fontSize: 24, lineHeight: 29 }]} numberOfLines={2}>{title}</Text>
-            {done.length ? <T v="small">{fmtDuration(minutesOf(done))}{done[0].rpe ? ` · intensité ${done[0].rpe}/10` : ''}</T> : plan.extra ? <T v="small" numberOfLines={1}>{plan.extra}</T> : null}
-          </View>
-          <View style={s.go}><LinearGradient colors={TONES.home.grad} style={StyleSheet.absoluteFill} /><Text style={s.goTxt}>↗</Text></View>
+    <Screen title={`Bonjour${d.settings.name ? ` ${d.settings.name}` : ''}`} sub={longDate(now)}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 2, marginHorizontal: -14 }}>
+        <Press onPress={openWeek} glow={null} scale={0.985} label={`Cette semaine, ${hm(minutesOf(week))}, ${plural(week.length, 'activité')}. Ouvrir le détail`}>
+          <View ref={dial.ref} collapsable={false}><WeekOrbit size={size} parts={week.map((w) => w.durationSec / 60)} goal={d.settings.weekGoalMin ?? null} caption={week.length ? plural(week.length, 'activité') : 'Aucune activité notée'} /></View>
         </Press>
-        <Row style={{ gap: 12, marginTop: 14 }}>
-          <Glass style={s.card} onPress={() => setSleepOpen(true)} label={sl ? `Sommeil, ${fmtDuration(sl.minutes)}` : 'Sommeil non noté'}>
-            <Row style={{ gap: 8 }}><Icon name="moon" size={19} color={C.text} stroke={1.6} /><Text style={s.cl}>Sommeil</Text></Row>
-            <Text style={sl ? s.cv : s.ce}>{sl ? fmtDuration(sl.minutes) : 'Noter'}</Text>
-          </Glass>
-          <Glass style={s.card} onPress={() => nav.navigate('Tabs', { screen: 'Health', params: { tab: 'eau' } })} label={`Eau, ${liters(ml)}`}>
-            <Row style={{ gap: 8 }}><Icon name="drop" size={19} color={C.text} stroke={1.6} /><Text style={s.cl}>Eau</Text></Row>
-            <Text style={s.cv}>{liters(ml)}</Text>
-          </Glass>
-          <Press scaleTo={0.88} accessibilityLabel={`Ajouter ${first.ml} millilitres. Appui long pour choisir`} hitSlop={8} onPress={() => pour(first.ml, first.label, day)} onLongPress={() => { haptic.long(); setWater(true); }} style={s.add}><LinearGradient colors={TONES.home.grad} style={StyleSheet.absoluteFill} /><Icon name="plus" size={20} color={C.text} stroke={1.9} /></Press>
-        </Row>
-        <Btn label="Noter une activité" trailing="arrow" style={{ marginTop: 14 }} onPress={() => nav.navigate('Tabs', { screen: 'Sport', params: {} })} />
-      </Animated.View>
-      <CalendarSheet visible={cal} value={day} onClose={() => setCal(false)} onPick={setDay} max={today} marks={(k) => ({ sport: workoutsOn(data, k).length > 0, sleep: !!sleepOf(data, k), water: waterOf(data, k) > 0 })} />
-      <SleepSheet visible={sleepOpen} date={day} onClose={() => setSleepOpen(false)} />
-      <WaterSheet visible={water} date={day} onClose={() => setWater(false)} />
-    </TabPage>
+      </View>
+      <Row>
+        <Press onPress={() => nav.navigate('Sleep')} label={`Sommeil ${sleep ? hm(sleep.minutes) : 'à noter'}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, height: 64, borderRadius: 18 }}>
+          <Icon name="moon" size={30} stroke={1.4} /><View><T v="small">Sommeil</T>{sleep ? <Roll text={hm(sleep.minutes)} size={24} /> : <T style={{ color: C.deep, lineHeight: 27 }}>Noter</T>}</View>
+        </Press>
+        <View style={{ width: 1, height: 46, backgroundColor: C.line, marginHorizontal: 10 }} />
+        <Press onPress={() => nav.navigate('Water')} label={`Eau ${water(ml, unit)}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11, height: 64, borderRadius: 18 }}>
+          <Icon name="drop" size={29} stroke={1.4} /><View><T v="small">Eau</T><Roll text={water(ml, unit)} size={unit === 'ml' ? 20 : 24} /></View>
+        </Press>
+        <IconButton name="plus" label={`Ajouter ${fav.ml} millilitres`} size={46} color={C.blue} onPress={pour} />
+      </Row>
+      <Line style={{ marginTop: 6 }} />
+      <Row style={{ justifyContent: 'space-between', height: 54 }}>
+        <Press onPress={() => nav.navigate('Face')} label="Visage" style={{ height: 48, justifyContent: 'center', paddingRight: 24, borderRadius: 14 }}><T>Visage</T></Press>
+        <Row style={{ marginRight: -10 }}><Slot1 slot="am" /><Slot1 slot="pm" /></Row>
+      </Row>
+      <Button label="Ajouter une activité" icon="plus" onPress={() => nav.navigate('Pick')} style={{ marginTop: 6, marginBottom: 4 }} hint={dayLabel(today)} />
+    </Screen>
   );
 }
-const s = StyleSheet.create({
-  hello: { fontFamily: F.display, fontSize: 36, lineHeight: 39, color: C.text, letterSpacing: -0.7 },
-  date: { fontFamily: F.medium, fontSize: 17, color: C.text }, past: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: C.fillStrong }, pastTxt: { fontFamily: F.semi, fontSize: 11.5, color: C.text2 },
-  plan: { fontFamily: F.display, fontSize: 30, lineHeight: 35, color: C.text, letterSpacing: -0.5, marginTop: 3 },
-  go: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: TONES.home.rim, backgroundColor: 'rgba(20,8,15,0.7)' }, goTxt: { fontSize: 25, color: C.text, marginTop: -3 },
-  card: { flex: 1, minHeight: 82, paddingVertical: 13, paddingHorizontal: 15, justifyContent: 'space-between' },
-  cl: { fontFamily: F.medium, fontSize: 14.5, color: C.text }, cv: { fontFamily: F.displayLight, fontSize: 25, color: C.text, letterSpacing: -0.4, marginTop: 5 }, ce: { fontFamily: F.displayLight, fontSize: 21, color: C.text2, marginTop: 7 },
-  add: { position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1, borderColor: TONES.home.rim, backgroundColor: 'rgba(30,12,22,0.85)' },
-});
