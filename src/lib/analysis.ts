@@ -62,8 +62,10 @@ export interface Point { key: string; label: string; title: string; value: numbe
 export type Unit = 'jour' | 'semaine' | 'mois';
 /** Jusqu’à 31 jours : un point par jour. Jusqu’à 200 : par semaine. Au-delà : par mois. Somme pour le sport, moyenne pour le reste. */
 export function series(d: AppData, metric: Metric, p: Period, weekStart = 0): { points: Point[]; unit: Unit } {
+  // un jour noté « repos » vaut vraiment zéro ; un jour sans rien reste vide
+  const rest = new Set(metric === 'sport' ? d.workouts.filter((w) => w.status === 'rest').map((w) => w.date) : []);
   const one = (k: string): number | null => {
-    if (metric === 'sport') { const w = workoutsOn(d, k); return w.length ? minutesOf(w) : null; }
+    if (metric === 'sport') { const w = workoutsOn(d, k); return w.length ? minutesOf(w) : rest.has(k) ? 0 : null; }
     if (metric === 'water') return waterOf(d, k) || null;
     if (metric === 'routine') { const l = d.routineLog[k]; if (!l?.done.length) return null; const f = (l.am?.[0] ?? 0) + (l.pm?.[0] ?? 0), t = (l.am?.[1] ?? 0) + (l.pm?.[1] ?? 0); return t ? Math.round((f / t) * 100) : null; }
     const s = sleepOf(d, k); if (!s) return null;
@@ -85,7 +87,7 @@ export function series(d: AppData, metric: Metric, p: Period, weekStart = 0): { 
 export type MarkKind = 'reps' | 'load' | 'duration' | 'distance' | 'time' | 'custom';
 export const KINDS: { key: MarkKind; label: string; hint: string }[] = [
   { key: 'reps', label: 'Répétitions', hint: 'Tractions, pompes' },
-  { key: 'load', label: 'Charge et répétitions', hint: 'Développé couché, squat' },
+  { key: 'load', label: 'Charge, avec ou sans répétitions', hint: 'Développé couché, squat' },
   { key: 'duration', label: 'Durée tenue', hint: 'Gainage : plus long, mieux c’est' },
   { key: 'time', label: 'Temps sur une distance', hint: '5 km, 10 km : plus court, mieux c’est' },
   { key: 'distance', label: 'Distance', hint: 'Natation, saut' },
@@ -129,10 +131,15 @@ export function isBest(def: RecordDef, before: RecordEntry[], e: Pick<RecordEntr
   const s = def.better === 'up' ? 1 : -1;
   return !before.some((x) => (x.value - e.value) * s >= 0 && (x.reps ?? 0) >= (e.reps ?? 0));
 }
-export interface Mark { def: RecordDef; entries: RecordEntry[]; last: RecordEntry | null; prev: RecordEntry | null; change: Change | null; best: boolean }
+/** Meilleure performance réellement comparable : valeur d’abord, répétitions à charge égale ; la plus ancienne en cas d’égalité. */
+export function bestOf(def: RecordDef, entries: RecordEntry[]): RecordEntry | null {
+  const s = def.better === 'up' ? 1 : -1;
+  return entries.reduce<RecordEntry | null>((b, e) => (!b || (e.value - b.value) * s > 0 || (e.value === b.value && (e.reps ?? 0) > (b.reps ?? 0)) ? e : b), null);
+}
+export interface Mark { def: RecordDef; entries: RecordEntry[]; last: RecordEntry | null; prev: RecordEntry | null; change: Change | null; best: boolean; top: RecordEntry | null }
 export function markOf(d: Pick<AppData, 'recordEntries'>, def: RecordDef): Mark {
   const entries = entriesOf(d, def.id), last = entries[entries.length - 1] ?? null, prev = entries[entries.length - 2] ?? null;
-  return { def, entries, last, prev, change: last && prev ? change(def, prev, last) : null, best: !!last && isBest(def, entries.slice(0, -1), last) };
+  return { def, entries, last, prev, change: last && prev ? change(def, prev, last) : null, best: !!last && isBest(def, entries.slice(0, -1), last), top: bestOf(def, entries) };
 }
 /** Repères, du plus récemment mesuré au plus ancien ; ceux sans mesure ensuite. */
 export const marks = (d: Pick<AppData, 'recordDefs' | 'recordEntries'>) => d.recordDefs.map((x) => markOf(d, x)).sort((a, b) => (b.last?.date ?? '').localeCompare(a.last?.date ?? '') || a.def.name.localeCompare(b.def.name));

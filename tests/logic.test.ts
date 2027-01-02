@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { angleAt, angleDelta, clockDigit, dayAngle, fling, nightLength, rollTo, snapDay, TAU, weekScale } from '../src/lib/dial';
 import { bedStats, change, covers, isBest, kindOf, lastDays, markOf, previous, series, showValue, span, summary } from '../src/lib/analysis';
+import { bestOf } from '../src/lib/analysis';
+import { dayEvents, dayRecap, nightMinutes } from '../src/lib/day';
+import { heightFor, volumeFor } from '../src/lib/glass';
 import { toNival } from '../src/lib/migrate';
 import { toOrbit } from '../src/lib/orbit';
 import { readImport, toCsv, toJson } from '../src/lib/io';
@@ -94,4 +97,32 @@ t('Écriture des valeurs', () => { assert.equal(dur(45), '45 min'); assert.equal
 t('Sports : anciens intitulés rattachés, sport inconnu accepté', () => { assert.equal(canon('Sport à l’école'), 'EPS'); assert.equal(iconOf('Course'), 'run'); assert.equal(iconOf('Curling'), 'other'); });
 t('Rappels : bons jours, et aucun rappel de sport si l’activité est déjà notée', () => { const d = base(); d.settings.sessionReminder = true; d.settings.sessionReminderTime = '20:30'; d.reminders = [{ id: 'r', title: 'Étirements', time: '20:00', days: [5], enabled: true }, { id: 's', title: 'Non', time: '20:00', days: [0, 1, 2, 3, 4, 5, 6], enabled: false }]; assert.equal(buildPlan(d, now, 14).length, 16); d.workouts = [w('a', 0, 60)]; assert.equal(buildPlan(d, now, 14).length, 15); });
 t('Widgets : valides avec et sans données', () => { const d = base(); for (const x of [base(), Object.assign(d, { workouts: [w('a', 0, 65), w('b', 1, 800)], sleep: { [day(0)]: { minutes: 510, bed: '22:30', wake: '07:00' } }, hydration: { [day(0)]: 1500 } })]) { const v = widgetData(x, now); for (const s of [weekSvg(140, v.week.parts, v.week.goal), sleepSvg(140, v.sleep?.bed ?? -1, v.sleep?.wake ?? -1), waterSvg(140, v.water.ratio)]) { assert.ok(!/NaN|undefined|Infinity/.test(s)); assert.ok(s.length < 90000); } } assert.equal(workoutsOn(d, day(0)).length, 1); });
+/* ───────── Alpes ───────── */
+t('Journée : événements réels dans l’ordre, sans horaire inventé', () => {
+  const d = base(), k = day(0), a = { ...w('a', 0, 45), time: '17:00' }, b = w('b', 0, 30);
+  d.workouts = [a, b]; d.sleep[k] = { minutes: 510, bed: '22:30', wake: '07:00' }; d.sleep[dateKey(addDays(now, 1))] = { minutes: 480, bed: '23:00', wake: '07:00' };
+  d.waterLog[k] = [{ id: 'e', ml: 250, at: new Date(2027, 0, 2, 12, 30).toISOString() }];
+  const ev = dayEvents(d, k); assert.deepEqual(ev.map((e) => [e.time, e.title]), [['07:00', 'Réveil'], ['12:30', 'Eau'], ['17:00', 'Musculation'], ['23:00', 'Coucher'], [null, 'Musculation']]);
+  assert.equal(dayEvents(base(), k).length, 0);
+  const r = dayRecap(d, k); assert.equal(r.minutes, 75); assert.equal(r.count, 2); assert.equal(r.water, 0); assert.equal(r.rpe, null);
+});
+t('Nuit : durée réelle, minuit et changement d’heure compris', () => {
+  assert.equal(nightMinutes('2027-01-02', '22:30', '07:00'), 510); assert.equal(nightMinutes('2027-01-02', '00:30', '07:00'), 390); assert.equal(nightMinutes('2027-01-02', '04:00', '12:30'), 510);
+  if (new Date(2027, 2, 28, 12).getTimezoneOffset() !== new Date(2027, 2, 27, 12).getTimezoneOffset()) { assert.equal(nightMinutes('2027-03-28', '23:00', '07:00'), 420); assert.equal(nightMinutes('2027-10-31', '23:00', '07:00'), 540); }
+});
+t('Verre : le niveau correspond exactement au volume', () => {
+  for (const k of [0.72, 0.9]) { assert.ok(Math.abs(heightFor(0, k)) < 1e-9); assert.ok(Math.abs(heightFor(1, k) - 1) < 1e-9); for (let f = 0; f <= 1; f += 0.05) assert.ok(Math.abs(volumeFor(heightFor(f, k), k) - f) < 1e-9); }
+  assert.ok(heightFor(0.5, 0.72) > 0.5); // plus étroit en bas : la moitié du volume monte au-delà de la moitié
+});
+t('Record : meilleure valeur comparable, temps plus court ou planche plus longue', () => {
+  const e = (id: string, value: number, k: number, reps?: number) => ({ id, recId: 'r', value, date: day(k), reps });
+  const up: RecordDef = { id: 'r', name: 'Planche', unit: 's', better: 'up', createdAt: '' }, down: RecordDef = { ...up, better: 'down' }, kg: RecordDef = { ...up, unit: 'kg' };
+  assert.equal(bestOf(up, [e('a', 60, 3), e('b', 90, 2), e('c', 80, 1)])?.id, 'b'); assert.equal(bestOf(down, [e('a', 1620, 3), e('b', 1560, 2), e('c', 1600, 1)])?.id, 'b');
+  assert.equal(bestOf(kg, [e('a', 40, 3, 5), e('b', 40, 2, 8), e('c', 37.5, 1, 12)])?.id, 'b'); assert.equal(bestOf(up, []), null);
+});
+t('Graphique : un repos noté vaut zéro, un jour sans rien reste vide', () => {
+  const d = base(); d.workouts = [w('a', 2, 30), { ...w('b', 1, 0), status: 'rest' as const }];
+  assert.deepEqual(series(d, 'sport', lastDays(now, 3)).points.map((p) => p.value), [30, 0, null]); assert.equal(summary(d, lastDays(now, 3)).sport.count, 1);
+});
+
 console.log(`NIVAL : ${n} tests OK`);

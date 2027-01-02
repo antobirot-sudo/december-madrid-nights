@@ -1,7 +1,7 @@
 /* Routine visage : gestes personnels, matin et soir. */
 import { AppData } from './logic';
 import { RoutineDay, RoutineStep, SkinProduct, Weekday } from '../types';
-import { addDays, dateKey, parseKey, weekdayOf } from './time';
+import { addDays, dateKey, pad, parseKey, weekdayOf } from './time';
 
 export const EVERY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 export type Slot = 'am' | 'pm';
@@ -24,8 +24,10 @@ export function slotState(data: Pick<AppData, 'routine' | 'routineLog'>, key: st
 export function withSteps(data: Pick<AppData, 'routine' | 'routineLog'>, key: string, ids: string[], on: boolean): RoutineDay {
   const cur = data.routineLog[key]?.done ?? [], done = on ? [...new Set([...cur, ...ids])] : cur.filter((x) => !ids.includes(x));
   const tmp = { ...data, routineLog: { ...data.routineLog, [key]: { done } } };
-  const a = slotState(tmp, key, 'am'), p = slotState(tmp, key, 'pm');
-  return { done, am: [a.done, a.total], pm: [p.done, p.total] };
+  const a = slotState(tmp, key, 'am'), p = slotState(tmp, key, 'pm'), old = data.routineLog[key], now = new Date();
+  // l’heure n’est connue que si la routine se termine le jour même
+  const at = (x: SlotState, prev?: string) => (!x.complete ? undefined : prev ?? (key === dateKey(now) ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : undefined)), amAt = at(a, old?.amAt), pmAt = at(p, old?.pmAt);
+  return { done, am: [a.done, a.total], pm: [p.done, p.total], ...(amAt ? { amAt } : {}), ...(pmAt ? { pmAt } : {}) };
 }
 export interface Regularity { days: { key: string; am: number | null; pm: number | null }[]; am: number; pm: number; logged: number }
 /** `null` : rien noté ce jour-là. Ce n’est pas compté comme un oubli certain. */

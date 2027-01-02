@@ -98,6 +98,8 @@ export interface WorkoutEntry {
   setsPlanned: number;
   /** SIGNAL : informations propres au sport, toutes facultatives */
   details?: WorkoutDetails;
+  /** heure de début, facultative (HH:MM) */
+  time?: string;
 }
 
 export interface WorkoutDetails { distanceKm?: number; distanceM?: number; stroke?: string; elevationM?: number; grade?: string; blocks?: number; rounds?: number }
@@ -162,6 +164,10 @@ export interface Settings {
   loadUnit?: 'kg' | 'lb';
   /** contenant du bouton principal */
   favContainer?: string;
+  /** ALPES : atmosphère des écrans */
+  mood?: 'auto' | 'glacier' | 'aube';
+  /** rythme des relevés de performance, en jours */
+  checkEvery?: 7 | 14;
 }
 
 export type SceneName = 'dawn' | 'day' | 'evening' | 'night' | 'cafe';
@@ -225,7 +231,7 @@ export interface ProgramDay { groups: string[]; extra?: string }
 /** Changement ponctuel pour une date : séance allégée, remplacée ou annulée. */
 export interface DayOverride { status: 'light' | 'replace' | 'cancel'; groups?: string[]; note?: string }
 export interface RecordDef { id: string; name: string; unit: string; better: 'up' | 'down'; createdAt: string }
-export interface RecordEntry { id: string; recId: string; value: number; /** répétitions, quand la valeur est une charge */ reps?: number; date: string; note?: string; workoutId?: string }
+export interface RecordEntry { id: string; recId: string; value: number; /** répétitions, quand la valeur est une charge */ reps?: number; date: string; note?: string; workoutId?: string; /** conditions du relevé : lieu, matériel, état de forme */ cond?: string }
 export interface SleepEntry { minutes: number; quality?: number; source?: 'app' | 'feel'; bed?: string; asleep?: string; wake?: string; awakenings?: number; energy?: number; naps?: number }
 export interface Goal { id: string; title: string; description: string; date: string; createdAt: string; done?: boolean }
 export interface Measure { id: string; date: string; heightCm?: number; weightKg?: number; fatPct?: number }
@@ -254,4 +260,4 @@ export interface HealthNote { id: string; date: string; kind: string; text: stri
 /* ───────── NIVAL · ORBIT & LINEAR ───────── */
 export interface RoutineStep { id: string; name: string; slot: 'am' | 'pm'; days: Weekday[]; active: boolean }
 /** Gestes faits un jour ; `am` et `pm` : [faits, prévus] au moment de la saisie */
-export interface RoutineDay { done: string[]; am?: [number, number]; pm?: [number, number] }
+export interface RoutineDay { done: string[]; am?: [number, number]; pm?: [number, number]; /** heure à laquelle la routine a été terminée */ amAt?: string; pmAt?: string }

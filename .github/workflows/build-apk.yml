@@ -64,12 +64,12 @@ jobs:
         with:
           name: NIVAL
 
-      # Dernière version d'avant « Orbit & Linear » : sert à vérifier que la mise à jour garde les données
+      # Dernière version publiée avant « Alpes » : sert à vérifier que la mise à jour garde les données
       - name: Récupérer l'ancienne version
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v1.0.29 -p NIVAL.apk -O ancienne.apk
+        run: gh release download v1.0.32 -p NIVAL.apk -O ancienne.apk
 
       - name: Activer KVM
         run: |

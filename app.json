@@ -2,7 +2,7 @@
   "expo": {
     "name": "NIVAL",
     "slug": "december-madrid-nights",
-    "version": "4.0.0",
+    "version": "5.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.antony.december",
-      "versionCode": 41,
+      "versionCode": 42,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -64,7 +64,7 @@
         "react-native-android-widget",
         {
           "fonts": [
-            "./node_modules/@expo-google-fonts/manrope/300Light/Manrope_300Light.ttf",
+            "./node_modules/@expo-google-fonts/inter/300Light/Inter_300Light.ttf",
             "./node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
             "./node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"
           ],

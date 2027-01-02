@@ -16,8 +16,9 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 export const BACKUP_KEY = 'nival-backup-before-v10';
 export const SIGNAL_BACKUP_KEY = 'nival-backup-before-signal';
 export const ORBIT_BACKUP_KEY = 'nival-backup-before-orbit';
+export const ALPS_BACKUP_KEY = 'nival-backup-before-alps';
 export const STORE_KEY = 'december-madrid-nights';
-export const VERSION = 12;
+export const VERSION = 13;
 
 export const DEFAULT_CONTAINERS: WaterContainer[] = [{ id: 'c150', label: 'Petit verre', ml: 150 }, { id: 'c250', label: 'Verre', ml: 250 }, { id: 'c330', label: 'Canette', ml: 330 }, { id: 'c500', label: 'Gourde', ml: 500 }];
 
@@ -271,6 +272,11 @@ export const useStore = create<Store>()(
           // ORBIT & LINEAR : copie intégrale, puis ajout des routines, favoris et objectifs explicites. Rien n’est supprimé.
           if (version >= 1 && p.settings) backupOnce(ORBIT_BACKUP_KEY, persisted);
           toOrbit(p as Record<string, any>);
+        }
+        if (version < 13) {
+          // ALPES : copie intégrale. Les nouveaux champs (heure, conditions, ambiance) sont facultatifs : rien n’est converti.
+          if (version >= 12 && p.settings) backupOnce(ALPS_BACKUP_KEY, persisted);
+          p.settings = { ...(p.settings as Settings), mood: p.settings?.mood ?? 'auto' };
         }
         return p;
       },

@@ -35,36 +35,43 @@ adb logcat -c
 # 1. Ancienne version avec des données, si elle est fournie : la mise à jour doit tout retrouver
 if [ -f ancienne.apk ]; then
   adb install -r ancienne.apk; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-  open_app 35; type_in "Ton prénom" Antony; tap "Passer le reste" 9
-  go sport 00a-ancienne-sport; tap "Enregistrer" 6
-  go sante 00b-ancienne-sante; tap "+ 250 ml" 3; tap "+ 250 ml" 4; shot 00c-ancienne-eau
+  open_app 35; tap "Commencer" 4; type_in "Ton prénom" Antony; for _ in 1 2 3 4 5 6; do tap "Continuer" 3; done; tap "Entrer dans NIVAL" 7
+  go ajouter 00a-ancienne-choix; tap "Musculation" 5; tap "Enregistrer" 7; shot 00b-ancienne-activite
+  go eau 00c-ancienne-eau; tap "+ 250 ml" 3; tap "+ 250 ml" 4; shot 00d-ancienne-eau
   adb shell input keyevent KEYCODE_HOME; sleep 5
 fi
 # 2. Mise à jour par-dessus
 adb install -r NIVAL.apk || exit 1
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 open_app 35; shot 01-accueil
-if [ ! -f ancienne.apk ]; then tap "Commencer" 4; type_in "Ton prénom" Antony; for _ in 1 2 3 4 5 6; do tap "Continuer" 4; done; tap "Entrer dans NIVAL" 6; fi
-go sport 02-journal; go sante 03-sante; go evolution 04-evolution
-go eau 05-eau; tap "+ 250 ml" 1; shot 06-eau-ajoutee
-go sommeil 07-sommeil; go visage 08-visage; go semaine 09-semaine
-# 3. Saisie complète : choix du sport, rotation réelle de la couronne, enregistrement
+if [ ! -f ancienne.apk ]; then tap "Commencer" 4; type_in "Ton prénom" Antony; tap "Continuer" 4; tap "Entrer dans NIVAL" 6; fi
+go sport 02-journal; go sante 03-sante; go evolution 04-evolution; tap "Sommeil" 4; shot 04b-evolution-sommeil
+go eau 05-eau; tap "+ 250 ml" 1; shot 06-eau-ajoutee; sleep 4; tap "Autre quantité" 5; shot 06b-verre; adb shell input keyevent KEYCODE_BACK; sleep 3
+go sommeil 07-sommeil; go visage 08-visage; go semaine 09-journee; tap "Bilan" 5; shot 09b-bilan; go records 09c-records
+# 3. Saisie complète : choix du sport, règle réellement glissée, effort, enregistrement
 go ajouter 10-choix; tap "Musculation" 5; shot 11-saisie
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
 python3 - > turn.sh <<'PY'
-import re,math,html
-x=html.unescape(open('ui.xml',encoding='utf8').read()); m=re.search(r'content-desc="Durée\. Touche[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
-if not m: print('echo "INTROUVABLE : couronne"')
-else:
-    a=list(map(int,m.groups())); cx,cy=(a[0]+a[2])/2,(a[1]+a[3])/2; r=180
-    p=lambda q:(int(cx+math.sin(math.radians(q))*r),int(cy-math.cos(math.radians(q))*r))
-    print('adb shell "input motionevent DOWN %d %d'%p(90),end='')
-    for q in range(96,300,6): print('; input motionevent MOVE %d %d'%p(q),end='')
-    print('"'); print('shot 12-couronne-en-cours'); print('adb shell input motionevent UP %d %d'%p(294)); print('sleep 2; shot 13-couronne-lachee')
+import re,html
+x=html.unescape(open('ui.xml',encoding='utf8').read())
+def box(label):
+    m=re.search(r'content-desc="'+label+r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x); return list(map(int,m.groups())) if m else None
+def drag(name,x0,x1,y,mid,end):
+    print('adb shell "input motionevent DOWN %d %d'%(x0,y),end='')
+    for i in range(1,21): print('; input motionevent MOVE %d %d'%(x0+(x1-x0)*i//20,y),end='')
+    print('"'); print('shot',mid); print('adb shell input motionevent UP %d %d'%(x1,y)); print('sleep 2; shot',end)
+r=box('Règle de durée')
+if r: drag('regle',r[0]+(r[2]-r[0])*3//4,r[0]+(r[2]-r[0])//4,(r[1]*2+r[3])//3,'12-regle-en-cours','12b-regle-lachee')
+else: print('echo "INTROUVABLE : règle"')
+e=box('Effort ressenti')
+if e: drag('effort',e[0]+30,e[0]+(e[2]-e[0])*7//10,e[1]+(e[3]-e[1])*47//100,'13-effort-en-cours','13b-effort-lache')
+else: print('echo "INTROUVABLE : effort"')
 PY
-source turn.sh; alive "couronne"
+source turn.sh; alive "gestes"
 tap "Enregistrer" 1; shot 14-enregistrement; sleep 4; shot 15-confirmation
 go sport 16-journal-apres; go reglages 17-reglages; go archives 18-archives
+# enchaînement rapide des onglets
+go accueil 18b-accueil; for l in Sport Santé Évolution Accueil Santé Accueil; do tap "$l" 0; done; sleep 3; alive "onglets"; shot 18c-onglets
 # 4. Fermeture forcée puis relance : tout doit revenir depuis la base
 adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell am force-stop $PKG; sleep 2; open_app 25; shot 19-relance
 adb shell dumpsys gfxinfo $PKG | grep -E "Total frames|Janky frames|50th|90th" | head -6

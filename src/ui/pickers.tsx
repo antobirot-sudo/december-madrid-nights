@@ -4,28 +4,21 @@ import { Pressable, View, useWindowDimensions } from 'react-native';
 import { SharedValue, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { S } from '../theme';
 import { SPRING, spring } from '../motion';
-import { OrbitDial } from '../instruments/OrbitDial';
 import { Ruler } from '../instruments/Ruler';
 import { MONTHS_SHORT, addDays, dateKey, fromMin, longDate, pad, parseKey, toMin } from '../lib/time';
 import { Button, Field, Row, T } from './base';
-import { Clock } from './Digits';
+import { Clock, Span } from './Digits';
 import { Sheet } from './Sheet';
 
 export const MAX_MIN = 720;
-export function Duration({ minutes, kind, size, onEnd, wave }: { minutes: SharedValue<number>; kind: 'orbit' | 'linear'; size: number; onEnd?: (m: number) => void; wave?: SharedValue<number> }) {
-  const { width } = useWindowDimensions(), [typing, setTyping] = useState(false);
-  const W = Math.min(width, 480), big = Math.min(104, W * 0.27);
+/** Sélecteur de durée : valeur en grand, puis la règle. Sert à noter une activité terminée, jamais à lancer un chronomètre. */
+export function Duration({ minutes, onEnd, drift, gap = 20, size }: { minutes: SharedValue<number>; onEnd?: (m: number) => void; drift?: SharedValue<number>; gap?: number; size?: number }) {
+  const { width } = useWindowDimensions(), [typing, setTyping] = useState(false), W = Math.min(width, 480);
   return (
     <View style={{ alignItems: 'center' }}>
-      {kind === 'orbit' ? <OrbitDial minutes={minutes} size={size} max={MAX_MIN} onEnd={onEnd} onPressValue={() => setTyping(true)} wave={wave} /> : (
-        <View style={{ height: size, justifyContent: 'center', alignItems: 'center' }}>
-          <Pressable onPress={() => setTyping(true)} accessibilityRole="button" accessibilityLabel="Durée. Touche pour saisir au clavier" style={{ alignItems: 'center' }}>
-            <Row style={{ width: big * 2.65, justifyContent: 'space-between', marginBottom: 8 }}><T v="caps" style={{ width: big * 1.15, textAlign: 'center' }}>Heures</T><T v="caps" style={{ width: big * 1.15, textAlign: 'center' }}>Minutes</T></Row>
-            <Clock value={minutes} size={big} />
-          </Pressable>
-          <View style={{ marginTop: 20 }}><Ruler value={minutes} width={W} min={0} max={MAX_MIN} step={10.8} major={5} onEnd={onEnd} label="Règle de durée" /></View>
-        </View>
-      )}
+      <Pressable onPress={() => setTyping(true)} accessibilityRole="button" accessibilityLabel="Durée. Touche pour saisir au clavier" hitSlop={10}><Span value={minutes} size={size ?? Math.min(74, W * 0.185)} /></Pressable>
+      <View style={{ height: gap }} />
+      <Ruler value={minutes} width={W} min={0} max={MAX_MIN} step={10.5} major={5} onEnd={onEnd} label="Règle de durée" drift={drift} />
       <DurationSheet visible={typing} onClose={() => setTyping(false)} value={minutes} onPick={(m) => { minutes.value = spring(m, SPRING.smooth); onEnd?.(m); }} />
     </View>
   );
@@ -45,13 +38,13 @@ export function DurationSheet({ visible, onClose, value, onPick, title = 'Durée
   );
 }
 /** Heure : règle par pas de 5 minutes, ou clavier. */
-export function TimeSheet({ visible, onClose, value, onPick, title }: { visible: boolean; onClose: () => void; value: string; onPick: (t: string) => void; title: string }) {
+export function TimeSheet({ visible, onClose, value, onPick, title, onClear }: { visible: boolean; onClose: () => void; value: string; onPick: (t: string) => void; title: string; onClear?: () => void }) {
   const { width } = useWindowDimensions(), v = useSharedValue(Math.round(toMin(value) / 5)), min = useDerivedValue(() => Math.max(0, Math.min(287, Math.round(v.value))) * 5), [text, setText] = useState(value), [typed, setTyped] = useState(false);
   const labels = useMemo(() => Array.from({ length: 48 }, (_, i) => fromMin(i * 30)), []);
   useEffect(() => { if (visible) { v.value = Math.round(toMin(value) / 5); setText(value); setTyped(false); } }, [visible, value, v]);
   const ok = /^([01]?\d|2[0-3])[:h]?([0-5]\d)$/.exec(text.trim());
   return (
-    <Sheet visible={visible} onClose={onClose} title={title} footer={<Button label="Valider" disabled={typed && !ok} onPress={() => { onPick(typed && ok ? `${pad(Number(ok[1]))}:${ok[2]}` : fromMin(Math.max(0, Math.min(287, Math.round(v.value))) * 5)); onClose(); }} />}>
+    <Sheet visible={visible} onClose={onClose} title={title} footer={<View style={{ gap: 4 }}><Button label="Valider" disabled={typed && !ok} onPress={() => { onPick(typed && ok ? `${pad(Number(ok[1]))}:${ok[2]}` : fromMin(Math.max(0, Math.min(287, Math.round(v.value))) * 5)); onClose(); }} />{onClear && <Button kind="plain" height={46} label="Retirer l’heure" onPress={() => { onClear(); onClose(); }} />}</View>}>
       <View style={{ alignItems: 'center', paddingTop: 6 }}><Clock value={min} size={76} /></View>
       <View style={{ marginHorizontal: -S.edge, marginTop: 14 }}><Ruler value={v} width={Math.min(width, 480)} min={0} max={287} step={17} major={6} labels={labels} onTick={() => setTyped(false)} label={title} /></View>
       <T v="caps" style={{ marginBottom: 8 }}>Au clavier</T><Field value={typed ? text : ''} placeholder="22:30" onChangeText={(t) => { setTyped(t.length > 0); setText(t); }} keyboardType="numbers-and-punctuation" accessibilityLabel="Heure au clavier" />

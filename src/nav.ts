@@ -1,5 +1,4 @@
 import { NavigationProp, NavigatorScreenParams, useNavigation } from '@react-navigation/native';
-import type { Rect } from './ui/Screen';
 
 export type TabParams = { Home: undefined; Sport: { date?: string } | undefined; Health: undefined; Evolution: undefined };
 export type RootParams = {
@@ -7,12 +6,14 @@ export type RootParams = {
   Pick: { date?: string } | undefined;
   Entry: { sport: string; date?: string; id?: string };
   Activity: { id: string; fresh?: boolean };
-  Week: { from?: Rect; date?: string } | undefined;
-  Water: { from?: Rect; date?: string } | undefined;
-  Sleep: { from?: Rect; date?: string } | undefined;
-  Face: { from?: Rect } | undefined;
+  Day: { date?: string; page?: 'day' | 'recap' } | undefined;
+  Water: { date?: string } | undefined;
+  WaterAdd: { date?: string } | undefined;
+  Sleep: { date?: string } | undefined;
+  Face: { date?: string } | undefined;
   RoutineEdit: undefined;
-  Mark: { id: string };
+  Records: undefined;
+  Mark: { id: string; add?: boolean };
   Settings: undefined;
   Archives: undefined;
 };

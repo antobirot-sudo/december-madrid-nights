@@ -17,7 +17,7 @@ export default function ArchivesScreen() {
   const list = archives(d, vault.notes), pics = d.face?.photos ?? [];
   const remove = (uri: string) => { useStore.setState((s) => ({ face: { ...s.face, photos: s.face.photos.filter((p) => p.uri !== uri) } })); if (Platform.OS !== 'web' && FS.documentDirectory && uri.startsWith(FS.documentDirectory)) FS.deleteAsync(uri, { idempotent: true }).catch(() => {}); setDel(null); island('Photo supprimée', { icon: 'trash', feel: 'light' }); };
   return (
-    <Screen back gear={false} title="Archives" sub="Ce que tu avais noté avant">
+    <Screen scene="mist" line={0.3} tall={0.5} fadeFrom={0.3} back gear={false} title="Archives" sub="Ce que tu avais noté avant">
       <T v="small" style={{ marginTop: 10, marginBottom: 8 }}>Ces données viennent des versions précédentes. Elles restent sur ton téléphone et font partie de chaque export.</T>
       {list.map((a, i) => <Item key={a.id} title={a.title} value={plural(a.rows.length, 'entrée')} onPress={() => setOpen(a)} last={i === list.length - 1 && !pics.length} />)}
       {pics.length > 0 && <Item title="Photos du visage" value={plural(pics.length, 'photo')} onPress={() => setPhotos(true)} last />}

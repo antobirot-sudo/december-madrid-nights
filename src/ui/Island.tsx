@@ -13,7 +13,7 @@ import { Icon } from './Icon';
 interface Note { id: number; icon: string; text: string; undo?: () => void; ms: number }
 const useNote = create<{ note: Note | null }>(() => ({ note: null }));
 let n = 0;
-type Kind = 'success' | 'double' | 'error' | 'light';
+type Kind = 'success' | 'double' | 'error' | 'light' | 'remove';
 /** `undo` : la capsule reste plus longtemps et propose d’annuler. */
 export function island(text: string, o: { icon?: string; undo?: () => void; feel?: Kind } = {}) {
   haptic[o.feel ?? 'success']();
@@ -51,7 +51,7 @@ function Content({ n: x, onUndo, free }: { n: Note; onUndo?: () => void; free?: 
     <View style={{ height: H, flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 15, paddingRight: x.undo ? 6 : 18 }}>
       <Icon name={x.icon} size={18} color={C.white} stroke={2} />
       <Text numberOfLines={free ? undefined : 1} style={{ fontFamily: F.medium, fontSize: 14.5, color: C.white, flexShrink: free ? 0 : 1 }}>{x.text}</Text>
-      {x.undo && <Pressable onPress={onUndo} accessibilityRole="button" accessibilityLabel="Annuler la dernière action" hitSlop={12} style={{ height: 28, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }}><Text style={{ fontFamily: F.title, fontSize: 13, color: '#A9CDFB' }}>Annuler</Text></Pressable>}
+      {x.undo && <Pressable onPress={onUndo} accessibilityRole="button" accessibilityLabel="Annuler la dernière action" hitSlop={12} style={{ height: 28, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }}><Text style={{ fontFamily: F.title, fontSize: 13, color: '#BFE0F8' }}>Annuler</Text></Pressable>}
     </View>
   );
 }

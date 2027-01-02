@@ -1,11 +1,12 @@
-/* LINEAR : règle légèrement courbe qui défile sous une lentille fixe. Sert aux durées, aux dates et aux mesures. */
+/* RÈGLE : instrument gradué qui défile sous une lentille de verre fixe. Les traits sont portés par un cylindre : ils s’inclinent, se resserrent et s’effacent vers les bords,
+   et grandissent en approchant du centre. Sert aux durées, aux heures et aux dates. */
 import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { BlurMask, Canvas, Circle, Group, LinearGradient, Path, PathOp, Picture, RoundedRect, Skia, SkFont, createPicture, rrect, rect, useFont, vec } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Group, LinearGradient, Picture, RoundedRect, Skia, SkFont, createPicture, rrect, rect, useFont, vec } from '@shopify/react-native-skia';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { Easing, SharedValue, cancelAnimation, useAnimatedReaction, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { C } from '../theme';
+import { C, useTone } from '../theme';
 import { SPRING, reduced, spring } from '../motion';
 import { clamp, fling } from '../lib/dial';
 import { haptic } from '../lib/haptics';
@@ -32,14 +33,16 @@ export interface RulerProps {
   /** à chaque cran franchi pendant le geste */
   onTick?: (v: number) => void;
   label: string;
+  /** déplacement du geste, de −1 à 1 : fait glisser le paysage de quelques pixels */
+  drift?: SharedValue<number>;
 }
 
-const H = 118, TOP = 16, RADIUS = 850, BULB = 75;
+const H = 124, MID = 46, BULB = 92;
 
-export function Ruler({ value, width, min, max, step, minor = 0, major, labels, bulb = false, softMax, onEnd, onTick, label }: RulerProps) {
-  const font = useFont(require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'), 13);
-  const cx = width / 2, lensW = useSharedValue(bulb ? 29 : 31), start = useSharedValue(0), moving = useSharedValue(0);
-  const edge = width / 2, lensH = bulb ? 62 : 61, lensY = bulb ? 2 : 3, limit = softMax ?? max;
+export function Ruler({ value, width, min, max, step, minor = 0, major, labels, bulb = false, softMax, onEnd, onTick, label, drift }: RulerProps) {
+  const font = useFont(require('@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf'), 12.5), big = useFont(require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'), 21);
+  const cx = width / 2, tone = useTone(), lensW = useSharedValue(bulb ? 40 : 34), start = useSharedValue(0), moving = useSharedValue(0);
+  const edge = width / 2, lensH = bulb ? 92 : 84, lensY = bulb ? 14 : 4, limit = softMax ?? max;
 
   const settle = (v: number, vel: number) => {
     'worklet';
@@ -69,13 +72,16 @@ export function Ruler({ value, width, min, max, step, minor = 0, major, labels, 
   useAnimatedReaction(() => Math.round(value.value), (v, p) => {
     if (p === null || v === p || !moving.value) return;
     if (onTick) scheduleOnRN(onTick, v);
-    scheduleOnRN(major > 1 && v % (major * 12) === 0 ? haptic.mark : haptic.tick);
+    // minute : impulsion très courte ; cinq minutes : plus perceptible ; quinze : nette
+    const a = Math.min(v, p), b = Math.max(v, p), cross = (n: number) => Math.floor(b / n) !== Math.floor(a / n) || v % n === 0;
+    scheduleOnRN(major > 1 && cross(major * 3) ? haptic.mark : major > 1 && cross(major) ? haptic.step : haptic.tick);
   });
   // le verre s’élargit avec la vitesse puis reprend sa forme
   const prev = useSharedValue(0);
   useAnimatedReaction(() => value.value, (v) => {
     const d = Math.abs(v - prev.value) * step; prev.value = v;
-    const base = bulb ? 29 : 31;
+    const base = bulb ? 40 : 34;
+    if (drift && d < 90) drift.value = clamp(-(v - start.value) * step * 0.02, -8, 8);
     if (d > 0.6 && d < 90) { const w = base + Math.min(13, d * 1.5); if (w > lensW.value) lensW.value = lensW.value + (w - lensW.value) * 0.4; }
     else if (lensW.value > base + 0.4 && d <= 0.6) lensW.value = spring(base, SPRING.smooth);
   });
@@ -87,13 +93,8 @@ export function Ruler({ value, width, min, max, step, minor = 0, major, labels, 
 
   const lens = useDerivedValue(() => rrect(rect(cx - lensW.value / 2, lensY, lensW.value, lensH), lensW.value / 2, lensW.value / 2));
   const lensX = useDerivedValue(() => cx - lensW.value / 2), lensR = useDerivedValue(() => lensW.value / 2);
-  // contour unique : la lentille seule, ou soudée à la bulle qui porte la date
-  const rim = useDerivedValue(() => {
-    const a = Skia.PathBuilder.Make().addRRect(lens.value).build();
-    if (!bulb) return a;
-    return Skia.Path.MakeFromOp(a, Skia.PathBuilder.Make().addCircle(cx, BULB, 21).build(), PathOp.Union) ?? a;
-  }, [bulb, cx]);
-  const zoom = useMemo(() => [{ translateX: cx }, { translateY: TOP + 20 }, { scale: 1.14 }, { translateX: -cx }, { translateY: -(TOP + 20) }], [cx]);
+  // le verre agrandit ce qu’il couvre
+  const zoom = useMemo(() => [{ translateX: cx }, { translateY: MID }, { scaleX: 1.55 }, { scaleY: 1.16 }, { translateX: -cx }, { translateY: -MID }], [cx]);
 
   return (
     <GestureDetector gesture={gesture}>
@@ -102,18 +103,18 @@ export function Ruler({ value, width, min, max, step, minor = 0, major, labels, 
         onAccessibilityAction={(e) => { const v = clamp(Math.round(value.value) + (e.nativeEvent.actionName === 'increment' ? major : -major), min, limit); value.value = v; onEnd?.(v); }}>
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
           <Picture picture={picture} />
-          {bulb && <Circle cx={cx} cy={BULB} r={21} color="#EDF5FD" />}
-          {/* lentille : ombre, verre, graduations réfractées, liserés */}
-          <RoundedRect x={lensX} y={lensY + 3} width={lensW} height={lensH} r={lensR} color="rgba(17, 98, 191, 0.14)"><BlurMask blur={6} style="normal" /></RoundedRect>
+          <RoundedRect x={lensX} y={lensY + 5} width={lensW} height={lensH} r={lensR} color="rgba(23, 42, 64, 0.20)"><BlurMask blur={8} style="normal" /></RoundedRect>
           <Group clip={lens}>
-            <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR}><LinearGradient start={vec(cx - 20, 0)} end={vec(cx + 20, lensH)} colors={['#F4F9FE', '#DCEAF9', '#EAF3FC']} /></RoundedRect>
-            <Group transform={zoom} opacity={0.62}><Picture picture={picture} /></Group>
-            <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR}><LinearGradient start={vec(0, lensY)} end={vec(0, lensH)} colors={['rgba(255,255,255,0.75)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.35)']} positions={[0, 0.4, 1]} /></RoundedRect>
+            <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR}><LinearGradient start={vec(cx - 22, 0)} end={vec(cx + 22, lensH)} colors={['rgba(255,255,255,0.96)', 'rgba(232,241,250,0.94)', 'rgba(255,255,255,0.97)']} /></RoundedRect>
+            {!bulb && <Group transform={zoom} opacity={0.75}><Picture picture={picture} /></Group>}
+            {bulb && <BulbLabel font={big} value={value} cx={cx} min={min} major={major} labels={labels} />}
+            {/* reflet haut et bord qui accroche la lumière */}
+            <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR}><LinearGradient start={vec(0, lensY)} end={vec(0, lensY + lensH)} colors={['rgba(255,255,255,0.85)', 'rgba(255,255,255,0)', 'rgba(157,203,243,0.22)']} positions={[0, 0.34, 1]} /></RoundedRect>
+            <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR} style="stroke" strokeWidth={5} color="rgba(112,168,223,0.30)"><BlurMask blur={3.5} style="normal" /></RoundedRect>
           </Group>
-          <Path path={rim} style="stroke" strokeWidth={0.9} color="rgba(131, 178, 215, 0.75)" />
-          <RoundedRect x={cx - 1.15} y={lensY + 7} width={2.3} height={bulb ? 43 : 47} r={1.2} color={C.blue} />
-          <Circle cx={cx} cy={lensY + 0.5} r={2.7} color={C.blue} />
-          {bulb && <BulbLabel font={font} value={value} cx={cx} min={min} major={major} labels={labels} />}
+          <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR} style="stroke" strokeWidth={1.2}><LinearGradient start={vec(cx - 18, lensY)} end={vec(cx + 18, lensY + lensH)} colors={['#FFFFFF', 'rgba(157,203,243,0.9)', 'rgba(255,255,255,0.7)', '#FFFFFF']} /></RoundedRect>
+          {!bulb && <RoundedRect x={cx - 0.9} y={lensY + 11} width={1.8} height={lensH - 22} r={1} color={C.night} />}
+          {bulb && <RoundedRect x={cx - 1} y={lensY + 9} width={2} height={20} r={1} color={tone.accent} />}
         </Canvas>
       </View>
     </GestureDetector>
@@ -125,35 +126,32 @@ function BulbLabel({ font, value, cx, min, major, labels }: { font: SkFont | nul
     'worklet';
     if (!font) return;
     const i = Math.round((value.value - min) / major), t = labels?.[i] ?? String(i * major + min);
-    const p = Skia.Paint(); p.setColor(Skia.Color('#061C3A')); p.setAntiAlias(true);
-    const w = font.measureText(t).width; canvas.drawText(t, cx - w / 2, BULB + 5, p, font);
+    const lensMid = 74, p = Skia.Paint(); p.setColor(Skia.Color('#17191D')); p.setAntiAlias(true);
+    const w = font.measureText(t).width; canvas.drawText(t, cx - w / 2, lensMid, p, font);
   }, { x: 0, y: 0, width: cx * 2, height: H }), [font, labels]);
   return <Picture picture={pic} />;
 }
 
 function draw(canvas: any, font: SkFont | null, v: number, cx: number, edge: number, step: number, minor: number, major: number, min: number, max: number, limit: number, labels?: string[]) {
   'worklet';
-  const sub = minor + 1, unit = step / sub, span = Math.ceil((edge + 24) / unit), at = v * sub, from = Math.max(min * sub, Math.floor(at - span)), to = Math.min(max * sub, Math.ceil(at + span));
+  const sub = minor + 1, unit = step / sub, R = edge * 0.98, span = Math.ceil((R * 1.5) / unit), at = v * sub, from = Math.max(min * sub, Math.floor(at - span)), to = Math.min(max * sub, Math.ceil(at + span));
   const line = Skia.Paint(); line.setAntiAlias(true); line.setStyle(1); line.setStrokeCap(1);
   const text = Skia.Paint(); text.setAntiAlias(true);
-  const steel = Skia.Color('#8DB6DD'), ink = Skia.Color('#091C33');
-  const fade0 = edge * 0.6, fade1 = edge * 1.0;
+  const soft = Skia.Color('#6E93B8'), ink = Skia.Color('#17191D');
   for (let i = from; i <= to; i++) {
-    const x = (i - at) * unit, a = x / RADIUS, dx = Math.abs(x);
-    let alpha = dx < fade0 ? 1 : Math.max(0, 1 - (dx - fade0) / (fade1 - fade0));
-    if (alpha <= 0) continue;
-    const q = i / sub, cran = Number.isInteger(q), long = cran && (q - min) % major === 0;
-    if (q > limit) alpha *= 0.45;
-    const sin = Math.sin(a), cos = Math.cos(a), px = cx + RADIUS * sin, py = TOP + RADIUS * (1 - cos);
-    const r0 = long ? 0 : 7, r1 = long ? 34 : 29;
-    line.setColor(long ? ink : steel); line.setAlphaf(alpha * (long ? 1 : 0.95)); line.setStrokeWidth(long ? 1.35 : 1.15);
-    canvas.drawLine(px - sin * r0, py + cos * r0, px - sin * r1, py + cos * r1, line);
-    if (long && font) {
+    const a = ((i - at) * unit) / R; if (Math.abs(a) > 1.48) continue;
+    const q = i / sub, notch = Number.isInteger(q), long = notch && (q - min) % major === 0, strong = long && major > 1 && (q - min) % (major * 3) === 0;
+    // projection sur un cylindre : x se resserre, la hauteur et l’opacité diminuent vers les bords
+    const x = Math.sin(a) * R, c = Math.cos(a), near = Math.exp(-((x / 46) * (x / 46)));
+    let alpha = Math.max(0, (c - 0.08) / 0.92); alpha = alpha * alpha * (long ? 1 : 0.85); if (q > limit) alpha *= 0.42;
+    if (alpha <= 0.01) continue;
+    const half = ((long ? 17 : 9.5) + (strong ? 3 : 0) + near * (long ? 8 : 9)) * (0.62 + 0.38 * c), lift = (1 - c) * 13, y = MID + lift;
+    line.setColor(long ? ink : soft); line.setAlphaf(alpha * (long ? 0.92 : 0.7 + 0.3 * near)); line.setStrokeWidth((long ? 1.5 : 1.1) + near * 0.35);
+    canvas.drawLine(cx + x, y - half, cx + x, y + half, line);
+    if (long && font && (major === 1 || labels || strong)) {
       const t = labels?.[(q - min) / major] ?? String(q), w = font.measureText(t).width;
-      // comme sur la référence : les légendes éloignées passent au gris
-      const grey = dx > edge * 0.72 ? 0.55 : 1;
-      text.setColor(ink); text.setAlphaf(Math.min(1, alpha * 1.5) * grey * (q > limit ? 0.6 : 1));
-      canvas.save(); canvas.translate(px - sin * 59, py + cos * 59); canvas.rotate((a * 180) / Math.PI, 0, 0); canvas.drawText(t, -w / 2, 0, text, font); canvas.restore();
+      text.setColor(ink); text.setAlphaf(Math.min(1, alpha * 1.1) * (major === 1 ? 0.85 : 0.62) * Math.min(1, Math.max(0, (Math.abs(x) - 20) / 14)));
+      canvas.drawText(t, cx + x - w / 2, MID + 47 + lift * 0.8, text, font);
     }
   }
 }

@@ -6,9 +6,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BlurTargetView } from 'expo-blur';
 import * as Notifications from 'expo-notifications';
-import { Manrope_300Light, Manrope_400Regular, useFonts } from '@expo-google-fonts/manrope';
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
+import { Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { C } from './src/theme';
 import { MS, setReduced } from './src/motion';
 import { RootParams, TabParams } from './src/nav';
@@ -28,11 +29,11 @@ import EvolutionScreen from './src/screens/EvolutionScreen';
 import PickScreen from './src/screens/PickScreen';
 import EntryScreen from './src/screens/EntryScreen';
 import ActivityScreen from './src/screens/ActivityScreen';
-import WeekScreen from './src/screens/WeekScreen';
-import WaterScreen from './src/screens/WaterScreen';
+import DayScreen from './src/screens/DayScreen';
+import WaterScreen, { WaterAddScreen } from './src/screens/WaterScreen';
 import SleepScreen from './src/screens/SleepScreen';
 import FaceScreen, { RoutineEditScreen } from './src/screens/FaceScreen';
-import MarkScreen from './src/screens/MarkScreen';
+import MarkScreen, { RecordsScreen } from './src/screens/MarkScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ArchivesScreen from './src/screens/ArchivesScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -43,10 +44,10 @@ const ref = createNavigationContainerRef<RootParams>();
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg, card: C.bg, primary: C.blue, text: C.ink, border: C.line } };
 const linking: LinkingOptions<RootParams> = {
   prefixes: ['nival://'],
-  config: { initialRouteName: 'Tabs', screens: { Tabs: { screens: { Home: 'accueil', Sport: 'sport', Health: 'sante', Evolution: 'evolution' } }, Pick: 'ajouter', Week: 'semaine', Water: 'eau', Sleep: 'sommeil', Face: 'visage', Settings: 'reglages', Archives: 'archives' } },
+  config: { initialRouteName: 'Tabs', screens: { Tabs: { screens: { Home: 'accueil', Sport: 'sport', Health: 'sante', Evolution: 'evolution' } }, Pick: 'ajouter', Day: 'semaine', Records: 'records', Water: 'eau', Sleep: 'sommeil', Face: 'visage', Settings: 'reglages', Archives: 'archives' } },
 };
 /** Écrans ouverts par-dessus : onglet auquel ils appartiennent. Absents d’ici, ils masquent la navigation. */
-const OWNER: Partial<Record<keyof RootParams, TabKey>> = { Pick: 'Sport', Entry: 'Sport', Activity: 'Sport', Week: 'Home', Water: 'Health', Sleep: 'Health', Face: 'Health', Mark: 'Evolution' };
+const OWNER: Partial<Record<keyof RootParams, TabKey>> = { Activity: 'Sport', Day: 'Home', Records: 'Evolution', Water: 'Health', Sleep: 'Health', Face: 'Health', Mark: 'Evolution' };
 
 const T0 = tabScene(HomeScreen, 0), T1 = tabScene(SportScreen, 1), T2 = tabScene(HealthScreen, 2), T3 = tabScene(EvolutionScreen, 3);
 function Tabs() {
@@ -89,10 +90,10 @@ function useWidgets(on: boolean) {
 }
 
 function Root() {
-  const [fonts, fontError] = useFonts({ Manrope_300Light, Manrope_400Regular, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const [fonts, fontError] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
   const hydrated = useStore((s) => s.hydrated), loadError = useStore((s) => s.loadError), onboarded = useStore((s) => s.settings.onboarded);
   const [top, setTop] = useState<keyof RootParams>('Tabs'), tab = useTab((s) => s.index), [typing, setTyping] = useState(false);
-  const ready = (fonts || !!fontError) && hydrated;
+  const blur = useRef<React.ComponentRef<typeof View> | null>(null), ready = (fonts || !!fontError) && hydrated;
   useReminders(hydrated && onboarded);
   useWidgets(hydrated);
   useEffect(() => { if (!hydrated) return; const s = useStore.getState().settings; setHaptics(s.haptics !== false); setReduced(!!s.reduceMotion); }, [hydrated]);
@@ -100,22 +101,23 @@ function Root() {
   useEffect(() => { const a = Keyboard.addListener('keyboardDidShow', () => setTyping(true)), b = Keyboard.addListener('keyboardDidHide', () => setTyping(false)); return () => { a.remove(); b.remove(); }; }, []);
   const sync = () => { const s = ref.getRootState(); if (s) setTop(s.routes[s.index].name as keyof RootParams); };
   const active = OWNER[top] ?? TABS[tab].key;
-  const go = (k: TabKey, again: boolean) => { if (!ref.isReady()) return; if (again && top === 'Tabs') return; ref.navigate('Tabs', { screen: k } as RootParams['Tabs']); };
+  const go = (k: TabKey, again: boolean) => { if (!ref.isReady()) return; if (again && top === 'Tabs') { useTab.setState((s) => ({ ping: s.ping + 1 })); return; } ref.navigate('Tabs', { screen: k } as RootParams['Tabs']); };
   if (loadError) return <Trouble title="Lecture impossible" detail={loadError} onRetry={() => { useStore.setState({ loadError: null }); useStore.persist.rehydrate(); }} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
   if (!onboarded) return <OnboardingScreen />;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <BlurTargetView ref={blur} style={{ flex: 1 }}>
       <NavigationContainer theme={theme} ref={ref} linking={linking} onReady={sync} onStateChange={sync}>
-        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade_from_bottom', animationDuration: MS.sheet }}>
+        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade', animationDuration: MS.tab }}>
           <Stack.Screen name="Tabs" component={Tabs} />
-          <Stack.Screen name="Pick" component={PickScreen} /><Stack.Screen name="Entry" component={EntryScreen} /><Stack.Screen name="Activity" component={ActivityScreen} options={({ route: r }) => ({ animation: r.params.fresh ? 'fade' : 'fade_from_bottom' })} />
-          {/* ces écrans dessinent eux-mêmes leur ouverture quand on sait d’où ils partent */}
-          <Stack.Screen name="Week" component={WeekScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} /><Stack.Screen name="Water" component={WaterScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} /><Stack.Screen name="Sleep" component={SleepScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} /><Stack.Screen name="Face" component={FaceScreen} options={({ route: r }) => ({ animation: r.params?.from ? 'none' : 'fade_from_bottom' })} />
-          <Stack.Screen name="RoutineEdit" component={RoutineEditScreen} /><Stack.Screen name="Mark" component={MarkScreen} /><Stack.Screen name="Settings" component={SettingsScreen} /><Stack.Screen name="Archives" component={ArchivesScreen} />
+          <Stack.Screen name="Pick" component={PickScreen} /><Stack.Screen name="Entry" component={EntryScreen} /><Stack.Screen name="Activity" component={ActivityScreen} />
+          <Stack.Screen name="Day" component={DayScreen} /><Stack.Screen name="Water" component={WaterScreen} /><Stack.Screen name="WaterAdd" component={WaterAddScreen} /><Stack.Screen name="Sleep" component={SleepScreen} /><Stack.Screen name="Face" component={FaceScreen} /><Stack.Screen name="Records" component={RecordsScreen} /><Stack.Screen name="Mark" component={MarkScreen} />
+          <Stack.Screen name="RoutineEdit" component={RoutineEditScreen} /><Stack.Screen name="Settings" component={SettingsScreen} /><Stack.Screen name="Archives" component={ArchivesScreen} />
         </Stack.Navigator>
       </NavigationContainer>
-      <NavBar active={active} onGo={go} visible={!typing && (top === 'Tabs' || !!OWNER[top])} />
+      </BlurTargetView>
+      <NavBar target={blur} active={active} onGo={go} visible={!typing && (top === 'Tabs' || !!OWNER[top])} />
       <Island />
     </View>
   );

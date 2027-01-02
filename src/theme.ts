@@ -1,23 +1,33 @@
-/* NIVAL · Orbit & Linear. Toutes les valeurs visuelles de l’application sont ici. */
+/* NIVAL · Alpes. Toutes les valeurs visuelles de l’application sont ici.
+   Deux atmosphères : GLACIER (accueil, sport, records, évolution) et AUBE (santé, sommeil, eau, visage). */
+import { createContext, useContext } from 'react';
+
 export const C = {
-  bg: '#FFFFFF',
-  bg2: '#F7FAFE',
-  ice: '#EDF5FD',
-  mist: '#CBDFF4',
-  steel: '#83B2D7',
-  second: '#436287',
-  blue: '#166ADC',
-  deep: '#1162BF',
-  night: '#091C33',
-  ink: '#061C3A',
-  line: '#E3ECF6',
+  bg: '#F8FBFE',
+  bg2: '#F2F7FC',
+  ice: '#EDF5FC',
+  mist: '#D4E8FA',
+  steel: '#9DCBF3',
+  alpine: '#70A8DF',
+  second: '#4E5B69',
+  blue: '#3A76AE',
+  deep: '#315F89',
+  night: '#0D0F12',
+  ink: '#17191D',
+  line: 'rgba(49, 95, 137, 0.13)',
   white: '#FFFFFF',
 } as const;
 
+export interface Tone { key: 'glacier' | 'aube'; bg: string; soft: string; mist: string; steel: string; accent: string; deep: string; line: string; second: string }
+export const GLACIER: Tone = { key: 'glacier', bg: C.bg, soft: 'rgba(226, 238, 249, 0.62)', mist: C.mist, steel: C.steel, accent: C.blue, deep: C.deep, line: C.line, second: C.second };
+export const AUBE: Tone = { key: 'aube', bg: '#FFF9F5', soft: 'rgba(228, 231, 248, 0.58)', mist: '#DCE6FA', steel: '#AFC1ED', accent: '#5F74BE', deep: '#46589B', line: 'rgba(95, 116, 190, 0.17)', second: '#4E5269' };
+export const ToneContext = createContext<Tone>(GLACIER);
+export const useTone = () => useContext(ToneContext);
+
 export const F = {
   /** grands chiffres */
-  num: 'Manrope_300Light',
-  numReg: 'Manrope_400Regular',
+  num: 'Inter_300Light',
+  numReg: 'Inter_400Regular',
   title: 'Inter_600SemiBold',
   medium: 'Inter_500Medium',
   text: 'Inter_400Regular',
@@ -30,8 +40,11 @@ export const SIZE = { button: 58, touch: 48, nav: 72 } as const;
 
 /** Ombres légères et diffuses (boxShadow natif). */
 export const SHADOW = {
-  contact: '0px 1px 2px rgba(9, 28, 51, 0.05), 0px 10px 28px rgba(17, 98, 191, 0.10)',
-  button: '0px 1px 2px rgba(9, 28, 51, 0.18), 0px 10px 22px rgba(9, 28, 51, 0.16)',
-  lens: '0px 1px 3px rgba(17, 98, 191, 0.16), inset 0px 1px 1px rgba(255, 255, 255, 0.95), inset 0px -3px 8px rgba(22, 106, 220, 0.10)',
-  sheet: '0px -8px 40px rgba(9, 28, 51, 0.12)',
+  contact: '0px 1px 2px rgba(23, 42, 64, 0.06), 0px 12px 30px rgba(49, 95, 137, 0.14)',
+  button: '0px 1px 2px rgba(13, 15, 18, 0.20), 0px 12px 26px rgba(13, 15, 18, 0.20)',
+  glass: '0px 1px 2px rgba(23, 42, 64, 0.06), 0px 8px 22px rgba(49, 95, 137, 0.12), inset 0px 1px 1px rgba(255, 255, 255, 0.95), inset 0px -6px 14px rgba(255, 255, 255, 0.30)',
+  lens: '0px 2px 6px rgba(23, 42, 64, 0.12), inset 0px 1px 1px rgba(255, 255, 255, 1), inset 0px -4px 9px rgba(112, 168, 223, 0.18)',
+  sheet: '0px -8px 40px rgba(23, 42, 64, 0.14)',
 } as const;
+/** Fond des surfaces en verre posées sur un paysage. */
+export const GLASS = { fill: 'rgba(255, 255, 255, 0.52)', rim: 'rgba(255, 255, 255, 0.85)', strong: 'rgba(255, 255, 255, 0.74)' } as const;

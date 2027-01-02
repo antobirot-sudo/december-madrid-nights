@@ -10,6 +10,8 @@ export const SPORTS: Sport[] = [
   { name: 'Ski', icon: 'ski', also: ['Ski alpin'] },
   { name: 'Marche', icon: 'walk' },
   { name: 'Randonnée', icon: 'hike' },
+  { name: 'Cardio', icon: 'pulse' },
+  { name: 'Pliométrie', icon: 'jump' },
   { name: 'EPS', icon: 'ball', also: ['Sport à l’école', "Sport à l'école"] },
   { name: 'Mobilité', icon: 'mobility', also: ['Étirements'] },
 ];

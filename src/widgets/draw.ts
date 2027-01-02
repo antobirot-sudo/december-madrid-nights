@@ -4,7 +4,7 @@ import { TAU, weekScale } from '../lib/dial';
 const f = (n: number) => n.toFixed(1);
 const at = (c: number, r: number, a: number) => `${f(c + Math.sin(a) * r)} ${f(c - Math.cos(a) * r)}`;
 const svg = (s: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="none">${body}</svg>`;
-const SHADES = ['#1162BF', '#4C8FDD', '#A3C9F0'];
+const SHADES = ['#315F89', '#70A8DF', '#9DCBF3'];
 
 export function ring(c: number, r: number, gap: number, n: number, rows: number, lit?: [number, number]) {
   let out = '';
@@ -14,12 +14,12 @@ export function ring(c: number, r: number, gap: number, n: number, rows: number,
   }
   return out;
 }
-const ticks = (c: number, r: number, n: number, every: number) => { let a = ''; for (let i = 0; i < n; i++) { const t = (i / n) * TAU; a += `M${at(c, r, t)}L${at(c, r - (i % every ? r * 0.05 : r * 0.1), t)}`; } return `<path d="${a}" stroke="#091C33" stroke-width="${Math.max(0.9, r * 0.014).toFixed(2)}" stroke-linecap="round" stroke-opacity="0.8"/>`; };
-function arc(c: number, r: number, a: number, b: number, w: number, color = '#166ADC', cap = 'butt') {
+const ticks = (c: number, r: number, n: number, every: number) => { let a = ''; for (let i = 0; i < n; i++) { const t = (i / n) * TAU; a += `M${at(c, r, t)}L${at(c, r - (i % every ? r * 0.05 : r * 0.1), t)}`; } return `<path d="${a}" stroke="#0D0F12" stroke-width="${Math.max(0.9, r * 0.014).toFixed(2)}" stroke-linecap="round" stroke-opacity="0.8"/>`; };
+function arc(c: number, r: number, a: number, b: number, w: number, color = '#4B87BF', cap = 'butt') {
   const e = Math.min(b, a + TAU * 0.9999), big = e - a > Math.PI ? 1 : 0;
   return e - a < 0.002 ? '' : `<path d="M${at(c, r, a)}A${f(r)} ${f(r)} 0 ${big} 1 ${at(c, r, e)}" stroke="${color}" stroke-width="${f(w)}" stroke-linecap="${cap}"/>`;
 }
-const bead = (c: number, r: number, a: number, s: number) => { const x = c + Math.sin(a) * r, y = c - Math.cos(a) * r; return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s)}" fill="#FFFFFF" stroke="#CBDFF4" stroke-width="0.8"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.56)}" fill="#166ADC"/><circle cx="${f(x - s * 0.18)}" cy="${f(y - s * 0.2)}" r="${f(s * 0.15)}" fill="#FFFFFF"/>`; };
+const bead = (c: number, r: number, a: number, s: number) => { const x = c + Math.sin(a) * r, y = c - Math.cos(a) * r; return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s)}" fill="#FFFFFF" stroke="#CBDFF4" stroke-width="0.8"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.56)}" fill="#4B87BF"/><circle cx="${f(x - s * 0.18)}" cy="${f(y - s * 0.2)}" r="${f(s * 0.15)}" fill="#FFFFFF"/>`; };
 
 export function weekSvg(size: number, parts: number[], goal: number | null) {
   const c = size / 2, gap = size * 0.021, r = c - gap * 2.6, total = parts.reduce((a, b) => a + b, 0), full = Math.max(total, weekScale(total, goal)); let a = 0, body = ring(c, r, gap, 96, 3) + ticks(c, r * 0.95, 60, 5);
@@ -35,6 +35,6 @@ export function waterSvg(size: number, ratio: number, top = 0.6) {
   const sheet = (ph: number, lift: number, hot: string, cold: string, k: number) => {
     for (let x = -R; x <= R; x += s) { const u = x / R, y0 = R - (0.1 + ratio * top) * 2 * R + lift + (Math.sin(u * 2.6 + ph) * 0.62 + Math.sin(u * 4.3 - ph) * 0.2) * R * 0.15; for (let j = 0; ; j++) { const y = y0 + j * s; if (y > R) break; if (Math.hypot(x, y) > R - 1) continue; const q = Math.min(1, (y - y0) / (R * 1.1)); body += `<circle cx="${f(c + x)}" cy="${f(c + y)}" r="${(s * (0.42 - q * 0.16)).toFixed(2)}" fill="${q < 0.35 ? hot : cold}" fill-opacity="${((1 - q * 0.8) * k).toFixed(2)}"/>`; } }
   };
-  if (ratio > 0) { sheet(3.6, -R * 0.05, '#B5D5F8', '#D7E8FB', 0.8); sheet(1.5, R * 0.04, '#166ADC', '#6FAAF0', 1); }
+  if (ratio > 0) { sheet(3.6, -R * 0.05, '#B5D5F8', '#D7E8FB', 0.8); sheet(1.5, R * 0.04, '#4B87BF', '#9DCBF3', 1); }
   return svg(size, body);
 }
