@@ -49,7 +49,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "tsx tests/logic.test.ts",
+    "test": "node scripts/check-worklets.js && tsx tests/logic.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "private": true

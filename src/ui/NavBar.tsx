@@ -71,7 +71,7 @@ export function NavBar({ active, onGo, visible }: { active: TabKey; onGo: (k: Ta
 
   return (
     <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 20 }, bar]}>
-      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.94)', '#FFFFFF']} locations={[0, 0.5, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SIZE.nav + insets.bottom + 40 }} />
+      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.94)', '#FFFFFF']} locations={[0, 0.4, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: SIZE.nav + Math.max(12, insets.bottom) + 16 }} />
       <GestureDetector gesture={pan}>
         <View style={{ width: W, height: SIZE.nav, marginBottom: Math.max(12, insets.bottom), borderRadius: SIZE.nav, backgroundColor: 'rgba(255, 255, 255, 0.86)', boxShadow: SHADOW.contact }}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: SIZE.nav, overflow: 'hidden' }]}>

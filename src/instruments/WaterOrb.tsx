@@ -1,12 +1,12 @@
 /* Hydratation : particules bleues à surface ondulée dans une couronne. Au repos, plus rien ne bouge. */
 import React, { useEffect, useMemo, useRef } from 'react';
-import { PixelRatio, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Canvas, Fill, Path, Shader, Skia } from '@shopify/react-native-skia';
 import { cancelAnimation, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming, Easing } from 'react-native-reanimated';
 import { C } from '../theme';
 import { MS, SPRING, ease, reduced, spring } from '../motion';
 import { TAU } from '../lib/dial';
-import { Bead, Ring, Ticks, geometry, useBeadAt } from './parts';
+import { AA, Bead, Ring, Ticks, geometry, useBeadAt } from './parts';
 import { waterEffect } from './shaders';
 
 /** Sans objectif personnel, le cercle plein vaut 2 litres : une échelle de lecture, pas une recommandation. */
@@ -28,7 +28,7 @@ export function WaterOrb({ size, ml, goal, simple, children }: { size: number; m
     phase.value = withTiming(phase.value + 7.5, { duration: MS.fill + MS.calm + 300, easing: Easing.out(Easing.cubic) });
     if (diff > 0) { bubble.value = 0.001; bubble.value = withTiming(1, { duration: 1250, easing: Easing.linear }); }
   }, [ml, ratio]); // eslint-disable-line react-hooks/exhaustive-deps
-  const u = useDerivedValue(() => ({ c: [g.c, g.c], R: g.R * (simple ? 0.9 : 0.86), level: level.value, phase: phase.value, amp: g.R * (simple ? 0.17 : 0.11) * amp.value, s: Math.max(3, g.R * (simple ? 0.062 : 0.041)), aa: Math.max(0.28, 0.75 / PixelRatio.get()), bubble: bubble.value, show: level.value > 0.001 ? 1 : 0 }), [g, simple]);
+  const u = useDerivedValue(() => ({ c: [g.c, g.c], R: g.R * (simple ? 0.9 : 0.86), level: level.value, phase: phase.value, amp: g.R * (simple ? 0.17 : 0.11) * amp.value, s: Math.max(3, g.R * (simple ? 0.062 : 0.041)), aa: AA, bubble: bubble.value, show: level.value > 0.001 ? 1 : 0 }), [g, simple]);
   const angle = useDerivedValue(() => Math.min(0.99999, end.value) * TAU), bead = useBeadAt(angle, g);
   const arc = useMemo(() => Skia.PathBuilder.Make().addArc({ x: g.c - g.arcR, y: g.c - g.arcR, width: g.arcR * 2, height: g.arcR * 2 }, -90, 359.99).build(), [g]);
   return (

@@ -7,7 +7,8 @@ import { C } from '../theme';
 import { TAU } from '../lib/dial';
 import { ringEffect } from './shaders';
 
-const AA = Math.max(0.28, 0.75 / PixelRatio.get());
+/** Lissage des points, selon la densité de l’écran. */
+export const AA = Math.max(0.28, 0.75 / PixelRatio.get());
 
 /** Géométrie d’un cadran de diamètre `size`, halo compris. */
 export function geometry(size: number, rows = 6) {
