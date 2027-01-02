@@ -26,11 +26,11 @@ export default function DayScreen() {
   const first = useRef(true); useEffect(() => { if (first.current) { first.current = false; return; } if (params?.date) setDay(params.date); }, [params?.date]);
   const recap = page === 'recap', r = dayRecap(d, day);
   return (
-    <Screen key={page} back scene={recap ? 'recap' : 'day'} line={recap ? 0.415 : 0.335} tall={0.86} fadeFrom={0.62} title={recap ? 'Bilan du jour' : 'Ma journée'} sub={longDate(parseKey(day))} right={<DayArrows day={day} onDay={setDay} />}>
+    <Screen key={page} back scene={recap ? 'recap' : 'day'} line={recap ? 0.47 : 0.335} tall={0.86} fadeFrom={recap ? 0.72 : 0.62} title={recap ? 'Bilan du jour' : 'Ma journée'} sub={longDate(parseKey(day))} right={<DayArrows day={day} onDay={setDay} />}>
       <Segmented value={page} onChange={setPage} options={[{ key: 'day', label: 'Chronologie' }, { key: 'recap', label: 'Bilan' }]} style={{ marginTop: 14 }} />
       {recap ? <>
-        <Rise key={day}><View style={{ marginTop: 20 }}><T v="caps">Sport</T><Roll text={hm(r.minutes)} size={64} /><T v="small" style={{ fontSize: 15 }}>{r.count ? plural(r.count, 'activité') : 'Aucune activité notée'}{r.rpe ? `  ·  effort ${String(r.rpe).replace('.', ',')}/10` : ''}</T></View></Rise>
-        <View style={{ height: 232 }} />
+        <Rise key={day}><View style={{ marginTop: 20 }}><T v="caps">Sport</T><Roll text={hm(r.minutes)} size={64} /><T v="small" style={{ fontSize: 15, color: C.ink }}>{r.count ? plural(r.count, 'activité') : 'Aucune activité notée'}{r.rpe ? `  ·  effort ${String(r.rpe).replace('.', ',')}/10` : ''}</T></View></Rise>
+        <View style={{ height: 284 }} />
         {r.share.length > 1 && <View style={{ marginBottom: 18 }}><T v="day" style={{ marginBottom: 10 }}>Répartition</T><ShareBar rows={r.share} total={r.minutes} /></View>}
         {r.share.length === 1 && <Line1 icon={iconOf(r.share[0].label)} title={r.share[0].label} value={dur(r.share[0].minutes)} />}
         <Line1 icon="moon" title="Sommeil" value={r.sleep ? hm(r.sleep.minutes) : 'Non noté'} sub={r.sleep?.bed && r.sleep.wake ? `${r.sleep.bed} – ${r.sleep.wake}` : undefined} onPress={() => nav.navigate('Sleep', { date: day })} />

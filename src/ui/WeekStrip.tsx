@@ -26,7 +26,7 @@ export function WeekStrip({ days, value, today, marked, onPick, drift }: { days:
   });
   const lens = useAnimatedStyle(() => { const a = Math.min(lead.value, trail.value), s = Math.abs(lead.value - trail.value), t = Math.min(6, s * 0.08) - lift.value * 2; return { left: PAD + a - lift.value * 2, width: cell + s + lift.value * 4, top: PAD + t, bottom: PAD + t }; }, [cell]);
   const inner = useAnimatedStyle(() => { const a = Math.min(lead.value, trail.value), s = Math.abs(lead.value - trail.value), z = 1.16, mid = a + (cell + s) / 2, t = Math.min(6, s * 0.08) - lift.value * 2; return { transform: [{ translateX: -a + lift.value * 2 - (z - 1) * (mid - (cell * 7) / 2) }, { translateY: -t }, { scale: z }] }; }, [cell]);
-  const Row = ({ lit }: { lit?: boolean }) => <View style={{ flexDirection: 'row', width: cell * 7, height: H - PAD * 2 }}>{days.map((d, n) => { const off = keys[n] > today, c = lit ? C.ink : off ? 'rgba(86,100,115,0.45)' : '#465361'; return (
+  const Row = ({ lit }: { lit?: boolean }) => <View style={{ flexDirection: 'row', width: cell * 7, height: H - PAD * 2 }}>{days.map((d, n) => { const off = keys[n] > today, c = lit ? C.ink : off ? 'rgba(62,76,91,0.55)' : '#2B3744'; return (
     <View key={n} style={{ width: cell, alignItems: 'center', justifyContent: 'center' }}>
       <Text allowFontScaling={false} style={{ fontFamily: F.medium, fontSize: 11, lineHeight: 15, color: lit ? C.second : c, opacity: lit ? 1 : 0.85 }}>{DAY_SHORT[weekdayOf(d)]}</Text>
       <Text allowFontScaling={false} style={{ fontFamily: lit ? F.title : F.medium, fontSize: 16.5, lineHeight: 22, color: c, fontVariant: ['tabular-nums'] }}>{d.getDate()}</Text>
@@ -35,7 +35,7 @@ export function WeekStrip({ days, value, today, marked, onPick, drift }: { days:
   return (
     <GestureDetector gesture={pan}>
       <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: H, borderRadius: H, boxShadow: SHADOW.glass }}>
-        <Liquid radius={H / 2} blur={1.5} bend={28} milk={0.24} />
+        <Liquid radius={H / 2} blur={2.5} bend={28} milk={0.44} />
         {w > 0 && <>
           <View pointerEvents="none" style={{ position: 'absolute', left: PAD, top: PAD }}><Row /></View>
           <Animated.View pointerEvents="none" style={[{ position: 'absolute', borderRadius: H, overflow: 'hidden', backgroundColor: 'rgba(253,254,255,0.95)' }, lens]}><Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, inner]}><Row lit /></Animated.View></Animated.View>

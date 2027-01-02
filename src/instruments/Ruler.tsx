@@ -106,7 +106,7 @@ export function Ruler({ value, width, min, max, step, minor = 0, major, labels, 
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: lensY, height: lensH, borderRadius: 60 }, body]}><Liquid radius={60} blur={0.8} bend={22} zoom={1.12} milk={0.26} shine={1.2} /></Animated.View>
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
           <Group clip={lens} invertClip><Picture picture={picture} /></Group>
-          <RoundedRect x={lensX} y={lensY + 5} width={lensW} height={lensH} r={lensR} color="rgba(23, 42, 64, 0.22)"><BlurMask blur={8} style="outer" /></RoundedRect>
+          <Group clip={lens} invertClip><RoundedRect x={lensX} y={lensY + 5} width={lensW} height={lensH} r={lensR} color="rgba(23, 42, 64, 0.22)"><BlurMask blur={8} style="normal" /></RoundedRect></Group>
           <Group clip={lens}>
             <RoundedRect x={lensX} y={lensY} width={lensW} height={lensH} r={lensR}><LinearGradient start={vec(cx - 22, 0)} end={vec(cx + 22, lensH)} colors={['rgba(255,255,255,0.42)', 'rgba(232,241,250,0.18)', 'rgba(255,255,255,0.42)']} /></RoundedRect>
             {!bulb && <Group transform={zoom} opacity={0.75}><Picture picture={picture} /></Group>}
